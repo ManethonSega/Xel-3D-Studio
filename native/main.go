@@ -246,6 +246,8 @@ func dispatch(m string, p M) (M, int) {
 			r["protocolVersion"] = v
 		} else {
 			r["supportedVersions"] = []string{"2026-07-28"}
+			r["_meta"] = M{"io.modelcontextprotocol/serverInfo": r["serverInfo"]}
+			delete(r, "serverInfo")
 		}
 		return r, 0
 	case "ping":
@@ -290,6 +292,7 @@ func serve() {
 		r, c := dispatch(q.Method, q.Params)
 		resp := M{"jsonrpc": "2.0", "id": q.ID}
 		if c == 0 {
+			r["resultType"] = "complete"
 			resp["result"] = r
 		} else {
 			resp["error"] = M{"code": c, "message": "Unknown method or parameter"}

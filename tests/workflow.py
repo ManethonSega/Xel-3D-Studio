@@ -80,7 +80,9 @@ def workflow(s):
     uri = next(t for t in tools if t["name"]=="show_plate")["_meta"]["ui"]["resourceUri"]
     entry = next(t for t in tools if t["name"]=="show_plate")["_meta"]["openai/ui"]
     assert {e["type"] for e in entry["entrypoints"]}=={"thread","global"}
-    assert s.request("server/discover",{})["serverInfo"]["version"]=="0.2.0"
+    discover = s.request("server/discover",{})
+    assert discover["resultType"]=="complete" and "2026-07-28" in discover["supportedVersions"]
+    assert discover["_meta"]["io.modelcontextprotocol/serverInfo"]["version"]=="0.2.0"
     view = s.request("resources/read", {"uri":uri})["contents"][0]
     assert view["mimeType"] == "text/html;profile=mcp-app" and "ui/initialize" in view["text"]
     s.call("show_plate", bad=True, diameter=41)
