@@ -1,43 +1,54 @@
 # Xel 3D Studio
 
-**Run 0 remains open. Version 0.2.2 targets local chats in ChatGPT Desktop on Windows x64.**
+**Run 1 · Version 0.3.0 · ChatGPT Desktop on Windows x64**
 
-The prototype makes one 80 × 50 × 6 mm plate. You can rotate it, change the central hole from 2 to 40 mm and export a STEP file. The rest of the roadmap, including printer profiles, materials and splitting a part across plates, remains planned.
+Save and reopen local designs in the interactive viewer. Each saved revision contains the full STEP part, the printable sections, their placement and material, the selected load surface and the measured dimensions. The current model is an 80 × 50 × 6 mm plate with one centered hole or two equal holes. More general editing is planned for Run 2.
 
-**Controls in 0.2.2.** Drag up to tilt the plate toward an edge-on view. Drag down for a view from above. Left and right are unchanged. The arrow keys follow the same directions when the model has focus.
+## Try it in ChatGPT Desktop
 
-## Try it in ChatGPT Desktop on Windows
+1. Open **Plugins** in the Windows app. Select the private **Xel 3D Studio** plugin, update if offered, then start a new local chat. This repository does not grant access to the private plugin.
+2. Select Xel with `@` and ask “Open a two-hole plate with 8 mm holes, PETG and the right hole as the load surface.” Or open Xel from the sidebar and use **Layout**, **Load surface** and **Material**. The orange ring identifies the bore wall assigned to the load. The dashed line marks the seam.
+3. Enter a project name. After the build finishes, select **Save revision**. Change the hole diameter to **12 mm**, select **Rebuild** and save again. Save before switching projects or closing the panel. Rebuilding alone leaves the change in memory.
+4. Close the panel, reopen Xel and choose **Open**. Pick the project, select **R1** and **Open revision**. Check the diameter, right-hand assignment and PETG. Choose **Restore as new** to create **R3**. R2 stays available.
+5. For STEP export choose **Full plate**, **Left section** or **Right section** and select **Download STEP**. Use **Reopen STEP** with the unchanged full plate file for the displayed revision. Section downloads are separate solids.
 
-1. In ChatGPT for Windows, open **Plugins**, find the private **Xel 3D Studio** plugin and check for version **0.2.2**. Install or update if offered. Start a new local chat. This repository does not grant access to the private plugin.
-2. Select **Xel 3D Studio** with `@` and ask “Show the plate with an 8 mm hole.” Alternatively, look for Xel in the sidebar or the conversation’s content tabs. Both entrypoints request the default 8 mm plate. Check that you can drag to rotate it inside ChatGPT. Try **Pause** and **Resume** while it builds. If it finishes first, select **Rebuild**.
-3. Enter **12** for **Hole diameter**, select **Rebuild** and compare **Top** and **Isometric** views. The hole should widen while the outer dimensions stay fixed. Volume should fall from 23,698.41 to 23,321.42 mm³.
-4. Select **Download STEP**, then **Reopen STEP** and choose the file you just saved. Expect **Reopened · 1 solid · Ø 12 mm** in the chat view. Ask ChatGPT to confirm the final diameter.
+**Controls.** Drag up for a more edge-on view or down for a view from above. Drag horizontally to turn the plate. The arrow keys follow the same directions when the model has focus. **Top** and **Isometric** reset the view. While building, try **Pause**, **Resume** or **Cancel**. A static image cannot demonstrate these controls.
 
-**What counts as success.** Dragging the part must change its angle inside ChatGPT. A picture or STEP link alone fails this check. If the panel is missing, record the installed version and the exact message. Keep Windows security settings unchanged.
+## Scope of the first project format
 
-### Why version 0.2.0 showed a photo
+| Model | Editable dimensions | Saved manufacturing data |
+|---|---|---|
+| One hole | Diameter from 2 to 40 mm | One section on one plate. The load region is the centered cylindrical wall. |
+| Two holes | Shared diameter from 2 to 32 mm, centers at X = −20 and +20 mm | Two 40 × 50 × 6 mm sections joined at X = 0. Each has a separate plate, stable identity, material and print transform. Left and right refer to model coordinates. |
 
-The old startup command used `${PLUGIN_ROOT}/xel.exe`. The [Codex plugin loader](https://github.com/openai/codex/blob/966b4b198f0ab6743ef3b98460abec5cd198d910/codex-rs/codex-mcp/src/agent_plugin_config.rs#L165-L177) requires a bare executable name or a path that begins with `./`. The original test substituted the variable itself, masking the failure. With no interactive tool, the previous instructions sent ChatGPT to the static preview command.
+These layouts are controlled examples. The plugin records the material and load location without calculating strength, verifying printer fit or optimizing cuts. Flexible printer settings and general splitting are later runs.
 
-Version 0.2.1 uses `./xel.exe` and supplies the cache duration and scope required for [MCP discovery](https://modelcontextprotocol.io/specification/2026-07-28/schema#discoverresult). Opening a plate requests the interactive tool and no longer returns a PNG or automatically runs a preview command. The new [discovery test](tests/loader.py) installs a temporary copy through Codex and checks the tools and view that the host actually discovers.
+## Storage and recovery
 
-## What has been tested
+- On Windows, project data normally lives under `%LOCALAPPDATA%\Xel 3D Studio\Projects`. If that environment variable is unavailable, the program uses the user configuration directory. Project names are labels. Only generated IDs and revision numbers form paths. Back up the entire Projects folder for protection against disk loss.
+- Each completed revision has a numbered directory with `manifest.json`, `commit.sha256`, `part.step` and, for the pair, `left.step` and `right.step`. The two section files use the same local shape. The manifest assigns distinct assembly positions, IDs and joint references. Print placement is independent of assembly position.
+- Xel writes and flushes files in a staging directory and renames the entire directory to publish. Interrupted staging folders are ignored. If a revision fails validation, opening the latest design falls back to the newest intact revision. An explicit request for a damaged version fails. Restoring creates a new revision and preserves the existing history.
+- A draft carries the revision it started from. If a second session saves first, Xel refuses the stale save. Reopen the current revision before applying the intended change. A checksum detects accidental damage. This mechanism does not authenticate files or guarantee survival of a disk failure.
 
-| Check | Result |
+## Verification
+
+[Windows test results](https://github.com/ManethonSega/Xel-3D-Studio/actions/runs/52190336788) · [Windows source](native) · [Plugin files](xel-3d-studio) · [Tests](tests)
+
+| Check | Evidence |
 |---|---|
-| Packaged plugin on Windows | Started from a folder with spaces. Verified progress, pause, resume, cancellation, decimal input, file matching and rejection of the wrong file. |
-| Interactive controls | Passed in a simulated chat window on Windows. Changed the hole from 8 to 12 mm, dragged the model, changed views, downloaded and reopened the file. |
-| STEP geometry | Open CASCADE independently confirmed one valid solid, the outside dimensions, volume and through-hole at 2, 8, 9.375, 12 and 40 mm. |
-| Plugin discovery | The corrected package registered all four tools, the plate view and the sidebar and conversation entrypoints in the Windows Codex test. |
-| Signed-in Windows app | The user confirmed interactive movement in 0.2.1 and requested the vertical reversal in 0.2.2. The live checks for the new direction, editing, download and reopen on the existing plan remain open. |
+| Geometry transfer | Separate build and measurement processes exchanged the part and its two printable derivatives. The reader checked the cylinder coordinates, edges, dimensions and named surface. An unnamed or ambiguous choice failed. |
+| Recovery | A test build exited immediately before publication. A fresh process read the previous version. A separate client’s stale update was refused. The test restored R1 as R3, damaged a section in R3, recovered R2 and saved R4. |
+| Independent geometry | Open CASCADE checked five single-hole dimensions and four paired diameters, including the endpoints. Each pair's two solids matched the full volume together. |
+| Interactive workflow | An automated panel test exercised all drag and arrow directions, ambiguous selection, material assignment, saves, restoration, section export and full STEP download and reopen in a simulated chat. |
+| Actual Windows chat | The user reported interactive movement before Run 1. Live confirmation of the vertical direction, file round trip, local persistence and restore under the existing account is still pending. The simulated host cannot confirm these. |
 
-[Windows test results](https://github.com/ManethonSega/Xel-3D-Studio/actions/runs/52188872933) · [Windows source](native) · [Plugin files](xel-3d-studio) · [ChatGPT panels](https://developers.openai.com/plugins/build/extensions) · [Verification code](tests) · [OpenAI plugin availability](https://help.openai.com/en/articles/20001256-plugins-in-chatgpt)
+**Runtime and cost.** The private plugin bundles the Windows program and STEP templates. It has no network calls, AI key, paid backend, remote desktop connection or external viewer. ChatGPT's ordinary plan limits still apply. The program starts fixed build and measurement roles as separate processes with temporary working directories, restricted environment variables and a timeout. They run with the current user's OS permissions. They accept data through standard input and never run commands from project files.
 
-**What runs on your PC.** The plugin ships a Windows x64 program that ChatGPT starts in the background. The program and panel have no network calls, third-party viewer, AI key, paid API, remote desktop connection or PowerShell dependency. ChatGPT itself still uses the account’s normal allowance. The plugin does not open a browser.
+**Developer checks.** Use the pinned Go 1.26.4 toolchain and Python 3.12. Run `python native/build.py`, `python tests/workflow.py`, then `python tests/projects.py`. The [Windows workflow](.github/workflows/run0.yml) also verifies Codex discovery, the interactive panel and independent CAD geometry. The application uses the Go standard library. The test dependencies are separate from the plugin.
 
-**For developers.** To reproduce the package on Windows x64, use Go 1.26.4 and Python 3.12. Run `python native/build.py` followed by `python tests/workflow.py` from the repository root. This creates `build/xel-3d-studio.zip`. The [Windows workflow](.github/workflows/run0.yml) also runs the simulated host and independent solid checks. End users do not need the development tools.
+### Earlier viewer issue
 
-**Prototype limits.** The preview and STEP template describe this one plate. Reopen checks the exact file from the same build and measures its geometry using a reader specific to that template. General STEP import, persistent projects and arbitrary shapes are outside Run 0. Job history stays in memory and expires when the local process exits.
+Version 0.2.0 used a startup path the [Codex plugin loader](https://github.com/openai/codex/blob/966b4b198f0ab6743ef3b98460abec5cd198d910/codex-rs/codex-mcp/src/agent_plugin_config.rs#L165-L177) rejected. Since 0.2.1 the package uses `./xel.exe`, supplies the required discovery cache fields and avoids automatically substituting a photo. Version 0.2.2 reversed vertical movement and preserved horizontal controls.
 
 ## Product roadmap
 
