@@ -1,14 +1,14 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "xel-3d-studio",
-  "version": "0.2.2",
-  "description": "Make an 80 × 50 × 6 mm plate in ChatGPT Desktop on Windows. Change the hole size, rotate the plate and save a STEP file. No API key needed.",
+  "version": "0.3.0",
+  "description": "Design one-hole and two-hole plates, save local revisions and export STEP parts inside ChatGPT Desktop on Windows. No API key needed.",
   "repository": "https://github.com/ManethonSega/Xel-3D-Studio",
   "extensions": {
     "com.openai": {
       "interface": {
         "displayName": "Xel 3D Studio",
-        "shortDescription": "Change a hole size and save a 3D plate",
+        "shortDescription": "Design plates and restore saved revisions",
         "capabilities": [
           "Interactive"
         ],

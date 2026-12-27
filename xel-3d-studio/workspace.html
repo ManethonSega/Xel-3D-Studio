@@ -12,7 +12,7 @@ button,input{font:inherit;color:inherit;border:1px solid #c8d7dc;background:whit
 button{cursor:pointer;font-weight:600}button:hover:enabled{background:#e8f4f4}button.primary{background:#006b62;color:white;border-color:#006b62}
 button.primary:hover:enabled{background:#00504a}button:disabled{opacity:.52;cursor:default}
 .scene{border-radius:12px;position:relative;overflow:hidden;background:radial-gradient(#bbcdd3 .75px,transparent 1px) 0 0/19px 19px,#edf3f5}
-canvas{width:100%;height:clamp(235px,51vw,530px);display:block;cursor:grab;touch-action:none}
+canvas{width:100%;height:clamp(215px,44vw,460px);display:block;cursor:grab;touch-action:none}
 canvas:active{cursor:grabbing}.scene .row{position:absolute;top:10px;right:10px;gap:4px}
 .scene button{font-size:12px;min-height:29px;padding:4px 9px}.hint{position:absolute;bottom:10px;left:13px;pointer-events:none}
 .stats{padding:13px 0 14px;border-bottom:1px solid #dfe7ea;gap:9px}
@@ -21,9 +21,33 @@ strong{font-variant-numeric:tabular-nums;display:block;font-size:15px}
 #progress{font-variant-numeric:tabular-nums}#message{font-size:13px;color:#22645d;min-height:19px;margin:9px 0 0;overflow-wrap:anywhere}
 #message.error{color:#a73519}.toolbar{margin-top:5px}
 @media(max-width:440px){main{padding:10px}button{padding:7px 9px}.stats strong{font-size:13px}header small{display:none}#edit label{width:100%}}
+select{font:inherit;background:white;color:inherit;padding:7px;border:1px solid #c8d7dc;border-radius:8px;max-width:100%;min-height:36px}
+#name{width:152px;min-width:110px;flex:1}
+#projectbar{margin-bottom:10px}#projectbar button{font-size:13px;padding:6px 9px}
+#library{background:#edf5f5;padding:12px;border-radius:10px;margin-bottom:12px}
+#library select{flex:1;min-width:150px;width:180px}
+#version{font-size:12px;color:#22645d}#settings{margin-top:12px}
+#settings label{font-size:12px;color:#536b74}
+#settings label select{display:block;color:#142e38;font-size:14px}
+#settings label{flex:1;min-width:119px}#settings select{width:100%}
+[hidden]{display:none!important}
+#summary{font-size:12px;color:#536b74;margin-top:8px}
+#historyNote{display:block;margin-top:7px}
 </style></head>
 <body><main id="root">
-<header><div class="brand"><svg class="logo" width="23" height="26" viewBox="0 0 24 26" aria-hidden="true"><path fill="#008579" d="M12 0 24 7 12 14 0 7Z"/><path fill="#144c5b" d="M0 9 11 15.5V26L0 19Z"/><path fill="#11b7a3" d="M13 15.5 24 9V19L13 26Z"/></svg>Xel 3D Studio</div><small>RUN 0 &nbsp; / &nbsp; CALIBRATION PLATE</small></header>
+<header><div class="brand"><svg class="logo" width="23" height="26" viewBox="0 0 24 26" aria-hidden="true"><path fill="#008579" d="M12 0 24 7 12 14 0 7Z"/><path fill="#144c5b" d="M0 9 11 15.5V26L0 19Z"/><path fill="#11b7a3" d="M13 15.5 24 9V19L13 26Z"/></svg>Xel 3D Studio</div><small>LOCAL PROJECTS &nbsp; / &nbsp; 0.3.0</small></header>
+<div class="row" id="projectbar">
+<input aria-label="Project name" maxlength="72" id="name" value="Calibration plate">
+<span id="version">Unsaved</span>
+<button id="commit" class="primary" disabled>Save revision</button>
+<button id="libraryBtn" disabled>Open</button><button id="new" disabled>New</button>
+</div>
+<section id="library" hidden>
+<div class="row">
+<select aria-label="Local project" id="projects"></select>
+<select aria-label="Saved revision" id="revisions"></select>
+<button id="open" disabled>Open revision</button>
+</div><small id="historyNote"></small></section>
 <div class="scene">
 <canvas id="model" tabindex="0" aria-label="Plate model. Drag or use arrow keys to rotate."></canvas>
 <div class="row"><button id="iso">Isometric</button><button id="topView">Top</button></div>
@@ -32,6 +56,11 @@ strong{font-variant-numeric:tabular-nums;display:block;font-size:15px}
 <div><small>Plate</small><strong>80 × 50 × 6</strong></div>
 <div><small>Through-hole</small><strong id="bore">…</strong></div>
 <div><small>Volume</small><strong id="volume">…</strong></div></div>
+<div class="row" id="settings">
+<label>Layout<select id="layout"><option value="single">One hole</option><option value="pair">Two holes</option></select></label>
+<label id="loadLabel" hidden>Load surface<select id="load"><option value="">Choose a hole</option><option value="left">Left · X −20</option><option value="right">Right · X +20</option></select></label>
+<label>Material<select id="material"><option>Unspecified</option><option>PLA</option><option>PETG</option><option>ABS</option><option>ASA</option><option>TPU</option></select></label>
+</div>
 <div class="row" id="edit"><label for="dia">Hole diameter</label>
 <input id="dia" type="number" step="0.001" min="2" max="40" value="8" required><small>mm</small>
 <button class="primary" id="build" type="button" disabled>Rebuild</button></div>
@@ -39,15 +68,16 @@ strong{font-variant-numeric:tabular-nums;display:block;font-size:15px}
 <progress id="bar" max="100" value="0"></progress>
 <div class="toolbar">
 <button id="pause" disabled>Pause</button><button id="cancel" disabled>Cancel</button>
+<select aria-label="STEP geometry" id="piece" hidden><option value="part">Full plate</option><option value="left">Left section</option><option value="right">Right section</option></select>
 <button id="save" class="primary" disabled>Download STEP</button>
 <button id="read" disabled>Reopen STEP</button>
 <input id="file" type="file" accept=".step,.stp" hidden></div>
-<div id="message" aria-live="polite"></div></main>
+<div id="summary"></div><div id="message" aria-live="polite"></div></main>
 <script>
 'use strict';
 const $=id=>document.getElementById(id);
 const canvas=$('model'),ctx=canvas.getContext('2d');
-let az=-.53,el=.82,drag=null,diameter=8;
+let az=-.53,el=.82,drag=null,diameter=8,paired=false,region="center";
 // Orthographic projection of the same analytic plate and circular bore used in STEP.
 function draw(){
  const w=canvas.clientWidth,h=canvas.clientHeight,scale=Math.min(w/107,h/92);
@@ -58,7 +88,7 @@ function draw(){
  const co=Math.cos(az),si=Math.sin(az),u=Math.sin(el),v=Math.cos(el);
  const p=([x,y],z)=>[x*co-y*si,-(x*si+y*co)*u-z*v];
  const corners=[[-40,-25],[40,-25],[40,25],[-40,25]];
- const circle=Array.from({length:128},(_,i)=>[Math.cos(i*Math.PI/64)*diameter/2,Math.sin(i*Math.PI/64)*diameter/2]);
+ const circles=(paired?[-20,20]:[0]).map(cx=>Array.from({length:128},(_,i)=>[cx+Math.cos(i*Math.PI/64)*diameter/2,Math.sin(i*Math.PI/64)*diameter/2]));
  function path(pts){ctx.moveTo(...pts[0]);for(const pt of pts.slice(1))ctx.lineTo(...pt);ctx.closePath()}
  function sides(pts,inside){
   for(let i=0;i<pts.length;i++){
@@ -70,11 +100,17 @@ function draw(){
   }
  }
  sides(corners,false);
- ctx.save();ctx.beginPath();path(circle.map(a=>p(a,3)));ctx.clip();sides(circle,true);ctx.restore();
- ctx.beginPath();path(corners.map(a=>p(a,3)));path(circle.map(a=>p(a,3)));
+ for(const circle of circles){ctx.save();ctx.beginPath();path(circle.map(a=>p(a,3)));ctx.clip();sides(circle,true);ctx.restore()}
+ ctx.beginPath();path(corners.map(a=>p(a,3)));for(const circle of circles)path(circle.map(a=>p(a,3)));
  const gradient=ctx.createLinearGradient(-35,-29,26,32);
  gradient.addColorStop(0,'#83e3d2');gradient.addColorStop(1,'#30aeaa');
  ctx.fillStyle=gradient;ctx.fill('evenodd');ctx.strokeStyle='#146671';ctx.lineWidth=.28;ctx.stroke();
+ if(paired){
+  ctx.beginPath();ctx.moveTo(...p([0,-25],3));ctx.lineTo(...p([0,25],3));
+  ctx.strokeStyle='#23616b';ctx.setLineDash([1.3,1.3]);ctx.stroke();ctx.setLineDash([]);
+  ctx.beginPath();path(circles[region==='left'?0:1].map(a=>p(a,3)));
+  ctx.strokeStyle='#a44107';ctx.lineWidth=.9;ctx.stroke()
+ }
 }
 function orbit(x,y){az+=x;el=Math.max(.12,Math.min(Math.PI/2,el-y));draw()}
 canvas.onpointerdown=e=>{drag=[e.clientX,e.clientY];canvas.setPointerCapture(e.pointerId)};
@@ -95,23 +131,51 @@ function rpc(method,params={}){
 }
 const call=(name,args)=>rpc('tools/call',{name,arguments:args});
 function message(text,error=false){$('message').textContent=text;$('message').className=error?'error':''}
+function options(){
+ const pair=$('layout').value==='pair';
+ $('loadLabel').hidden=!pair;
+ $('dia').max=pair?32:40;
+ return {diameter:$('dia').valueAsNumber,layout:$('layout').value,load:pair?$('load').value:'center',material:$('material').value}
+}
+function changed(){return job&&Object.entries(options()).some(([k,v])=>job[k]!==v)}
 function controls(){
  const done=job?.state==='complete',active=job&&['running','paused'].includes(job.state);
  $('pause').disabled=$('cancel').disabled=busy||!active;
  $('pause').textContent=job?.state==='paused'?'Resume':'Pause';
  $('build').disabled=busy||!ready||!!active;
  $('save').disabled=busy||!done||!caps.downloadFile;
- $('read').disabled=busy||!done;
+ const dirty=changed();
+ $('read').disabled=busy||!done||dirty;
+ $('save').disabled ||= !!dirty;
+ $('commit').disabled=busy||!done||dirty||!$('name').value.trim();
+ $('commit').textContent=job?.source&&job.source<job.parent?'Restore as new':'Save revision';
+ for(const key of ['new','libraryBtn','layout','load','material','dia','name','piece'])$(key).disabled=busy||!ready||!!active;
+ $('open').disabled=busy||!$('revisions').value||!!active;
+ $('projects').disabled=$('revisions').disabled=busy||!!active;
+ $('version').textContent=job?.source?'R'+job.source+(dirty||!job.manifest?' · Draft':''):'Unsaved';
+ $('piece').hidden=!paired;
+
 }
 function update(info){
  if(!info?.id)throw Error('No plate returned by the host.');
- job=info;diameter=info.diameter;draw();
- $('bore').textContent='Ø '+diameter;
+ const fresh=job?.id!==info.id;
+ job=info;diameter=info.diameter;paired=info.layout==='pair';region=info.load;
+ if(fresh){
+  $('dia').value=diameter;$('layout').value=info.layout;
+  $('load').value=paired?region:'';$('material').value=info.material;$('piece').value='part';
+  $('name').value=info.title||'Calibration plate';
+  options()
+ }
+ draw();
+ $('summary').textContent=paired?'Orange ring: '+region+' load surface · Dashed seam · Two 40 × 50 × 6 mm sections on separate plates':'One section · One build plate';
+ $('bore').textContent=(paired?'2 × ':'')+'Ø '+diameter;
  $('volume').textContent=info.readback?info.readback.volume.toFixed(2)+' mm³':'Pending';
  $('progress').textContent=info.state==='cancelled'?'Build cancelled':(info.state==='paused'?'Paused · ':'')+info.stage+' · '+info.percent+'%';
  $('bar').value=info.percent;
  if(info.state==='complete'){
-  const text=info.reopened?'Reopened · 1 solid · Ø '+info.reopened.hole+' mm · File matches this build.':'STEP ready · 1 solid · Ø '+info.readback.hole+' mm';
+  let text=info.reopened?'Reopened · 1 solid · Ø '+info.reopened.hole+' mm · File matches this build.':'STEP ready · 1 solid · Ø '+info.readback.hole+' mm';
+  if(paired)text+=' · Two holes · '+region+' load surface';
+  if(info.recovered)text+=' · Recovered last intact revision';
   message(caps.downloadFile?text:text+' · Download unavailable in this view.');
   if(caps.updateModelContext)rpc('ui/update-model-context',{content:[{type:'text',text}]}).catch(()=>{});
  }
@@ -128,11 +192,52 @@ $('pause').onclick=()=>action(job.state==='paused'?'resume':'pause');
 $('cancel').onclick=()=>action('cancel');
 // The host can allow scripts while blocking form submissions.
 $('dia').onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();$('build').click()}};
-$('build').onclick=()=>{if($('dia').reportValidity())run(async()=>update((await call('show_plate',{diameter:$('dia').valueAsNumber})).structuredContent))};
+for(const key of ['dia','load','layout','material','name'])$(key).oninput=()=>{
+ controls();if(key!=='name')message(changed()?'Rebuild to apply these changes.':'')
+}
+$('build').onclick=()=>{
+ if(!$('dia').reportValidity())return;
+ const data=options(),title=$('name').value;
+ if(!data.load){message('Choose the left or right hole for the load.',true);return}
+ if(job)data.previous=job.id;
+ run(async()=>{update((await call('show_plate',data)).structuredContent);$('name').value=title})
+};
+function showOptions(el,items){el.replaceChildren(...items.map(([label,value])=>new Option(label,value)))}
+async function revisions(){
+ const project=$('projects').value;
+ showOptions($('revisions'),[]);
+ if(!project){$('historyNote').textContent='No saved projects on this PC.';return}
+ const history=(await call('project_list',{project})).structuredContent;
+ showOptions($('revisions'),history.items.map(x=>['R'+x.revision+' · Ø '+x.design.diameter+' · '+x.design.material,x.revision]));
+ $('historyNote').textContent=history.skipped?'Skipped damaged revisions. Open an intact revision to recover it.':'Open an older revision and choose Restore as new to keep all later versions.'
+}
+$('libraryBtn').onclick=()=>{
+ if(!$('library').hidden){$('library').hidden=true;return}
+ run(async()=>{
+  const listing=(await call('project_list',{})).structuredContent;
+  showOptions($('projects'),listing.items.map(x=>[x.title+' · '+x.project.slice(0,6),x.project]));
+  if(listing.items.some(x=>x.project===job?.project))$('projects').value=job.project;
+  $('library').hidden=false;await revisions();
+  if(!listing.items.length&&listing.skipped)$('historyNote').textContent='No intact revisions found. The original files have been kept.'
+ })
+};
+$('projects').onchange=()=>run(revisions);
+$('open').onclick=()=>run(async()=>{
+ const data={project:$('projects').value,revision:Number($('revisions').value)};
+ update((await call('open_revision',data)).structuredContent);$('library').hidden=true
+});
+$('new').onclick=()=>run(async()=>{
+ update((await call('show_plate',{diameter:8})).structuredContent);$('library').hidden=true
+});
+$('commit').onclick=()=>run(async()=>{
+ const s=(await call('save_revision',{job_id:job.id,title:$('name').value.trim()})).structuredContent;
+ Object.assign(job,{source:s.revision,parent:s.revision,base:s.revision,manifest:s.manifest,title:s.title,recovered:false});
+ $('name').value=s.title;$('library').hidden=true;message('Saved revision '+s.revision+' on this PC.')
+});
 $('save').onclick=()=>run(async()=>{
- const f=(await call('plate_file',{job_id:job.id}))._meta;
+ const f=(await call('plate_file',{job_id:job.id,piece:$('piece').value}))._meta;
  await rpc('ui/download-file',{contents:[{type:'resource',resource:{uri:'file:///'+encodeURIComponent(f.filename),mimeType:'model/step',blob:f.blob}}]});
- message('Download accepted. Choose Reopen STEP and select the saved file.')
+ message($('piece').value==='part'?'Download accepted. Choose Reopen STEP and select the saved file.':'Section download accepted. Reopen STEP checks the full plate.')
 });
 $('read').onclick=()=>$('file').click();
 $('file').onchange=()=>run(async()=>{
@@ -155,7 +260,7 @@ window.addEventListener('message',e=>{
  if(m.method==='ui/notifications/host-context-changed')insets(m.params);
  if(m.method==='ui/resource-teardown'){clearTimeout(timer);parent.postMessage({jsonrpc:'2.0',id:m.id,result:{}},'*')}
 });
-rpc('ui/initialize',{protocolVersion:'2026-01-26',appInfo:{name:'xel-3d-studio',version:'0.2.2'},appCapabilities:{availableDisplayModes:['inline','fullscreen']}})
+rpc('ui/initialize',{protocolVersion:'2026-01-26',appInfo:{name:'xel-3d-studio',version:'0.3.0'},appCapabilities:{availableDisplayModes:['inline','fullscreen']}})
 .then(r=>{
  caps=r.hostCapabilities||{};insets(r.hostContext);ready=true;
  const desktop=r.hostInfo?.version?.match(/^(\d+)\.(\d+)\.(\d+)/);

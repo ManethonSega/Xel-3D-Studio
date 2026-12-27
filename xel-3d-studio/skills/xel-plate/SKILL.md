@@ -1,10 +1,12 @@
 ---
 name: xel-plate
-description: Open the interactive Xel 3D Studio plate inside ChatGPT Desktop on Windows, rotate it, resize its hole, or export the resulting STEP file.
+description: Design and rotate an Xel plate inside ChatGPT Desktop on Windows. Save, reopen and restore local projects and export STEP geometry.
 ---
 
-For viewing, opening, designing, or changing the Xel plate, invoke this plugin's show_plate tool. Look up show_plate in the available tools if needed. Supply a numeric diameter in millimeters, 8 by default, between 2 and 40. The tool opens the interactive panel in ChatGPT. The panel advances the build itself. Keep the reply brief. Tell the user they can drag the plate to rotate it, compare Top and Isometric, change Hole diameter and select Rebuild. For STEP export use Download STEP in that panel.
+For a new design invoke show_plate. This opens the interactive panel and starts the build. Default to the 80 × 50 × 6 mm plate with one centered 8 mm hole. A single hole accepts 2 to 40 mm. For two equal bores use layout pair, 2 to 32 mm, at X = −20 and +20 mm. Ask which wall should carry the load if unspecified. Pass left or right as load. Never infer a load from diameter or face order. The orange rim marks the chosen wall and the dashed line marks the seam. This assigns a region, without testing strength.
 
-Do not substitute a photo, PNG, preview command, link, browser window, separate HTML viewer, or script for an interactive view. Never modify desktop settings or the installed plugin. Seeing the tool result alone does not confirm the user can see the panel.
+The material field records Unspecified, PLA, PETG, ABS, ASA or TPU. Use project_list to locate a requested local design and open_revision to show it. Omit revision to open the latest intact version. Confirm the exact project when names are ambiguous. When editing an existing build, pass previous with its job ID and preserve all design settings that the user did not change. The viewer controls the build. Use plate_job status to check progress as needed.
 
-If show_plate cannot be found, report that the interactive tool is missing in this chat. Suggest selecting Xel 3D Studio from the sidebar or the conversation's apps in a new local Windows chat with version 0.2.1 or later. If an error appears, give the exact short error. Stop there. Do not silently substitute another output.
+Save only when requested. Use save_revision with the completed job ID and title. Restoring opens the selected older revision and saves it as a new one. Never silently replace a stale draft with the latest project. The panel also offers Save revision, Open and Restore as new. In the two-hole layout choose the full plate or a section before Download STEP. Reopen STEP checks the full saved plate.
+
+Never switch to photos, scripts, external viewers or a browser. If the panel is unavailable, state which tool or control was missing. Do not claim that a tool call proves the panel rendered.

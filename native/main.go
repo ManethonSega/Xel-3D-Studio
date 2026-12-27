@@ -20,14 +20,14 @@ import (
 
 type M = map[string]any
 
-const uri = "ui://xel-3d-studio/plate-v22.html"
+const uri = "ui://xel-3d-studio/plate-v30.html"
 const mime = "text/html;profile=mcp-app"
-const version = "0.2.2"
+const version = "0.3.0"
 
 var template, view string
 var size = []int{80, 50, 6}
 var jobs = map[string]M{}
-var files = map[string]string{}
+var files = map[string]geometry{}
 var order []string
 var wall = regexp.MustCompile(`(?:CYLINDRICAL_SURFACE|CIRCLE)\('',#\d+,([0-9.]+)\);`)
 var corners = regexp.MustCompile(`CARTESIAN_POINT\('',\((-?40\.),(-?25\.),(-?3\.)\)\);`)
@@ -83,10 +83,19 @@ func tools() []M {
 	}
 	app := M{"ui": M{"visibility": []string{"app"}}}
 	display := M{"ui": M{"resourceUri": uri}, "openai/outputTemplate": uri, "openai/widgetAccessible": true, "openai/ui": M{"entrypoints": []M{{"type": "global"}, {"type": "thread"}}}}
+	openUI := M{"ui": M{"resourceUri": uri}, "openai/outputTemplate": uri, "openai/widgetAccessible": true}
 	return []M{
-		tool("show_plate", "Xel 3D Studio", "Show the plate inside ChatGPT. Never launch a browser. Default hole is 8 mm.", M{"diameter": M{"type": "number", "minimum": 2, "maximum": 40, "default": 8}}, []string{}, display, false),
+		tool("show_plate", "Xel 3D Studio", "Open a new interactive plate. A pair requires a left or right load region and a diameter up to 32 mm. Pass previous to retain the project when editing.", M{
+			"diameter": M{"type": "number", "minimum": 2, "maximum": 40, "default": 8},
+			"layout":   M{"type": "string", "enum": []string{"single", "pair"}},
+			"load":     M{"type": "string", "enum": []string{"left", "right", "center"}},
+			"material": M{"type": "string", "enum": []string{"Unspecified", "PLA", "PETG", "ABS", "ASA", "TPU"}},
+			"previous": id}, []string{}, display, false),
+		tool("project_list", "Local projects", "List local Xel projects, or revisions of one project.", M{"project": id}, []string{}, M{}, true),
+		tool("open_revision", "Open Xel revision", "Open a saved revision for viewing. Default is newest valid revision.", M{"project": id, "revision": M{"type": "integer", "minimum": 1}}, []string{"project"}, openUI, true),
+		tool("save_revision", "Save Xel revision", "Save a completed build or restore an older revision as a new version. Never overwrite a revision.", M{"job_id": id, "title": M{"type": "string", "minLength": 1, "maxLength": 72}}, []string{"job_id", "title"}, M{}, false),
 		tool("plate_job", "Plate progress", "Inspect or change the current build state.", M{"job_id": id, "action": M{"type": "string", "enum": []string{"advance", "pause", "resume", "cancel", "status"}}}, []string{"job_id", "action"}, M{}, false),
-		tool("plate_file", "Download STEP", "Return the finished STEP to the embedded view.", M{"job_id": id}, []string{"job_id"}, app, true),
+		tool("plate_file", "Download STEP", "Return the finished STEP to the embedded view.", M{"job_id": id, "piece": M{"type": "string", "enum": []string{"part", "left", "right"}}}, []string{"job_id"}, app, true),
 		tool("reopen_plate", "Reopen STEP", "Check a saved STEP against its build.", M{"job_id": id, "blob": M{"type": "string", "maxLength": 65536}}, []string{"job_id", "blob"}, app, true),
 	}
 }
@@ -110,6 +119,7 @@ func start(d float64) (M, error) {
 	id := fmt.Sprintf("%x", seed)
 	job := M{"id": id, "diameter": d, "size": size, "percent": 0, "state": "running", "stage": "Ready to build"}
 	order = append(order, id)
+	job["project"], job["title"], job["base"], job["parent"], job["source"] = token(), "", 0, 0, 0
 	jobs[id] = job
 	return job, nil
 }
@@ -137,19 +147,26 @@ func action(j M, a string) error {
 		switch j["percent"] {
 		case 0:
 			j["edgeClearance"] = 25 - d/2
+			if j["layout"] == "pair" {
+				j["edgeClearance"] = 20 - d/2
+			}
 			j["stage"] = "Dimensions checked"
 		case 25:
-			files[id] = makeStep(d)
-			j["stage"] = "Solid generated"
-		case 50:
-			r, e := inspect(files[id], d)
+			out, e := isolated("build", j, geometry{})
 			if e != nil {
 				return e
 			}
-			j["readback"] = r
+			files[id] = out.Solid
+			j["stage"] = "Solid generated"
+		case 50:
+			out, e := isolated("measure", j, files[id])
+			if e != nil {
+				return e
+			}
+			j["readback"] = out.Result
 			j["stage"] = "Bore measured"
 		case 75:
-			j["sha256"] = fmt.Sprintf("%x", sha256.Sum256([]byte(files[id])))
+			j["sha256"] = fmt.Sprintf("%x", sha256.Sum256([]byte(files[id].Part)))
 			j["stage"] = "STEP checked"
 			j["state"] = "complete"
 		}
@@ -165,6 +182,9 @@ func call(p M) (M, error) {
 	id, _ := args["job_id"].(string)
 	j := jobs[id]
 	meta := M{}
+	if name == "project_list" || name == "save_revision" || name == "open_revision" {
+		return projectCall(name, args)
+	}
 	if name == "show_plate" {
 		d := 8.0
 		if raw, ok := args["diameter"]; ok {
@@ -178,9 +198,32 @@ func call(p M) (M, error) {
 		if e != nil {
 			return nil, e
 		}
+		spec := design{d, arg(args, "layout"), arg(args, "load"), arg(args, "material")}
+		if spec.Layout == "" {
+			spec.Layout = "single"
+		}
+		if spec.Layout == "single" && spec.Load == "" {
+			spec.Load = "center"
+		}
+		if spec.Material == "" {
+			spec.Material = "Unspecified"
+		}
+		if e = spec.validate(); e != nil {
+			return nil, e
+		}
+		prev := jobs[arg(args, "previous")]
+		if _, ok := args["previous"]; ok && prev == nil {
+			return nil, errors.New("Previous build expired. Reopen the saved project.")
+		}
 		j, e = start(d)
 		if e != nil {
 			return nil, e
+		}
+		spec.apply(j)
+		if prev != nil {
+			for _, k := range []string{"project", "title", "base", "parent", "source"} {
+				j[k] = prev[k]
+			}
 		}
 	} else {
 		if j == nil {
@@ -198,17 +241,33 @@ func call(p M) (M, error) {
 			}
 			d := j["diameter"].(float64)
 			if name == "plate_file" {
-				meta = M{"filename": "Xel-plate-" + num(d) + "mm.step", "blob": base64.StdEncoding.EncodeToString([]byte(files[id]))}
+				body := files[id].Part
+				label := "plate"
+				if j["layout"] == "pair" {
+					label = "pair"
+				}
+				switch piece := arg(args, "piece"); piece {
+				case "", "part":
+				case "left", "right":
+					if files[id].Half == "" {
+						return nil, errors.New("This plate has no split sections")
+					}
+					body = files[id].Half
+					label = piece
+				default:
+					return nil, errors.New("Unknown piece")
+				}
+				meta = M{"filename": "Xel-" + label + "-" + num(d) + "mm.step", "blob": base64.StdEncoding.EncodeToString([]byte(body))}
 			} else {
 				b, _ := args["blob"].(string)
 				if len(b) > 65536 {
 					return nil, errors.New("File too large")
 				}
 				raw, e := base64.StdEncoding.DecodeString(b)
-				if e != nil || string(raw) != files[id] {
+				if e != nil || string(raw) != files[id].Part {
 					return nil, errors.New("Choose the original STEP file from this build")
 				}
-				r, e := inspect(string(raw), d)
+				r, e := measure(geometry{string(raw), files[id].Half}, designOf(j))
 				if e != nil {
 					return nil, e
 				}
@@ -316,6 +375,9 @@ func run() error {
 	view, e = read("workspace.html")
 	if e != nil {
 		return e
+	}
+	if len(os.Args) == 3 && os.Args[1] == "--worker" {
+		return work(os.Args[2])
 	}
 	if len(os.Args) == 1 {
 		serve()
