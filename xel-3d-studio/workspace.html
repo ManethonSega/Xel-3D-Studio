@@ -1,0 +1,162 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Xel 3D Studio | Calibration plate</title>
+<style>
+*{box-sizing:border-box}body{margin:0;color:#142e38;background:#fff;font:14px/1.45 "Segoe UI",sans-serif}
+main{padding:16px}header,.row,.toolbar,.stats{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+header,.stats{justify-content:space-between}header{margin-bottom:13px}
+.brand{font-weight:700;letter-spacing:-.4px;font-size:17px}
+.logo{vertical-align:middle;margin-right:8px}small,.hint{color:#536b74;font-size:12px}
+button,input{font:inherit;color:inherit;border:1px solid #c8d7dc;background:white;border-radius:8px;min-height:36px;padding:7px 12px}
+button{cursor:pointer;font-weight:600}button:hover:enabled{background:#e8f4f4}button.primary{background:#006b62;color:white;border-color:#006b62}
+button.primary:hover:enabled{background:#00504a}button:disabled{opacity:.52;cursor:default}
+.scene{border-radius:12px;position:relative;overflow:hidden;background:radial-gradient(#bbcdd3 .75px,transparent 1px) 0 0/19px 19px,#edf3f5}
+canvas{width:100%;height:clamp(235px,51vw,350px);display:block;cursor:grab;touch-action:none}
+canvas:active{cursor:grabbing}.scene .row{position:absolute;top:10px;right:10px;gap:4px}
+.scene button{font-size:12px;min-height:29px;padding:4px 9px}.hint{position:absolute;bottom:10px;left:13px;pointer-events:none}
+.stats{padding:13px 0 14px;border-bottom:1px solid #dfe7ea;gap:9px}
+strong{font-variant-numeric:tabular-nums;display:block;font-size:15px}
+form{margin:14px 0}label{font-weight:600}input{width:87px}progress{width:100%;height:6px;accent-color:#008b7d;display:block;margin:7px 0 13px}
+#progress{font-variant-numeric:tabular-nums}#message{font-size:13px;color:#22645d;min-height:19px;margin:9px 0 0;overflow-wrap:anywhere}
+#message.error{color:#a73519}.toolbar{margin-top:5px}
+@media(max-width:440px){main{padding:10px}button{padding:7px 9px}.stats strong{font-size:13px}header small{display:none}form label{width:100%}}
+</style></head>
+<body><main id="root">
+<header><div class="brand"><svg class="logo" width="23" height="26" viewBox="0 0 24 26" aria-hidden="true"><path fill="#008579" d="M12 0 24 7 12 14 0 7Z"/><path fill="#144c5b" d="M0 9 11 15.5V26L0 19Z"/><path fill="#11b7a3" d="M13 15.5 24 9V19L13 26Z"/></svg>Xel 3D Studio</div><small>RUN 0 &nbsp; / &nbsp; CALIBRATION PLATE</small></header>
+<div class="scene">
+<canvas id="model" tabindex="0" aria-label="Plate model. Drag or use arrow keys to rotate."></canvas>
+<div class="row"><button id="iso">Isometric</button><button id="topView">Top</button></div>
+<span class="hint">Drag to orbit · Dimensions in mm</span></div>
+<div class="stats">
+<div><small>Plate</small><strong>80 × 50 × 6</strong></div>
+<div><small>Through-hole</small><strong id="bore">…</strong></div>
+<div><small>Volume</small><strong id="volume">…</strong></div></div>
+<form class="row" id="edit"><label for="dia">Hole diameter</label>
+<input id="dia" type="number" step="0.001" min="2" max="40" value="8" required><small>mm</small>
+<button class="primary" id="build" disabled>Rebuild</button></form>
+<div id="progress" role="status">Connecting to Xel…</div>
+<progress id="bar" max="100" value="0"></progress>
+<div class="toolbar">
+<button id="pause" disabled>Pause</button><button id="cancel" disabled>Cancel</button>
+<button id="save" class="primary" disabled>Download STEP</button>
+<button id="read" disabled>Reopen STEP</button>
+<input id="file" type="file" accept=".step,.stp" hidden></div>
+<div id="message" aria-live="polite"></div></main>
+<script>
+'use strict';
+const $=id=>document.getElementById(id);
+const canvas=$('model'),ctx=canvas.getContext('2d');
+let az=-.53,el=.82,drag=null,diameter=8;
+// Orthographic projection of the same analytic plate and circular bore used in STEP.
+function draw(){
+ const w=canvas.clientWidth,h=canvas.clientHeight,scale=Math.min(w/107,h/92);
+ if(!w||!h)return;
+ const dpi=window.devicePixelRatio||1;
+ canvas.width=w*dpi;canvas.height=h*dpi;
+ ctx.setTransform(scale*dpi,0,0,scale*dpi,w*dpi/2,(h*.515)*dpi);
+ const co=Math.cos(az),si=Math.sin(az),u=Math.sin(el),v=Math.cos(el);
+ const p=([x,y],z)=>[x*co-y*si,-(x*si+y*co)*u-z*v];
+ const corners=[[-40,-25],[40,-25],[40,25],[-40,25]];
+ const circle=Array.from({length:128},(_,i)=>[Math.cos(i*Math.PI/64)*diameter/2,Math.sin(i*Math.PI/64)*diameter/2]);
+ function path(pts){ctx.moveTo(...pts[0]);for(const pt of pts.slice(1))ctx.lineTo(...pt);ctx.closePath()}
+ function sides(pts,inside){
+  for(let i=0;i<pts.length;i++){
+   const a=pts[i],b=pts[(i+1)%pts.length],dx=p(b,0)[0]-p(a,0)[0];
+   if(inside?dx>=0:dx<=0)continue;
+   ctx.beginPath();path([p(a,-3),p(b,-3),p(b,3),p(a,3)]);
+   ctx.fillStyle=inside?'#163e49':(i%2?'#216779':'#227e87');
+   ctx.fill();ctx.lineWidth=.2;ctx.strokeStyle=ctx.fillStyle;ctx.stroke()
+  }
+ }
+ sides(corners,false);
+ ctx.save();ctx.beginPath();path(circle.map(a=>p(a,3)));ctx.clip();sides(circle,true);ctx.restore();
+ ctx.beginPath();path(corners.map(a=>p(a,3)));path(circle.map(a=>p(a,3)));
+ const gradient=ctx.createLinearGradient(-35,-29,26,32);
+ gradient.addColorStop(0,'#83e3d2');gradient.addColorStop(1,'#30aeaa');
+ ctx.fillStyle=gradient;ctx.fill('evenodd');ctx.strokeStyle='#146671';ctx.lineWidth=.28;ctx.stroke();
+}
+function orbit(x,y){az+=x;el=Math.max(.12,Math.min(Math.PI/2,el+y));draw()}
+canvas.onpointerdown=e=>{drag=[e.clientX,e.clientY];canvas.setPointerCapture(e.pointerId)};
+canvas.onpointermove=e=>{if(drag){orbit((e.clientX-drag[0])*.012,(drag[1]-e.clientY)*.012);drag=[e.clientX,e.clientY]}};
+canvas.onpointerup=canvas.onpointercancel=()=>{drag=null};
+canvas.onkeydown=e=>{if(e.key.startsWith('Arrow')){e.preventDefault();orbit(({ArrowLeft:-.12,ArrowRight:.12})[e.key]||0,({ArrowUp:.12,ArrowDown:-.12})[e.key]||0)}};
+$('topView').onclick=()=>{az=0;el=Math.PI/2;draw()};
+$('iso').onclick=()=>{az=-.53;el=.82;draw()};
+new ResizeObserver(draw).observe(canvas);
+const pending=new Map();let seq=0,job=null,timer,caps={},busy=false,ready=false;
+function send(method,params={}){parent.postMessage({jsonrpc:'2.0',method,params},'*')}
+function rpc(method,params={}){
+ return new Promise((ok,no)=>{
+  const id=++seq,timeout=setTimeout(()=>{pending.delete(id);no(Error('No response from ChatGPT Desktop.'))},60000);
+  pending.set(id,m=>{clearTimeout(timeout);if(m.error||m.result?.isError)no(Error(m.error?.message||m.result?.content?.[0]?.text||'Request declined'));else ok(m.result)});
+  parent.postMessage({jsonrpc:'2.0',id,method,params},'*')
+ })
+}
+const call=(name,args)=>rpc('tools/call',{name,arguments:args});
+function message(text,error=false){$('message').textContent=text;$('message').className=error?'error':''}
+function controls(){
+ const done=job?.state==='complete',active=job&&['running','paused'].includes(job.state);
+ $('pause').disabled=$('cancel').disabled=busy||!active;
+ $('pause').textContent=job?.state==='paused'?'Resume':'Pause';
+ $('build').disabled=busy||!ready||!!active;
+ $('save').disabled=busy||!done||!caps.downloadFile;
+ $('read').disabled=busy||!done;
+}
+function update(info){
+ if(!info?.id)throw Error('No plate returned by the host.');
+ job=info;diameter=info.diameter;draw();
+ $('bore').textContent='Ø '+diameter;
+ $('volume').textContent=info.readback?info.readback.volume.toFixed(2)+' mm³':'Pending';
+ $('progress').textContent=info.state==='cancelled'?'Build cancelled':(info.state==='paused'?'Paused · ':'')+info.stage+' · '+info.percent+'%';
+ $('bar').value=info.percent;
+ if(info.state==='complete'){
+  const text=info.reopened?'Reopened · 1 solid · Ø '+info.reopened.hole+' mm · File matches this build.':'STEP ready · 1 solid · Ø '+info.readback.hole+' mm';
+  message(caps.downloadFile?text:'This host does not advertise file download. Desktop check incomplete.',!caps.downloadFile);
+  if(caps.updateModelContext)rpc('ui/update-model-context',{content:[{type:'text',text}]}).catch(()=>{});
+ }
+ controls()
+}
+async function run(fn){
+ if(busy)return;busy=true;clearTimeout(timer);controls();message('');
+ let ok=false;
+ try{await fn();ok=true}catch(e){message(e.message,true)}
+ finally{busy=false;controls();if(ok&&job?.state==='running')timer=setTimeout(()=>action('advance'),450)}
+}
+const action=action=>run(async()=>update((await call('plate_job',{job_id:job.id,action})).structuredContent));
+$('pause').onclick=()=>action(job.state==='paused'?'resume':'pause');
+$('cancel').onclick=()=>action('cancel');
+$('edit').onsubmit=e=>{e.preventDefault();if(!$('build').disabled)run(async()=>update((await call('show_plate',{diameter:$('dia').valueAsNumber})).structuredContent))};
+$('save').onclick=()=>run(async()=>{
+ const f=(await call('plate_file',{job_id:job.id}))._meta;
+ await rpc('ui/download-file',{contents:[{type:'resource',resource:{uri:'file:///'+encodeURIComponent(f.filename),mimeType:'model/step',blob:f.blob}}]});
+ message('Download accepted. Choose Reopen STEP and select the saved file.')
+});
+$('read').onclick=()=>$('file').click();
+$('file').onchange=()=>run(async()=>{
+ const f=$('file').files[0];$('file').value='';if(!f)return;
+ if(f.size>49152)throw Error('Choose the unchanged STEP file from this build.');
+ const data=new Uint8Array(await f.arrayBuffer());
+ const blob=btoa(String.fromCharCode(...data));
+ update((await call('reopen_plate',{job_id:job.id,blob})).structuredContent);
+});
+function insets(c){const s=c?.safeAreaInsets;if(s)$('root').style.padding=[s.top,s.right,s.bottom,s.left].map(x=>(12+(Number(x)||0))+'px').join(' ')}
+window.addEventListener('message',e=>{
+ if(e.source!==parent||e.data?.jsonrpc!=='2.0')return;
+ const m=e.data;
+ if(m.id!==undefined&&pending.has(m.id)&&!m.method){pending.get(m.id)(m);pending.delete(m.id);return}
+ if(m.method==='ui/notifications/tool-result'&&m.params?.structuredContent){
+  const info=m.params.structuredContent;
+  $('dia').value=info.diameter;
+  run(async()=>update((await call('plate_job',{job_id:info.id,action:'status'})).structuredContent))
+ }
+ if(m.method==='ui/notifications/host-context-changed')insets(m.params);
+ if(m.method==='ui/resource-teardown'){clearTimeout(timer);parent.postMessage({jsonrpc:'2.0',id:m.id,result:{}},'*')}
+});
+rpc('ui/initialize',{protocolVersion:'2026-01-26',appInfo:{name:'xel-3d-studio',version:'0.1.0'},appCapabilities:{}})
+.then(r=>{
+ caps=r.hostCapabilities||{};insets(r.hostContext);ready=true;
+ send('ui/notifications/initialized');controls();
+ new ResizeObserver(()=>send('ui/notifications/size-changed',{height:Math.ceil($('root').getBoundingClientRect().height)})).observe($('root'))
+}).catch(e=>message(e.message,true));
+</script></body></html>

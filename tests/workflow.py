@@ -1,0 +1,110 @@
+"""Test the actual packaged Windows server from a path containing spaces."""
+import base64
+import hashlib
+import json
+from pathlib import Path
+import subprocess
+import tempfile
+import zipfile
+
+ROOT = Path(__file__).resolve().parents[1]
+OUT = ROOT / "build"
+FILES = ["plugin.json", "mcp.json", "workspace.html", "studio.ps1", "plate.step.in"]
+
+
+def package():
+    OUT.mkdir(exist_ok=True)
+    path = OUT / "xel-3d-studio.zip"
+    with zipfile.ZipFile(path, "w", zipfile.ZIP_DEFLATED) as z:
+        for name in FILES:
+            z.write(ROOT / "xel-3d-studio" / name, name)
+    with zipfile.ZipFile(path) as z:
+        assert not z.testzip() and sorted(z.namelist()) == sorted(FILES)
+        assert json.loads(z.read("plugin.json"))["name"] == "xel-3d-studio"
+        assert json.loads(z.read("mcp.json"))["mcpServers"]["xel-3d-studio"]["type"] == "stdio"
+    return path
+
+
+class Server:
+    def __init__(self):
+        self.temp = tempfile.TemporaryDirectory(prefix="Xel test ")
+        root = Path(self.temp.name)
+        with zipfile.ZipFile(package()) as z:
+            z.extractall(root)
+        server = json.loads((root / "mcp.json").read_text())["mcpServers"]["xel-3d-studio"]
+        args = [x.replace("${PLUGIN_ROOT}", str(root)) for x in server["args"]]
+        self.proc = subprocess.Popen([server["command"], *args], cwd=root,
+                                     stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+                                     encoding="utf-8")
+        self.n = 0
+        result = self.request("initialize", {"protocolVersion": "2025-11-25",
+            "clientInfo": {"name": "local-check", "version": "1"}, "capabilities": {}})
+        assert "resources" in result["capabilities"]
+        self.request("notifications/initialized", {}, notify=True)
+
+    def request(self, method, params, notify=False):
+        self.n += 1
+        msg = {"jsonrpc":"2.0", "method":method, "params":params}
+        if not notify:
+            msg["id"] = self.n
+        self.proc.stdin.write(json.dumps(msg)+"\n")
+        self.proc.stdin.flush()
+        if not notify:
+            line = self.proc.stdout.readline()
+            assert line, "No stdio response"
+            response = json.loads(line)
+            assert response["id"] == self.n and "error" not in response, response
+            return response["result"]
+
+    def call(self, name, bad=False, **args):
+        r = self.request("tools/call", {"name":name, "arguments":args})
+        assert bool(r.get("isError")) == bad, r.get("content")
+        return r
+
+    def close(self):
+        self.proc.stdin.close()
+        assert self.proc.wait(timeout=10) == 0
+        self.temp.cleanup()
+
+
+def workflow(s):
+    tools = s.request("tools/list", {})["tools"]
+    assert {t["name"] for t in tools} == {"show_plate","plate_job","plate_file","reopen_plate"}
+    uri = next(t for t in tools if t["name"]=="show_plate")["_meta"]["ui"]["resourceUri"]
+    view = s.request("resources/read", {"uri":uri})["contents"][0]
+    assert view["mimeType"] == "text/html;profile=mcp-app" and "ui/initialize" in view["text"]
+    s.call("show_plate", bad=True, diameter=41)
+    stopped = s.call("show_plate")["structuredContent"]["id"]
+    s.call("plate_job", job_id=stopped, action="cancel")
+    s.call("plate_job", bad=True, job_id=stopped, action="advance")
+    last = None
+    for d in (8, 12, 2, 40, 9.375):
+        job = s.call("show_plate", diameter=d)["structuredContent"]["id"]
+        def act(action):
+            return s.call("plate_job", job_id=job, action=action)["structuredContent"]
+        assert act("advance")["percent"] == 25
+        assert act("pause")["state"] == "paused"
+        s.call("plate_job", bad=True, job_id=job, action="advance")
+        assert act("resume")["percent"] == 25
+        for p in (50,75,100):
+            assert act("advance")["percent"] == p
+        r = act("status")
+        assert r["state"] == "complete" and r["readback"]["hole"] == d
+        encoded = s.call("plate_file", job_id=job)["_meta"]["blob"]
+        data = base64.b64decode(encoded)
+        assert hashlib.sha256(data).hexdigest() == r["sha256"]
+        (OUT / f"plate-{d}.step").write_bytes(data)
+        if last:
+            s.call("reopen_plate", bad=True, job_id=job, blob=last)
+        last = encoded
+        check = s.call("reopen_plate", job_id=job, blob=encoded)["structuredContent"]
+        assert check["reopened"]["hole"] == d
+        print("PASS", d, check["reopened"])
+
+
+if __name__ == "__main__":
+    server = Server()
+    try:
+        workflow(server)
+    finally:
+        server.close()
