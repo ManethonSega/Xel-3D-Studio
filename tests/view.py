@@ -54,6 +54,7 @@ def check():
         page = browser.new_page(viewport={"width":740,"height":700})
         errors = []
         page.on("pageerror", lambda e:errors.append(str(e)))
+        page.on("console", lambda m: print("UI error:",m.text) if m.type=="error" else None)
         page.expose_function("host",host)
         # Give Edge a real origin for sandboxed srcdoc isolation, served entirely in memory.
         url = "https://xel-host.invalid/"
@@ -80,7 +81,11 @@ def check():
         ui.get_by_text("STEP ready", exact=False).wait_for(timeout=9000)
         ui.locator("#dia").fill("12")
         ui.locator("#build").click()
-        ui.get_by_text("STEP ready · 1 solid · Ø 12 mm", exact=True).wait_for(timeout=9000)
+        try:
+            ui.get_by_text("STEP ready · 1 solid · Ø 12 mm", exact=True).wait_for(timeout=9000)
+        except Exception:
+            print(ui.locator("body").inner_text(), errors)
+            raise
         img = ui.locator("#model").screenshot()
         ui.locator("#topView").click()
         assert ui.locator("#model").screenshot() != img

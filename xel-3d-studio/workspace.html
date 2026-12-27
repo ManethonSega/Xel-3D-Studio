@@ -17,10 +17,10 @@ canvas:active{cursor:grabbing}.scene .row{position:absolute;top:10px;right:10px;
 .scene button{font-size:12px;min-height:29px;padding:4px 9px}.hint{position:absolute;bottom:10px;left:13px;pointer-events:none}
 .stats{padding:13px 0 14px;border-bottom:1px solid #dfe7ea;gap:9px}
 strong{font-variant-numeric:tabular-nums;display:block;font-size:15px}
-form{margin:14px 0}label{font-weight:600}input{width:87px}progress{width:100%;height:6px;accent-color:#008b7d;display:block;margin:7px 0 13px}
+#edit{margin:14px 0}label{font-weight:600}input{width:87px}progress{width:100%;height:6px;accent-color:#008b7d;display:block;margin:7px 0 13px}
 #progress{font-variant-numeric:tabular-nums}#message{font-size:13px;color:#22645d;min-height:19px;margin:9px 0 0;overflow-wrap:anywhere}
 #message.error{color:#a73519}.toolbar{margin-top:5px}
-@media(max-width:440px){main{padding:10px}button{padding:7px 9px}.stats strong{font-size:13px}header small{display:none}form label{width:100%}}
+@media(max-width:440px){main{padding:10px}button{padding:7px 9px}.stats strong{font-size:13px}header small{display:none}#edit label{width:100%}}
 </style></head>
 <body><main id="root">
 <header><div class="brand"><svg class="logo" width="23" height="26" viewBox="0 0 24 26" aria-hidden="true"><path fill="#008579" d="M12 0 24 7 12 14 0 7Z"/><path fill="#144c5b" d="M0 9 11 15.5V26L0 19Z"/><path fill="#11b7a3" d="M13 15.5 24 9V19L13 26Z"/></svg>Xel 3D Studio</div><small>RUN 0 &nbsp; / &nbsp; CALIBRATION PLATE</small></header>
@@ -32,9 +32,9 @@ form{margin:14px 0}label{font-weight:600}input{width:87px}progress{width:100%;he
 <div><small>Plate</small><strong>80 × 50 × 6</strong></div>
 <div><small>Through-hole</small><strong id="bore">…</strong></div>
 <div><small>Volume</small><strong id="volume">…</strong></div></div>
-<form class="row" id="edit"><label for="dia">Hole diameter</label>
+<div class="row" id="edit"><label for="dia">Hole diameter</label>
 <input id="dia" type="number" step="0.001" min="2" max="40" value="8" required><small>mm</small>
-<button class="primary" id="build" disabled>Rebuild</button></form>
+<button class="primary" id="build" type="button" disabled>Rebuild</button></div>
 <div id="progress" role="status">Connecting to Xel…</div>
 <progress id="bar" max="100" value="0"></progress>
 <div class="toolbar">
@@ -126,7 +126,9 @@ async function run(fn){
 const action=action=>run(async()=>update((await call('plate_job',{job_id:job.id,action})).structuredContent));
 $('pause').onclick=()=>action(job.state==='paused'?'resume':'pause');
 $('cancel').onclick=()=>action('cancel');
-$('edit').onsubmit=e=>{e.preventDefault();if(!$('build').disabled)run(async()=>update((await call('show_plate',{diameter:$('dia').valueAsNumber})).structuredContent))};
+// The host can allow scripts while blocking form submissions.
+$('dia').onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();$('build').click()}};
+$('build').onclick=()=>{if($('dia').reportValidity())run(async()=>update((await call('show_plate',{diameter:$('dia').valueAsNumber})).structuredContent))};
 $('save').onclick=()=>run(async()=>{
  const f=(await call('plate_file',{job_id:job.id}))._meta;
  await rpc('ui/download-file',{contents:[{type:'resource',resource:{uri:'file:///'+encodeURIComponent(f.filename),mimeType:'model/step',blob:f.blob}}]});
