@@ -76,7 +76,7 @@ function draw(){
  gradient.addColorStop(0,'#83e3d2');gradient.addColorStop(1,'#30aeaa');
  ctx.fillStyle=gradient;ctx.fill('evenodd');ctx.strokeStyle='#146671';ctx.lineWidth=.28;ctx.stroke();
 }
-function orbit(x,y){az+=x;el=Math.max(.12,Math.min(Math.PI/2,el+y));draw()}
+function orbit(x,y){az+=x;el=Math.max(.12,Math.min(Math.PI/2,el-y));draw()}
 canvas.onpointerdown=e=>{drag=[e.clientX,e.clientY];canvas.setPointerCapture(e.pointerId)};
 canvas.onpointermove=e=>{if(drag){orbit((e.clientX-drag[0])*.012,(drag[1]-e.clientY)*.012);drag=[e.clientX,e.clientY]}};
 canvas.onpointerup=canvas.onpointercancel=()=>{drag=null};
@@ -155,7 +155,7 @@ window.addEventListener('message',e=>{
  if(m.method==='ui/notifications/host-context-changed')insets(m.params);
  if(m.method==='ui/resource-teardown'){clearTimeout(timer);parent.postMessage({jsonrpc:'2.0',id:m.id,result:{}},'*')}
 });
-rpc('ui/initialize',{protocolVersion:'2026-01-26',appInfo:{name:'xel-3d-studio',version:'0.2.1'},appCapabilities:{availableDisplayModes:['inline','fullscreen']}})
+rpc('ui/initialize',{protocolVersion:'2026-01-26',appInfo:{name:'xel-3d-studio',version:'0.2.2'},appCapabilities:{availableDisplayModes:['inline','fullscreen']}})
 .then(r=>{
  caps=r.hostCapabilities||{};insets(r.hostContext);ready=true;
  const desktop=r.hostInfo?.version?.match(/^(\d+)\.(\d+)\.(\d+)/);

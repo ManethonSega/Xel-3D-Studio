@@ -1,5 +1,6 @@
 """Simulate MCP Apps host messages in a sandboxed iframe, never the Desktop client."""
 import base64
+import math
 import os
 from pathlib import Path
 from playwright.sync_api import sync_playwright
@@ -9,7 +10,7 @@ source = ROOT / "xel-3d-studio"
 server = Server() if os.name == "nt" else None
 if server:
     initial = server.call("show_plate")
-    view = server.request("resources/read", {"uri":"ui://xel-3d-studio/plate-v21.html"})["contents"][0]["text"]
+    view = server.request("resources/read", {"uri":"ui://xel-3d-studio/plate-v22.html"})["contents"][0]["text"]
 else:
     # UI-only fixture on developer systems without a Windows executable.
     view = (source / "workspace.html").read_text(encoding="utf-8")
@@ -89,11 +90,24 @@ def check():
         img = ui.locator("#model").screenshot()
         box = ui.locator("#model").bounding_box()
         x,y = box["x"]+box["width"]/2, box["y"]+box["height"]/2
-        page.mouse.move(x, y)
-        page.mouse.down()
-        page.mouse.move(x+75, y-30, steps=8)
-        page.mouse.up()
-        assert ui.locator("#model").screenshot() != img, "Dragging failed to rotate the plate"
+        canvas = ui.locator("#model")
+        # From Isometric, drag up towards edge-on and down towards Top.
+        # Both input methods keep the horizontal direction from 0.2.1.
+        for key,dx,dy in (("Up",0,-10),("Down",0,10),("Left",-10,0),("Right",10,0)):
+            ui.locator("#iso").click()
+            page.mouse.move(x, y)
+            page.mouse.down()
+            page.mouse.move(x+dx, y+dy, steps=2)
+            page.mouse.up()
+            azimuth,elevation = canvas.evaluate("() => [az,el]")
+            assert math.isclose(azimuth, -.53+dx*.012, abs_tol=.001), key
+            assert math.isclose(elevation, .82+dy*.012, abs_tol=.001), key
+            assert canvas.screenshot() != img, key
+            ui.locator("#iso").click()
+            canvas.press("Arrow"+key)
+            a,e = canvas.evaluate("() => [az,el]")
+            assert math.isclose(a,azimuth,abs_tol=.001) and math.isclose(e,elevation,abs_tol=.001), key
+        print("PASS vertical reversal and unchanged horizontal controls for drag and arrow keys")
         ui.locator("#topView").click()
         assert ui.locator("#model").screenshot() != img
         ui.locator("#iso").click()
