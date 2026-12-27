@@ -1,4 +1,6 @@
 """Test the actual packaged Windows server from a path containing spaces."""
+import os
+import shutil
 import base64
 import hashlib
 import json
@@ -9,7 +11,7 @@ import zipfile
 
 ROOT = Path(__file__).resolve().parents[1]
 OUT = ROOT / "build"
-FILES = ["plugin.json", "mcp.json", "workspace.html", "studio.ps1", "plate.step.in"]
+FILES = ["plugin.json", "mcp.json", "workspace.html", "xel.exe", "plate.step.in", "GO-LICENSE.txt", "skills/xel-plate/SKILL.md"]
 
 
 def package():
@@ -17,7 +19,7 @@ def package():
     path = OUT / "xel-3d-studio.zip"
     with zipfile.ZipFile(path, "w", zipfile.ZIP_DEFLATED) as z:
         for name in FILES:
-            z.write(ROOT / "xel-3d-studio" / name, name)
+            z.write((OUT if name == "xel.exe" else ROOT / "xel-3d-studio") / name, name)
     with zipfile.ZipFile(path) as z:
         assert not z.testzip() and sorted(z.namelist()) == sorted(FILES)
         assert json.loads(z.read("plugin.json"))["name"] == "xel-3d-studio"
@@ -33,7 +35,12 @@ class Server:
             z.extractall(root)
         server = json.loads((root / "mcp.json").read_text())["mcpServers"]["xel-3d-studio"]
         args = [x.replace("${PLUGIN_ROOT}", str(root)) for x in server["args"]]
-        self.proc = subprocess.Popen([server["command"], *args], cwd=root,
+        self.cmd = server["command"].replace("${PLUGIN_ROOT}",str(root))
+        assert Path(self.cmd) == root / "xel.exe" and not args
+        if os.name != "nt":
+            self.cmd = str(root / "xel-test")
+            shutil.copy2(OUT / "xel-test", self.cmd)
+        self.proc = subprocess.Popen([self.cmd, *args], cwd=root,
                                      stdin=subprocess.PIPE, stdout=subprocess.PIPE,
                                      encoding="utf-8")
         self.n = 0
@@ -71,16 +78,25 @@ def workflow(s):
     tools = s.request("tools/list", {})["tools"]
     assert {t["name"] for t in tools} == {"show_plate","plate_job","plate_file","reopen_plate"}
     uri = next(t for t in tools if t["name"]=="show_plate")["_meta"]["ui"]["resourceUri"]
+    entry = next(t for t in tools if t["name"]=="show_plate")["_meta"]["openai/ui"]
+    assert {e["type"] for e in entry["entrypoints"]}=={"thread","global"}
+    assert s.request("server/discover",{})["serverInfo"]["version"]=="0.2.0"
     view = s.request("resources/read", {"uri":uri})["contents"][0]
     assert view["mimeType"] == "text/html;profile=mcp-app" and "ui/initialize" in view["text"]
     s.call("show_plate", bad=True, diameter=41)
     s.call("show_plate", bad=True, diameter="9.375")
-    stopped = s.call("show_plate")["structuredContent"]["id"]
+    default = s.call("show_plate")
+    assert default["structuredContent"]["diameter"]==8
+    stopped = default["structuredContent"]["id"]
     s.call("plate_job", job_id=stopped, action="cancel")
     s.call("plate_job", bad=True, job_id=stopped, action="advance")
     last = None
     for d in (8, 12, 2, 40, 9.375):
-        job = s.call("show_plate", diameter=d)["structuredContent"]["id"]
+        shown = s.call("show_plate", diameter=d)
+        job = shown["structuredContent"]["id"]
+        img = base64.b64decode(shown["content"][1]["data"], validate=True)
+        assert img.startswith(b"\x89PNG") and shown["content"][1]["mimeType"]=="image/png"
+        (OUT/f"plate-{d}.png").write_bytes(img)
         def act(action):
             return s.call("plate_job", job_id=job, action=action)["structuredContent"]
         assert act("advance")["percent"] == 25
@@ -95,12 +111,20 @@ def workflow(s):
         data = base64.b64decode(encoded)
         assert hashlib.sha256(data).hexdigest() == r["sha256"]
         (OUT / f"plate-{d}.step").write_bytes(data)
+        with tempfile.TemporaryDirectory(prefix="Xel preview ") as dest:
+            result = subprocess.run([s.cmd, "preview",str(d)],cwd=dest,capture_output=True,check=True)
+            generated = json.loads(result.stdout)
+            paths = [Path(generated[k]) for k in ("preview","step")]
+            assert all(p.is_relative_to(Path(dest)) for p in paths)
+            assert paths[0].read_bytes()==img and paths[1].read_bytes()==data
+            assert set(p.suffix for p in Path(dest).rglob("*") if p.is_file())=={".png",".step"}
         if last:
             s.call("reopen_plate", bad=True, job_id=job, blob=last)
         last = encoded
         check = s.call("reopen_plate", job_id=job, blob=encoded)["structuredContent"]
         assert check["reopened"]["hole"] == d
         print("PASS", d, check["reopened"])
+    assert len({(OUT/f"plate-{d}.png").read_bytes() for d in (8,12,2,40,9.375)})==5
 
 
 if __name__ == "__main__":

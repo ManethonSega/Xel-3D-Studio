@@ -16,6 +16,12 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
+      - uses: actions/setup-go@v6
+        with:
+          go-version: '1.26.4'
+          cache: false
+      - name: Build native Windows plugin
+        run: python native/build.py
       - name: Test the packaged server over Windows stdio
         run: python tests/workflow.py
       - name: Validate interactive workflow in a simulated host

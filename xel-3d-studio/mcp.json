@@ -3,8 +3,8 @@
   "mcpServers": {
     "xel-3d-studio": {
       "type": "stdio",
-      "command": "powershell.exe",
-      "args": ["-NoLogo", "-NoProfile", "-NonInteractive", "-File", "${PLUGIN_ROOT}/studio.ps1"],
+      "command": "${PLUGIN_ROOT}/xel.exe",
+      "args": [],
       "cwd": "${PLUGIN_ROOT}"
     }
   }

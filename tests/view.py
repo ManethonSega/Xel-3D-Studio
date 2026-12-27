@@ -8,8 +8,8 @@ from workflow import OUT, ROOT, Server
 source = ROOT / "xel-3d-studio"
 server = Server() if os.name == "nt" else None
 if server:
-    initial = server.call("show_plate", diameter=8)
-    view = server.request("resources/read", {"uri":"ui://xel-3d-studio/plate-v1.html"})["contents"][0]["text"]
+    initial = server.call("show_plate")
+    view = server.request("resources/read", {"uri":"ui://xel-3d-studio/plate-v2.html"})["contents"][0]["text"]
 else:
     # UI-only fixture on developer systems without Windows PowerShell.
     view = (source / "workspace.html").read_text(encoding="utf-8")

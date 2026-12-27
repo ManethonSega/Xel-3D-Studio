@@ -4,7 +4,7 @@
 <title>Xel 3D Studio | Calibration plate</title>
 <style>
 *{box-sizing:border-box}body{margin:0;color:#142e38;background:#fff;font:14px/1.45 "Segoe UI",sans-serif}
-main{padding:16px}header,.row,.toolbar,.stats{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+main{padding:16px;max-width:1160px;margin:auto}header,.row,.toolbar,.stats{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 header,.stats{justify-content:space-between}header{margin-bottom:13px}
 .brand{font-weight:700;letter-spacing:-.4px;font-size:17px}
 .logo{vertical-align:middle;margin-right:8px}small,.hint{color:#536b74;font-size:12px}
@@ -12,7 +12,7 @@ button,input{font:inherit;color:inherit;border:1px solid #c8d7dc;background:whit
 button{cursor:pointer;font-weight:600}button:hover:enabled{background:#e8f4f4}button.primary{background:#006b62;color:white;border-color:#006b62}
 button.primary:hover:enabled{background:#00504a}button:disabled{opacity:.52;cursor:default}
 .scene{border-radius:12px;position:relative;overflow:hidden;background:radial-gradient(#bbcdd3 .75px,transparent 1px) 0 0/19px 19px,#edf3f5}
-canvas{width:100%;height:clamp(235px,51vw,350px);display:block;cursor:grab;touch-action:none}
+canvas{width:100%;height:clamp(235px,51vw,530px);display:block;cursor:grab;touch-action:none}
 canvas:active{cursor:grabbing}.scene .row{position:absolute;top:10px;right:10px;gap:4px}
 .scene button{font-size:12px;min-height:29px;padding:4px 9px}.hint{position:absolute;bottom:10px;left:13px;pointer-events:none}
 .stats{padding:13px 0 14px;border-bottom:1px solid #dfe7ea;gap:9px}
@@ -112,7 +112,7 @@ function update(info){
  $('bar').value=info.percent;
  if(info.state==='complete'){
   const text=info.reopened?'Reopened · 1 solid · Ø '+info.reopened.hole+' mm · File matches this build.':'STEP ready · 1 solid · Ø '+info.readback.hole+' mm';
-  message(caps.downloadFile?text:'This host does not advertise file download. Desktop check incomplete.',!caps.downloadFile);
+  message(caps.downloadFile?text:text+' · Download unavailable in this view.');
   if(caps.updateModelContext)rpc('ui/update-model-context',{content:[{type:'text',text}]}).catch(()=>{});
  }
  controls()
@@ -155,9 +155,13 @@ window.addEventListener('message',e=>{
  if(m.method==='ui/notifications/host-context-changed')insets(m.params);
  if(m.method==='ui/resource-teardown'){clearTimeout(timer);parent.postMessage({jsonrpc:'2.0',id:m.id,result:{}},'*')}
 });
-rpc('ui/initialize',{protocolVersion:'2026-01-26',appInfo:{name:'xel-3d-studio',version:'0.1.0'},appCapabilities:{}})
+rpc('ui/initialize',{protocolVersion:'2026-01-26',appInfo:{name:'xel-3d-studio',version:'0.2.0'},appCapabilities:{availableDisplayModes:['inline','fullscreen']}})
 .then(r=>{
  caps=r.hostCapabilities||{};insets(r.hostContext);ready=true;
+ const desktop=r.hostInfo?.version?.match(/^(\d+)\.(\d+)\.(\d+)/);
+ if(desktop && /desktop|codex/i.test(r.hostInfo.name) && desktop.slice(1).map(x=>x.padStart(6,'0')).join('')<'000026000928020710'){
+  $('root').insertAdjacentHTML('afterbegin','<p class="error">Update ChatGPT Desktop to enable the latest panel controls.</p>');
+ }
  send('ui/notifications/initialized');controls();
  new ResizeObserver(()=>send('ui/notifications/size-changed',{height:Math.ceil($('root').getBoundingClientRect().height)})).observe($('root'))
 }).catch(e=>message(e.message,true));

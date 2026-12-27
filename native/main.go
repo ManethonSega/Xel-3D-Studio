@@ -1,0 +1,363 @@
+// Xel 3D Studio. Local stdio server with no network or script runtime.
+package main
+
+import (
+	"bufio"
+	"bytes"
+	"crypto/rand"
+	"crypto/sha256"
+	"encoding/base64"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"math"
+	"os"
+	"path/filepath"
+	"regexp"
+	"strconv"
+	"strings"
+)
+
+type M = map[string]any
+
+const uri = "ui://xel-3d-studio/plate-v2.html"
+const mime = "text/html;profile=mcp-app"
+const version = "0.2.0"
+
+var template, view string
+var size = []int{80, 50, 6}
+var jobs = map[string]M{}
+var files = map[string]string{}
+var order []string
+var wall = regexp.MustCompile(`(?:CYLINDRICAL_SURFACE|CIRCLE)\('',#\d+,([0-9.]+)\);`)
+var corners = regexp.MustCompile(`CARTESIAN_POINT\('',\((-?40\.),(-?25\.),(-?3\.)\)\);`)
+
+func num(d float64) string { return strconv.FormatFloat(d, 'f', -1, 64) }
+func diameter(d float64) (float64, error) {
+	if math.IsNaN(d) || d < 2 || d > 40 {
+		return 0, errors.New("Use a diameter between 2 and 40 mm")
+	}
+	return math.Round(d*1000) / 1000, nil
+}
+func makeStep(d float64) string {
+	r := d / 2
+	v := r * math.Sqrt(3)
+	s := template
+	for k, n := range map[string]float64{"r": r, "left": 40 - r, "up": 25 + v, "half": 40 + r/2, "upper": 25 + v/2, "right": 40 + 2*r, "lower": 25 - v/2, "down": 25 - v} {
+		val := num(n)
+		if !strings.Contains(val, ".") {
+			val += ".0"
+		}
+		s = strings.ReplaceAll(s, "{"+k+"}", val)
+	}
+	return s
+}
+func inspect(s string, d float64) (M, error) {
+	bad := errors.New("Unexpected plate geometry")
+	if !strings.HasPrefix(s, "ISO-10303-21;") || !strings.HasSuffix(strings.TrimSpace(s), "END-ISO-10303-21;") || strings.Count(s, "MANIFOLD_SOLID_BREP(") != 1 || strings.Count(s, "ADVANCED_FACE(") != 7 {
+		return nil, bad
+	}
+	surfaces := wall.FindAllStringSubmatch(s, -1)
+	if len(surfaces) != 3 {
+		return nil, bad
+	}
+	for _, a := range surfaces {
+		r, e := strconv.ParseFloat(a[1], 64)
+		if e != nil || math.Abs(r*2-d) > 1e-6 {
+			return nil, bad
+		}
+	}
+	seen := map[string]bool{}
+	for _, p := range corners.FindAllString(s, -1) {
+		seen[p] = true
+	}
+	if len(seen) != 8 {
+		return nil, bad
+	}
+	return M{"solids": 1, "hole": d, "size": size, "volume": math.Round((4000-math.Pi*d*d/4)*6e5) / 1e5}, nil
+}
+func tools() []M {
+	id := M{"type": "string", "pattern": "^[a-f0-9]{32}$"}
+	tool := func(name, title, description string, props M, required []string, meta M, read bool) M {
+		return M{"name": name, "title": title, "description": description, "inputSchema": M{"type": "object", "properties": props, "required": required, "additionalProperties": false}, "_meta": meta, "annotations": M{"readOnlyHint": read, "destructiveHint": false, "openWorldHint": false}}
+	}
+	app := M{"ui": M{"visibility": []string{"app"}}}
+	display := M{"ui": M{"resourceUri": uri}, "openai/outputTemplate": uri, "openai/widgetAccessible": true, "openai/ui": M{"entrypoints": []M{{"type": "global"}, {"type": "thread"}}}}
+	return []M{
+		tool("show_plate", "Xel 3D Studio", "Show the plate inside ChatGPT. Never launch a browser. Default hole is 8 mm.", M{"diameter": M{"type": "number", "minimum": 2, "maximum": 40, "default": 8}}, []string{}, display, false),
+		tool("plate_job", "Plate progress", "Inspect or change the current build state.", M{"job_id": id, "action": M{"type": "string", "enum": []string{"advance", "pause", "resume", "cancel", "status"}}}, []string{"job_id", "action"}, M{}, false),
+		tool("plate_file", "Download STEP", "Return the finished STEP to the embedded view.", M{"job_id": id}, []string{"job_id"}, app, true),
+		tool("reopen_plate", "Reopen STEP", "Check a saved STEP against its build.", M{"job_id": id, "blob": M{"type": "string", "maxLength": 65536}}, []string{"job_id", "blob"}, app, true),
+	}
+}
+func start(d float64) (M, error) {
+	if len(order) >= 32 {
+		for i, key := range order {
+			state := jobs[key]["state"]
+			if state == "complete" || state == "cancelled" {
+				delete(jobs, key)
+				delete(files, key)
+				order = append(order[:i], order[i+1:]...)
+				break
+			}
+		}
+		if len(order) >= 32 {
+			return nil, errors.New("Finish or cancel another plate first")
+		}
+	}
+	var seed [16]byte
+	rand.Read(seed[:])
+	id := fmt.Sprintf("%x", seed)
+	job := M{"id": id, "diameter": d, "size": size, "percent": 0, "state": "running", "stage": "Ready to build"}
+	order = append(order, id)
+	jobs[id] = job
+	return job, nil
+}
+func action(j M, a string) error {
+	id := j["id"].(string)
+	d := j["diameter"].(float64)
+	if a == "status" {
+		return nil
+	}
+	if j["state"] == "complete" || j["state"] == "cancelled" {
+		return errors.New("Build has ended")
+	}
+	switch a {
+	case "pause":
+		j["state"] = "paused"
+	case "resume":
+		j["state"] = "running"
+	case "cancel":
+		j["state"] = "cancelled"
+		delete(files, id)
+	case "advance":
+		if j["state"] != "running" {
+			return errors.New("Resume the build first")
+		}
+		switch j["percent"] {
+		case 0:
+			j["edgeClearance"] = 25 - d/2
+			j["stage"] = "Dimensions checked"
+		case 25:
+			files[id] = makeStep(d)
+			j["stage"] = "Solid generated"
+		case 50:
+			r, e := inspect(files[id], d)
+			if e != nil {
+				return e
+			}
+			j["readback"] = r
+			j["stage"] = "Bore measured"
+		case 75:
+			j["sha256"] = fmt.Sprintf("%x", sha256.Sum256([]byte(files[id])))
+			j["stage"] = "STEP checked"
+			j["state"] = "complete"
+		}
+		j["percent"] = j["percent"].(int) + 25
+	default:
+		return errors.New("Unknown build action")
+	}
+	return nil
+}
+func call(p M) (M, error) {
+	args, _ := p["arguments"].(M)
+	name, _ := p["name"].(string)
+	id, _ := args["job_id"].(string)
+	j := jobs[id]
+	meta := M{}
+	if name == "show_plate" {
+		d := 8.0
+		if raw, ok := args["diameter"]; ok {
+			var valid bool
+			d, valid = raw.(float64)
+			if !valid {
+				return nil, errors.New("Enter a number in mm")
+			}
+		}
+		d, e := diameter(d)
+		if e != nil {
+			return nil, e
+		}
+		j, e = start(d)
+		if e != nil {
+			return nil, e
+		}
+	} else {
+		if j == nil {
+			return nil, errors.New("Build expired. Open another plate.")
+		}
+		switch name {
+		case "plate_job":
+			a, _ := args["action"].(string)
+			if e := action(j, a); e != nil {
+				return nil, e
+			}
+		case "plate_file", "reopen_plate":
+			if j["state"] != "complete" {
+				return nil, errors.New("Finish the build first")
+			}
+			d := j["diameter"].(float64)
+			if name == "plate_file" {
+				meta = M{"filename": "Xel-plate-" + num(d) + "mm.step", "blob": base64.StdEncoding.EncodeToString([]byte(files[id]))}
+			} else {
+				b, _ := args["blob"].(string)
+				if len(b) > 65536 {
+					return nil, errors.New("File too large")
+				}
+				raw, e := base64.StdEncoding.DecodeString(b)
+				if e != nil || string(raw) != files[id] {
+					return nil, errors.New("Choose the original STEP file from this build")
+				}
+				r, e := inspect(string(raw), d)
+				if e != nil {
+					return nil, e
+				}
+				j["reopened"] = r
+			}
+		default:
+			return nil, errors.New("Unknown tool")
+		}
+	}
+	summary := fmt.Sprintf("Plate %s, hole %v mm, %s (%v%%), %s", j["id"], j["diameter"], j["stage"], j["percent"], j["state"])
+	if j["reopened"] != nil {
+		summary += ". Saved STEP reopened and verified."
+	}
+	content := []M{{"type": "text", "text": summary}}
+	if name == "show_plate" {
+		var buf bytes.Buffer
+		if e := render(&buf, j["diameter"].(float64)); e != nil {
+			return nil, e
+		}
+		content = append(content, M{"type": "image", "mimeType": "image/png", "data": base64.StdEncoding.EncodeToString(buf.Bytes())})
+	}
+	return M{"content": content, "structuredContent": j, "_meta": meta}, nil
+}
+func dispatch(m string, p M) (M, int) {
+	switch m {
+	case "initialize", "server/discover":
+		v, _ := p["protocolVersion"].(string)
+		switch v {
+		case "2024-11-05", "2025-03-26", "2025-06-18", "2025-11-25", "2026-07-28":
+		default:
+			v = "2025-11-25"
+		}
+		r := M{"capabilities": M{"tools": M{}, "resources": M{}}, "serverInfo": M{"name": "xel-3d-studio", "title": "Xel 3D Studio", "version": version}}
+		if m == "initialize" {
+			r["protocolVersion"] = v
+		} else {
+			r["supportedVersions"] = []string{"2026-07-28"}
+		}
+		return r, 0
+	case "ping":
+		return M{}, 0
+	case "resources/templates/list":
+		return M{"resourceTemplates": []M{}}, 0
+	case "resources/list":
+		return M{"resources": []M{{"uri": uri, "name": "Xel 3D Studio", "mimeType": mime}}}, 0
+	case "resources/read":
+		if p["uri"] != uri {
+			return nil, -32602
+		}
+		return M{"contents": []M{{"uri": uri, "mimeType": mime, "text": view, "_meta": M{"ui": M{"prefersBorder": true}, "openai/ui": M{"availableDisplayModes": []string{"inline", "fullscreen"}}}}}}, 0
+	case "tools/list":
+		return M{"tools": tools()}, 0
+	case "tools/call":
+		r, e := call(p)
+		if e != nil {
+			return M{"isError": true, "content": []M{{"type": "text", "text": e.Error()}}}, 0
+		}
+		return r, 0
+	}
+	return nil, -32601
+}
+func serve() {
+	in := bufio.NewScanner(os.Stdin)
+	in.Buffer(nil, 1<<20)
+	out := json.NewEncoder(os.Stdout)
+	for in.Scan() {
+		var q struct {
+			ID     json.RawMessage `json:"id"`
+			Method string
+			Params M
+		}
+		if json.Unmarshal(in.Bytes(), &q) != nil {
+			out.Encode(M{"jsonrpc": "2.0", "id": nil, "error": M{"code": -32700, "message": "Invalid JSON"}})
+			continue
+		}
+		if q.ID == nil {
+			continue
+		}
+		r, c := dispatch(q.Method, q.Params)
+		resp := M{"jsonrpc": "2.0", "id": q.ID}
+		if c == 0 {
+			resp["result"] = r
+		} else {
+			resp["error"] = M{"code": c, "message": "Unknown method or parameter"}
+		}
+		if out.Encode(resp) != nil {
+			return
+		}
+	}
+}
+func run() error {
+	path, e := os.Executable()
+	if e != nil {
+		return e
+	}
+	read := func(name string) (string, error) {
+		b, e := os.ReadFile(filepath.Join(filepath.Dir(path), name))
+		return strings.ReplaceAll(string(b), "\r\n", "\n"), e
+	}
+	template, e = read("plate.step.in")
+	if e != nil {
+		return e
+	}
+	view, e = read("workspace.html")
+	if e != nil {
+		return e
+	}
+	if len(os.Args) == 1 {
+		serve()
+		return nil
+	}
+	if len(os.Args) != 3 || os.Args[1] != "preview" {
+		return errors.New("Usage: xel preview <diameter-mm>")
+	}
+	d, e := strconv.ParseFloat(os.Args[2], 64)
+	if e != nil {
+		return e
+	}
+	d, e = diameter(d)
+	if e != nil {
+		return e
+	}
+	step := makeStep(d)
+	info, e := inspect(step, d)
+	if e != nil {
+		return e
+	}
+	var img bytes.Buffer
+	if e = render(&img, d); e != nil {
+		return e
+	}
+	dir, e := os.MkdirTemp(".", "Xel-plate-")
+	if e != nil {
+		return e
+	}
+	base := filepath.Join(dir, "plate-"+num(d)+"mm")
+	if e = os.WriteFile(base+".png", img.Bytes(), 0600); e != nil {
+		return e
+	}
+	if e = os.WriteFile(base+".step", []byte(step), 0600); e != nil {
+		return e
+	}
+	info["preview"], _ = filepath.Abs(base + ".png")
+	info["step"], _ = filepath.Abs(base + ".step")
+	return json.NewEncoder(os.Stdout).Encode(info)
+}
+func main() {
+	if e := run(); e != nil {
+		fmt.Fprintln(os.Stderr, e)
+		os.Exit(1)
+	}
+}
