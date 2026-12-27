@@ -70,7 +70,7 @@ function Invoke-PlateTool($params) {
     if ($tool -eq 'show_plate') {
         $d = 8.0
         if ($null -ne $a -and $a.PSObject.Properties['diameter']) {
-            if ($a.diameter -isnot [double] -and $a.diameter -isnot [long] -and $a.diameter -isnot [int]) {
+            if ($a.diameter -isnot [decimal] -and $a.diameter -isnot [double] -and $a.diameter -isnot [long] -and $a.diameter -isnot [int]) {
                 throw 'Enter a diameter in millimeters'
             }
             $d = [double]$a.diameter

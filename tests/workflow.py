@@ -74,6 +74,7 @@ def workflow(s):
     view = s.request("resources/read", {"uri":uri})["contents"][0]
     assert view["mimeType"] == "text/html;profile=mcp-app" and "ui/initialize" in view["text"]
     s.call("show_plate", bad=True, diameter=41)
+    s.call("show_plate", bad=True, diameter="9.375")
     stopped = s.call("show_plate")["structuredContent"]["id"]
     s.call("plate_job", job_id=stopped, action="cancel")
     s.call("plate_job", bad=True, job_id=stopped, action="advance")

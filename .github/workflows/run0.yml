@@ -1,5 +1,8 @@
 name: Run 0 local plugin
-on: [push, workflow_dispatch]
+on:
+  push:
+    paths-ignore: ["README.md"]
+  workflow_dispatch:
 permissions:
   contents: read
 jobs:
