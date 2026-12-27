@@ -1,8 +1,34 @@
 # Xel 3D Studio
 
-**Development roadmap · Revision 03 · 27 December 2026**
+**Run 0 is open. The Windows prototype still needs a live test inside ChatGPT Desktop.**
 
-**Status: planning only.** No run has started. This repository contains the proposed development sequence and acceptance criteria. There is no installable plugin yet.
+The prototype makes one 80 × 50 × 6 mm plate. You can rotate it, change the central hole from 2 to 40 mm and export a STEP file. The rest of the roadmap, including printer profiles, materials and splitting a part across plates, remains planned.
+
+## Try it in ChatGPT Desktop on Windows
+
+1. Open **Plugins** and select **Xel 3D Studio** if available on your account. Choose **Install** if prompted. Open a chat and select the plugin with `@`.
+2. Ask “Open a plate with an 8 mm through-hole.” Check that an interactive plate appears inside the conversation. Try **Pause** and **Resume** while it builds. If it finishes first, select **Rebuild**.
+3. Enter **12** for **Hole diameter**, select **Rebuild** and compare **Top** and **Isometric** views. The hole should widen while the outer dimensions stay fixed. Volume should fall from 23,698.41 to 23,321.42 mm³.
+4. Select **Download STEP**, then **Reopen STEP** and choose the file you just saved. Expect **Reopened · 1 solid · Ø 12 mm** in the chat view. Ask ChatGPT to confirm the final diameter.
+
+If the plugin is missing or the view or file controls fail, record which step failed and the exact message. Keep Run 0 open. Do not disable Windows security settings or switch to a separate viewer to pass this test.
+
+## What has been tested
+
+| Check | Result |
+|---|---|
+| Packaged plugin on Windows | Started from a folder with spaces. Verified progress, pause, resume, cancellation, decimal input, file matching and rejection of the wrong file. |
+| Interactive controls | Passed in a simulated chat window on Windows. Changed the hole from 8 to 12 mm, changed views, downloaded and reopened the file. |
+| STEP geometry | Open CASCADE independently confirmed one valid solid, the outside dimensions, volume and through-hole at 2, 8, 9.375, 12 and 40 mm. |
+| Signed-in Windows app | Pending. Saving a private plugin does not establish that the account can run it, display the controls, transfer a file or complete the test within its current allowance. |
+
+[Windows test results](https://github.com/ManethonSega/Xel-3D-Studio/actions/runs/52178187098) · [Plugin source](xel-3d-studio) · [Verification code](tests) · [OpenAI plugin availability](https://help.openai.com/en/articles/20001256-plugins-in-chatgpt)
+
+**What runs on your PC.** ChatGPT Desktop starts Windows PowerShell in the background. The plugin uses its own files and built-in Windows features. It makes no network requests and uses no AI key or separate paid service. Normal ChatGPT usage limits still apply. The test tools used during development are separate from the plugin. Users need no Python installation, CAD program, remote control app or Xel server.
+
+**Prototype limits.** The preview and STEP template describe this one plate. Reopen checks the exact file from the same build and measures its geometry using a reader specific to that template. General STEP import, persistent projects and arbitrary shapes are outside Run 0. Job history stays in memory and expires when the local process exits.
+
+## Product roadmap
 
 Xel 3D Studio is planned as one interactive plugin for **ChatGPT Desktop on Windows**. A user can describe a physical object, refine exact dimensions, test a mechanism, and prepare the design for fabrication. A single finished part can be designed from the beginning for printing in sections across as many build plates as the job requires.
 
@@ -20,7 +46,7 @@ Xel 3D Studio is planned as one interactive plugin for **ChatGPT Desktop on Wind
 |---|---|---|
 | [ParCAD](https://github.com/ierehon1905/parcad/tree/78908916b0c456e5ef3411b83eab1f5386228397) | Parametric solids, tagged features, tool integration and mechanical checks | Use the local kernel. Add the imported-solid editing path. |
 | [Open3DBuilds](https://github.com/limin112/Open3DBuilds/tree/1086cc4c4dc6f7a3936d0eb2235c5d1f3f8c191e) | Interactive controls, geometry readers, plate layout, templates and instructions | Adapt the controls to the embedded workspace. Extend packing to handle the sections of a finished part. |
-| [CLI-CAD](https://github.com/andrewimm/cli-cad/tree/4189adae221d898b20d20b4332011723e11a311f) | Local load cases, static analysis, refinement and diagnostic plots | Isolate its CAD dependencies in a local WSL2 worker. Add a separate buckling study. |
+| [CLI-CAD](https://github.com/andrewimm/cli-cad/tree/4189adae221d898b20d20b4332011723e11a311f) | Local load cases, static analysis, refinement and diagnostic plots | Adapt the calculations to run locally without requiring a separate installation. Add a separate buckling study. |
 | [Aircad plugin](https://github.com/aircadinc/aircad-plugin/tree/ac721455d457fcd2356e557904989e5336487701) | Draft review, repeatable commands and dimensioned drawings | Reimplement the needed operations locally. Its public connector does not include the hosted CAD engine. |
 
 These are research references, not bundled dependencies. Review licenses and distribution requirements before incorporating source. [OpenAI’s plugin documentation](https://help.openai.com/en/articles/20001256-plugins-in-chatgpt) and the [interactive UI specification](https://developers.openai.com/apps-sdk/build/chatgpt-ui) inform Run 0. [Claude 3D Builds](https://support.claude.com/en/articles/19151300-get-started-with-claude-3d-builds) is the workflow benchmark.

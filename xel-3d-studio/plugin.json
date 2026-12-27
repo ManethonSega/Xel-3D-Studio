@@ -1,15 +1,17 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "xel-3d-studio",
-  "version": "0.1.0",
-  "description": "Build a plate locally, change its through-hole and verify the exported STEP solid in ChatGPT Desktop on Windows.",
+  "version": "0.1.1",
+  "description": "Make an 80 × 50 × 6 mm plate in ChatGPT Desktop on Windows. Change the hole size, rotate the plate and save a STEP file. No API key needed.",
   "repository": "https://github.com/ManethonSega/Xel-3D-Studio",
   "extensions": {
     "com.openai": {
       "interface": {
         "displayName": "Xel 3D Studio",
-        "shortDescription": "Edit and inspect a CAD plate",
-        "capabilities": ["Interactive"],
+        "shortDescription": "Change a hole size and save a 3D plate",
+        "capabilities": [
+          "Interactive"
+        ],
         "defaultPrompt": "Open the Xel plate with an 8 mm through-hole."
       }
     }
