@@ -24,6 +24,14 @@ jobs:
         run: python native/build.py
       - name: Test the packaged server over Windows stdio
         run: python tests/workflow.py
+      - name: Verify the packaged plugin through Codex discovery
+        timeout-minutes: 3
+        run: |
+          npm install --prefix build/cli --no-audit --no-fund --ignore-scripts @openai/codex@0.180.0-win32-x64
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $cli = Get-ChildItem build/cli -Recurse -Filter codex.exe | Select-Object -First 1
+          if (!$cli) { throw 'Missing Codex test executable' }
+          python tests/loader.py $cli.FullName
       - name: Validate interactive workflow in a simulated host
         run: |
           python -m pip install playwright

@@ -3,7 +3,7 @@
   "mcpServers": {
     "xel-3d-studio": {
       "type": "stdio",
-      "command": "${PLUGIN_ROOT}/xel.exe",
+      "command": "./xel.exe",
       "args": [],
       "cwd": "${PLUGIN_ROOT}"
     }

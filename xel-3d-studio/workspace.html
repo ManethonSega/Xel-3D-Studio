@@ -155,7 +155,7 @@ window.addEventListener('message',e=>{
  if(m.method==='ui/notifications/host-context-changed')insets(m.params);
  if(m.method==='ui/resource-teardown'){clearTimeout(timer);parent.postMessage({jsonrpc:'2.0',id:m.id,result:{}},'*')}
 });
-rpc('ui/initialize',{protocolVersion:'2026-01-26',appInfo:{name:'xel-3d-studio',version:'0.2.0'},appCapabilities:{availableDisplayModes:['inline','fullscreen']}})
+rpc('ui/initialize',{protocolVersion:'2026-01-26',appInfo:{name:'xel-3d-studio',version:'0.2.1'},appCapabilities:{availableDisplayModes:['inline','fullscreen']}})
 .then(r=>{
  caps=r.hostCapabilities||{};insets(r.hostContext);ready=true;
  const desktop=r.hostInfo?.version?.match(/^(\d+)\.(\d+)\.(\d+)/);

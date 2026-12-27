@@ -20,9 +20,9 @@ import (
 
 type M = map[string]any
 
-const uri = "ui://xel-3d-studio/plate-v2.html"
+const uri = "ui://xel-3d-studio/plate-v21.html"
 const mime = "text/html;profile=mcp-app"
-const version = "0.2.0"
+const version = "0.2.1"
 
 var template, view string
 var size = []int{80, 50, 6}
@@ -223,13 +223,6 @@ func call(p M) (M, error) {
 		summary += ". Saved STEP reopened and verified."
 	}
 	content := []M{{"type": "text", "text": summary}}
-	if name == "show_plate" {
-		var buf bytes.Buffer
-		if e := render(&buf, j["diameter"].(float64)); e != nil {
-			return nil, e
-		}
-		content = append(content, M{"type": "image", "mimeType": "image/png", "data": base64.StdEncoding.EncodeToString(buf.Bytes())})
-	}
 	return M{"content": content, "structuredContent": j, "_meta": meta}, nil
 }
 func dispatch(m string, p M) (M, int) {

@@ -1,12 +1,10 @@
 ---
 name: xel-plate
-description: Show or resize the Xel 3D Studio test plate inside ChatGPT for Windows. Use for requests to open or view an Xel plate, change its through-hole or save the plate as STEP.
+description: Open the interactive Xel 3D Studio plate inside ChatGPT Desktop on Windows, rotate it, resize its hole, or export the resulting STEP file.
 ---
 
-Use the Xel 3D Studio show_plate tool with the requested numeric diameter in mm (8 by default, 2 to 40). Its in-app view renders the part and advances the build. If the panel is present, let the user rotate the model, edit the diameter and save the STEP there. The plate measures 80 × 50 × 6 mm. Only the hole changes in this prototype.
+For viewing, opening, designing, or changing the Xel plate, invoke this plugin's show_plate tool. Look up show_plate in the available tools if needed. Supply a numeric diameter in millimeters, 8 by default, between 2 and 40. The tool opens the interactive panel in ChatGPT. The panel advances the build itself. Keep the reply brief. Tell the user they can drag the plate to rotate it, compare Top and Isometric, change Hole diameter and select Rebuild. For STEP export use Download STEP in that panel.
 
-Keep the part inside ChatGPT. Never open a browser, launch an external viewer, create a standalone HTML file, inspect or rewrite plugin code, or change script execution policy to display the part. Do not claim a panel appeared based on tool success alone.
+Do not substitute a photo, PNG, preview command, link, browser window, separate HTML viewer, or script for an interactive view. Never modify desktop settings or the installed plugin. Seeing the tool result alone does not confirm the user can see the panel.
 
-If the host has no interactive panel, show a static preview inline. On Windows with local file access, run the bundled xel.exe located two directories above this SKILL.md, using the current task's writable output directory as the working directory. Pass only the literal argument preview followed by the validated decimal diameter, for example 8. This generates a new folder containing the PNG and STEP. Read the resulting JSON, embed the preview with Markdown image syntax using the absolute preview path and link the STEP file with the absolute step path. Label this a static preview. No browser, script or outside software is required. Never send these files to another service.
-
-If neither route works, state what is unavailable and suggest opening Xel 3D Studio from the ChatGPT Desktop sidebar or conversation panel. Do not claim the in-app test passed.
+If show_plate cannot be found, report that the interactive tool is missing in this chat. Suggest selecting Xel 3D Studio from the sidebar or the conversation's apps in a new local Windows chat with version 0.2.1 or later. If an error appears, give the exact short error. Stop there. Do not silently substitute another output.

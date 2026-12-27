@@ -35,7 +35,10 @@ class Server:
             z.extractall(root)
         server = json.loads((root / "mcp.json").read_text())["mcpServers"]["xel-3d-studio"]
         args = [x.replace("${PLUGIN_ROOT}", str(root)) for x in server["args"]]
-        self.cmd = server["command"].replace("${PLUGIN_ROOT}",str(root))
+        # Portable commands must be bare names or contained ./ paths. The
+        # plugin loader expands variables in args and cwd, never in command.
+        assert server["command"] == "./xel.exe"
+        self.cmd = str(root / server["command"])
         assert Path(self.cmd) == root / "xel.exe" and not args
         if os.name != "nt":
             self.cmd = str(root / "xel-test")
@@ -82,7 +85,7 @@ def workflow(s):
     assert {e["type"] for e in entry["entrypoints"]}=={"thread","global"}
     discover = s.request("server/discover",{})
     assert discover["resultType"]=="complete" and "2026-07-28" in discover["supportedVersions"]
-    assert discover["_meta"]["io.modelcontextprotocol/serverInfo"]["version"]=="0.2.0"
+    assert discover["_meta"]["io.modelcontextprotocol/serverInfo"]["version"]=="0.2.1"
     view = s.request("resources/read", {"uri":uri})["contents"][0]
     assert view["mimeType"] == "text/html;profile=mcp-app" and "ui/initialize" in view["text"]
     s.call("show_plate", bad=True, diameter=41)
@@ -96,9 +99,7 @@ def workflow(s):
     for d in (8, 12, 2, 40, 9.375):
         shown = s.call("show_plate", diameter=d)
         job = shown["structuredContent"]["id"]
-        img = base64.b64decode(shown["content"][1]["data"], validate=True)
-        assert img.startswith(b"\x89PNG") and shown["content"][1]["mimeType"]=="image/png"
-        (OUT/f"plate-{d}.png").write_bytes(img)
+        assert [c["type"] for c in shown["content"]]==["text"]
         def act(action):
             return s.call("plate_job", job_id=job, action=action)["structuredContent"]
         assert act("advance")["percent"] == 25
@@ -118,7 +119,10 @@ def workflow(s):
             generated = json.loads(result.stdout)
             paths = [Path(generated[k]) for k in ("preview","step")]
             assert all(p.is_relative_to(Path(dest)) for p in paths)
-            assert paths[0].read_bytes()==img and paths[1].read_bytes()==data
+            assert paths[1].read_bytes()==data
+            img=paths[0].read_bytes()
+            assert img.startswith(b"\x89PNG")
+            (OUT/f"plate-{d}.png").write_bytes(img)
             assert set(p.suffix for p in Path(dest).rglob("*") if p.is_file())=={".png",".step"}
         if last:
             s.call("reopen_plate", bad=True, job_id=job, blob=last)

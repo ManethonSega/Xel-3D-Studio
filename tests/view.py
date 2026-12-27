@@ -9,9 +9,9 @@ source = ROOT / "xel-3d-studio"
 server = Server() if os.name == "nt" else None
 if server:
     initial = server.call("show_plate")
-    view = server.request("resources/read", {"uri":"ui://xel-3d-studio/plate-v2.html"})["contents"][0]["text"]
+    view = server.request("resources/read", {"uri":"ui://xel-3d-studio/plate-v21.html"})["contents"][0]["text"]
 else:
-    # UI-only fixture on developer systems without Windows PowerShell.
+    # UI-only fixture on developer systems without a Windows executable.
     view = (source / "workspace.html").read_text(encoding="utf-8")
     initial = {"structuredContent":{"diameter":8,"id":"8"}}
     fixture = dict(id="8", diameter=8, percent=0, state="running", stage="Ready")
@@ -87,6 +87,13 @@ def check():
             print(ui.locator("body").inner_text(), errors)
             raise
         img = ui.locator("#model").screenshot()
+        box = ui.locator("#model").bounding_box()
+        x,y = box["x"]+box["width"]/2, box["y"]+box["height"]/2
+        page.mouse.move(x, y)
+        page.mouse.down()
+        page.mouse.move(x+75, y-30, steps=8)
+        page.mouse.up()
+        assert ui.locator("#model").screenshot() != img, "Dragging failed to rotate the plate"
         ui.locator("#topView").click()
         assert ui.locator("#model").screenshot() != img
         ui.locator("#iso").click()
