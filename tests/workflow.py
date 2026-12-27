@@ -64,6 +64,8 @@ class Server:
             assert line, "No stdio response"
             response = json.loads(line)
             assert response["id"] == self.n and "error" not in response, response
+            if method in ("server/discover","tools/list","resources/read","resources/list","resources/templates/list"):
+                assert response["result"]["cacheScope"]=="private" and response["result"]["ttlMs"]>=0
             return response["result"]
 
     def call(self, name, bad=False, **args):

@@ -286,6 +286,11 @@ func serve() {
 		resp := M{"jsonrpc": "2.0", "id": q.ID}
 		if c == 0 {
 			r["resultType"] = "complete"
+			switch q.Method {
+			case "server/discover", "tools/list", "resources/list", "resources/templates/list", "resources/read":
+				r["ttlMs"] = 60000
+				r["cacheScope"] = "private"
+			}
 			resp["result"] = r
 		} else {
 			resp["error"] = M{"code": c, "message": "Unknown method or parameter"}

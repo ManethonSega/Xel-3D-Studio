@@ -52,7 +52,8 @@ def inspect_install(codex, cwd, env):
 
 
 def check(codex, broken):
-    with tempfile.TemporaryDirectory(prefix="Xel loader ") as temp:
+    # Codex may still hold a file handle in its private test home on Windows.
+    with tempfile.TemporaryDirectory(prefix="Xel loader ",ignore_cleanup_errors=True) as temp:
         cwd=Path(temp).resolve()
         home=cwd/"home"
         (home/".codex").mkdir(parents=True)
@@ -73,6 +74,7 @@ def check(codex, broken):
             return
         assert found, "Xel is missing from the app-server tool list"
         tools=found["tools"]
+        assert not found.get("toolsError"), found.get("toolsError")
         assert {"show_plate","plate_job","plate_file","reopen_plate"} <= set(tools)
         meta=tools["show_plate"]["_meta"]
         assert {e["type"] for e in meta["openai/ui"]["entrypoints"]}=={"global","thread"}
