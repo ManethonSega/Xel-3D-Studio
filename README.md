@@ -1,17 +1,17 @@
 # Xel 3D Studio
 
-**Run 0 is open. The Windows prototype still needs a live test inside ChatGPT Desktop.**
+**Run 0 remains open. Version 0.2.0 targets local chats in ChatGPT Desktop on Windows x64.**
 
 The prototype makes one 80 × 50 × 6 mm plate. You can rotate it, change the central hole from 2 to 40 mm and export a STEP file. The rest of the roadmap, including printer profiles, materials and splitting a part across plates, remains planned.
 
 ## Try it in ChatGPT Desktop on Windows
 
-1. Open **Plugins** and select **Xel 3D Studio** if available on your account. Choose **Install** if prompted. Open a chat and select the plugin with `@`.
-2. Ask “Open a plate with an 8 mm through-hole.” Check that an interactive plate appears inside the conversation. Try **Pause** and **Resume** while it builds. If it finishes first, select **Rebuild**.
+1. In ChatGPT for Windows, open **Plugins**, find the private **Xel 3D Studio** plugin and check for version **0.2.0**. Install or update if offered. Start a new local chat. This repository does not grant access to the private plugin.
+2. Select **Xel 3D Studio** with `@` and ask “Show the plate with an 8 mm hole.” Alternatively, look for Xel in the sidebar or the conversation’s content tabs. Both entrypoints request the default 8 mm plate. Check that you can drag to rotate it inside ChatGPT. Try **Pause** and **Resume** while it builds. If it finishes first, select **Rebuild**.
 3. Enter **12** for **Hole diameter**, select **Rebuild** and compare **Top** and **Isometric** views. The hole should widen while the outer dimensions stay fixed. Volume should fall from 23,698.41 to 23,321.42 mm³.
 4. Select **Download STEP**, then **Reopen STEP** and choose the file you just saved. Expect **Reopened · 1 solid · Ø 12 mm** in the chat view. Ask ChatGPT to confirm the final diameter.
 
-If the plugin is missing or the view or file controls fail, record which step failed and the exact message. Keep Run 0 open. Do not disable Windows security settings or switch to a separate viewer to pass this test.
+**If you only see a picture**, the static preview is working. It cannot rotate or confirm that the interactive panel works. If any step fails, record the installed version, which controls appeared and the exact message. Do not change Windows security settings, launch a browser or run a separate viewer.
 
 ## What has been tested
 
@@ -20,11 +20,14 @@ If the plugin is missing or the view or file controls fail, record which step fa
 | Packaged plugin on Windows | Started from a folder with spaces. Verified progress, pause, resume, cancellation, decimal input, file matching and rejection of the wrong file. |
 | Interactive controls | Passed in a simulated chat window on Windows. Changed the hole from 8 to 12 mm, changed views, downloaded and reopened the file. |
 | STEP geometry | Open CASCADE independently confirmed one valid solid, the outside dimensions, volume and through-hole at 2, 8, 9.375, 12 and 40 mm. |
-| Signed-in Windows app | Pending. Saving a private plugin does not establish that the account can run it, display the controls, transfer a file or complete the test within its current allowance. |
+| In-chat preview | Each of five diameters produced a distinct PNG. The preview command and interactive tool produced identical PNG and STEP data for each size. |
+| Signed-in Windows app | Version 0.1.1 was present on a real PC. Its test produced an 8 mm plate through a separate script and opened a browser. That failed the in-app requirement. Version 0.2.0 still needs confirmation of interaction, download, reopen and existing plan usage in the actual app. |
 
-[Windows test results](https://github.com/ManethonSega/Xel-3D-Studio/actions/runs/52178187098) · [Plugin source](xel-3d-studio) · [Verification code](tests) · [OpenAI plugin availability](https://help.openai.com/en/articles/20001256-plugins-in-chatgpt)
+[Windows test results](https://github.com/ManethonSega/Xel-3D-Studio/actions/runs/52179871895) · [Windows source](native) · [Plugin files](xel-3d-studio) · [ChatGPT panels](https://developers.openai.com/plugins/build/extensions) · [Verification code](tests) · [OpenAI plugin availability](https://help.openai.com/en/articles/20001256-plugins-in-chatgpt)
 
-**What runs on your PC.** ChatGPT Desktop starts Windows PowerShell in the background. The plugin uses its own files and built-in Windows features. It makes no network requests and uses no AI key or separate paid service. Normal ChatGPT usage limits still apply. The test tools used during development are separate from the plugin. Users need no Python installation, CAD program, remote control app or Xel server.
+**What runs on your PC.** The plugin ships a Windows x64 program that ChatGPT starts in the background. The program and panel have no network calls, third-party viewer, AI key, paid API, remote desktop connection or PowerShell dependency. ChatGPT itself still uses the account’s normal allowance. A static preview can be returned inside the conversation when interactive controls are unavailable. The plugin does not open a browser.
+
+**For developers.** To reproduce the package on Windows x64, use Go 1.26.4 and Python 3.12. Run `python native/build.py` followed by `python tests/workflow.py` from the repository root. This creates `build/xel-3d-studio.zip`. The [Windows workflow](.github/workflows/run0.yml) also runs the simulated host and independent solid checks. End users do not need the development tools.
 
 **Prototype limits.** The preview and STEP template describe this one plate. Reopen checks the exact file from the same build and measures its geometry using a reader specific to that template. General STEP import, persistent projects and arbitrary shapes are outside Run 0. Job history stays in memory and expires when the local process exits.
 
