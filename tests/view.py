@@ -55,7 +55,13 @@ def check():
         errors = []
         page.on("pageerror", lambda e:errors.append(str(e)))
         page.expose_function("host",host)
-        page.set_content('<iframe sandbox="allow-scripts" style="border:0;width:100%;height:650px"></iframe>')
+        # Give Edge a real origin for sandboxed srcdoc isolation, served entirely in memory.
+        url = "https://xel-host.invalid/"
+        page.route("**/*", lambda route: route.fulfill(
+            status=200, content_type="text/html",
+            body='<iframe sandbox="allow-scripts" style="border:0;width:100%;height:650px"></iframe>'
+        ) if route.request.url == url else route.abort())
+        page.goto(url)
         page.evaluate("""([html,initial])=>{
           const frame=document.querySelector('iframe');
           window.onmessage=async e=>{
