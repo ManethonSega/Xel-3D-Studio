@@ -1,0 +1,250 @@
+"""Private, local CAD worker. Programs are data, never executed as Python or raw JS."""
+import ast
+import json
+import math
+import operator
+import re
+import subprocess
+import sys
+from pathlib import Path
+
+import cadquery as cq
+
+PC = sys.argv[1]
+STEP = Path("part.step")
+CQ_METHODS = set("""
+box cylinder sphere wedge moveTo move line lineTo hLine hLineTo vLine vLineTo
+threePointArc radiusArc sagittaArc tangentArcPoint polyline spline close rect
+circle ellipse polygon slot2D center pushPoints rarray polarArray workplane
+faces edges vertices end extrude twistExtrude loft sweep revolve hole cboreHole
+cskHole cutBlind cutThruAll cut union intersect fillet chamfer shell translate
+rotate mirror mirrorX mirrorY clean combine split
+""".split())
+PC_FUNCTIONS = set("box cylinder sphere cone torus union difference intersection polygon extrude".split())
+PC_METHODS = set("at rotate mirror cut intersect fuse fillet chamfer tag shell".split())
+OPS = {ast.Add: operator.add, ast.Sub: operator.sub, ast.Mult: operator.mul, ast.Div: operator.truediv}
+
+
+def require(ok, msg):
+    if not ok:
+        raise ValueError(msg)
+
+
+def number(n):
+    require(type(n) in (float, int) and abs(n) <= 1e9, "Expected a finite number within ±1e9")
+    return n
+
+
+def name(s):
+    require(re.fullmatch("[a-zA-Z][a-zA-Z0-9_]{0,39}", s), "Invalid name")
+    return s
+
+
+class JSShape(str):
+    """Only expressions constructed from approved ParCAD calls may appear unquoted."""
+
+
+def js(x):
+    if isinstance(x, JSShape):
+        return str(x)
+    return json.dumps(x, allow_nan=False)
+
+
+def run_pc(*args):
+    p = subprocess.run([PC, *args], capture_output=True, timeout=30)
+    require(p.returncode == 0, "ParCAD: " + (p.stderr or p.stdout)[-1200:].decode(errors="replace"))
+    return p.stdout
+
+
+def build(engine, program, params):
+    pc = engine == "parcad"
+    require(pc or engine == "cadquery", "Choose parcad or cadquery")
+    env = {name(k): number(v) for k, v in params.items()}
+    lines = []
+    tree = ast.parse(program)
+    require(len(list(ast.walk(tree))) <= 1600, "Simplify the program")
+
+    def value(x):
+        if isinstance(x, ast.Name):
+            require(x.id in env, "Unknown name " + x.id)
+            return env[x.id]
+        if isinstance(x, ast.Constant):
+            if type(x.value) in (str, bool):
+                require(len(str(x.value)) <= 100, "String too long")
+                return x.value
+            return number(x.value)
+        if isinstance(x, (ast.List, ast.Tuple)):
+            return tuple(value(v) for v in x.elts)
+        if isinstance(x, ast.UnaryOp) and isinstance(x.op, ast.USub):
+            return -number(value(x.operand))
+        if isinstance(x, ast.BinOp) and type(x.op) in OPS:
+            return number(OPS[type(x.op)](number(value(x.left)), number(value(x.right))))
+        require(isinstance(x, ast.Call), "Use CAD calls and numeric expressions only")
+        f = x.func
+        args = [value(a) for a in x.args]
+        kw = {name(k.arg): value(k.value) for k in x.keywords if k.arg}
+        require(len(kw) == len(x.keywords), "Use explicit keyword arguments")
+        if pc:
+            require(not kw, "ParCAD takes positional arguments here")
+            if isinstance(f, ast.Name) and f.id in PC_FUNCTIONS:
+                fn = f.id
+            else:
+                require(isinstance(f, ast.Attribute) and f.attr in PC_METHODS, "Unsupported ParCAD operation")
+                src = value(f.value)
+                require(isinstance(src, JSShape), "Select a ParCAD shape")
+                fn = str(src) + "." + f.attr
+            return JSShape(fn + "(" + ",".join(js(a) for a in args) + ")")
+        if isinstance(f, ast.Attribute) and isinstance(f.value, ast.Name) and f.value.id == "cq" and f.attr == "Workplane":
+            return cq.Workplane(*args, **kw)
+        require(isinstance(f, ast.Attribute) and f.attr in CQ_METHODS, "Unsupported CadQuery operation")
+        src = value(f.value)
+        require(isinstance(src, cq.Workplane), "Select a CadQuery workplane")
+        if f.attr in ("rarray", "polarArray", "polygon"):
+            counts = {"rarray": ("xCount", "yCount"), "polarArray": ("count",), "polygon": ("nSides",)}[f.attr]
+            pos = {"rarray": 2, "polarArray": 3, "polygon": 0}[f.attr]
+            for i, key in enumerate(counts, pos):
+                count = number(args[i] if len(args) > i else kw[key])
+                require(1 <= count <= 64, "Use counts from 1 to 64")
+                if len(args) > i:
+                    args[i] = int(count)
+                else:
+                    kw[key] = int(count)
+        return getattr(src, f.attr)(*args, **kw)
+
+    for stmt in tree.body:
+        require(isinstance(stmt, ast.Assign) and len(stmt.targets) == 1 and isinstance(stmt.targets[0], ast.Name),
+                "Use one assignment per line and assign the final shape to part")
+        key = name(stmt.targets[0].id)
+        require(key not in env, "Duplicate name " + key)
+        item = value(stmt.value)
+        if pc and isinstance(item, JSShape):
+            var = "body_" + key
+            lines.append("const " + var + " = " + str(item) + ";")
+            item = JSShape(var)
+        env[key] = item
+    obj = env.get("part")
+    STEP.unlink(missing_ok=True)
+    if pc:
+        require(isinstance(obj, JSShape), "Assign a ParCAD shape to part")
+        Path("part.js").write_text("\n".join(lines + ["return " + str(obj) + ";"]), encoding="ascii")
+        run_pc("part.js", "--step", str(STEP), "--out", "views", "--size", "128", "--timeout", "20")
+    else:
+        require(isinstance(obj, cq.Workplane) and obj.solids().size() == 1, "Expected one solid named part")
+        cq.exporters.export(obj, str(STEP))
+
+
+def measure():
+    require(0 < STEP.stat().st_size <= 8388608, "Use a STEP file up to 8 MiB")
+    probe = json.loads(run_pc("--probe-step", str(STEP)))["solids"]
+    loaded = cq.importers.importStep(str(STEP))
+    require(len(probe) == loaded.solids().size() == 1, "Both readers must find exactly one solid")
+    solid = loaded.solids().val()
+    v = solid.Volume()
+    p = probe[0]
+    require(solid.isValid() and v > 0 and math.isclose(v, p["volume_mm3"], rel_tol=1e-5, abs_tol=1e-5),
+            "STEP invalid or readers disagree about volume")
+    b = solid.BoundingBox()
+    low, high = [b.xmin, b.ymin, b.zmin], [b.xmax, b.ymax, b.zmax]
+    dims = dict(zip(("width", "depth", "height"), (round(y-x, 6) for x, y in zip(low, high))))
+    require(all(.01 <= x <= 10000 for x in dims.values()), "Envelope outside 0.01 to 10000 mm")
+    surfaces = [f["surface"] for f in p["faces"] if f.get("surface", {}).get("kind") == "cylinder"]
+    report = dict(dimensions=dims, volume=round(v, 6), area=round(solid.Area(), 6),
+                  parcadVolume=p["volume_mm3"], faceTypes=p["face_types"], solids=1, valid=True,
+                  bounds=[low, high], cylinders=surfaces[:32])
+    return solid, surfaces, report
+
+
+def bore(solid, surfaces, report, c):
+    axis = "xyz".index(c["axis"])
+    center = c["center"]
+    require(len(center) == 2, "Supply the other two coordinates in XYZ order")
+    low, high = report["bounds"]
+    pos = list(map(number, center))
+    pos.insert(axis, low[axis] - 1)
+    direction = [int(i == axis) for i in range(3)]
+    radii = sorted({s["radius"] for s in surfaces if abs(s["axis"][axis]) > .99999999
+                    and all(abs(s["origin"][i]-pos[i]) < .00001 for i in range(3) if i != axis)})
+    if not radii:
+        return None, "No coaxial cylindrical surface"
+    r = radii[0]
+    length = high[axis] - low[axis] + 2
+    gauge = cq.Solid.makeCylinder(r, length, tuple(pos), tuple(direction))
+    blocked = solid.intersect(gauge).Volume()
+    if blocked > 1e-6:
+        return 2*r, "Obstructed through path, overlap %.6g mm³" % blocked
+    # Require a full supporting ring, excluding edge scallops and open slots.
+    wall = number(c.get("wall", .01))
+    require(wall >= .001, "Specify positive radial wall")
+    band = c.get("span", [low[axis], high[axis]])
+    require(len(band) == 2 and number(band[0]) < number(band[1]), "Invalid ring span")
+    pos[axis] = band[0]
+    ring = cq.Solid.makeCylinder(r+wall, band[1]-band[0], tuple(pos), tuple(direction)).cut(gauge)
+    if ring.cut(solid).Volume() > 1e-6:
+        return 2*r, "Incomplete wall around bore over specified span"
+    return 2*r, ""
+
+
+def check(solid, surfaces, report, c):
+    metric = c["metric"]
+    problem = ""
+    if metric == "bore":
+        actual, problem = bore(solid, surfaces, report, c)
+    elif metric in ("empty", "stock"):
+        size, corner = c["size"], c["corner"]
+        require(len(size) == len(corner) == 3 and all(number(x) > 0 for x in size), "Invalid gauge box")
+        gauge = cq.Solid.makeBox(*size, tuple(map(number, corner)))
+        actual = (solid.intersect(gauge) if metric == "empty" else gauge.cut(solid)).Volume()
+    else:
+        actual = report["volume"] if metric == "volume" else report["dimensions"][metric]
+    target = number(c["target"])
+    tol = number(c.get("tolerance", .01))
+    require(0 <= tol <= 10000 and (metric not in ("stock","empty") or target == 0), "Invalid tolerance or gauge target")
+    ok = not problem and abs(target-actual) <= tol + 1e-8
+    return dict(metric=metric, target=target, actual=actual, tolerance=tol, passed=ok, reason=problem)
+
+
+def main(q):
+    params, checks = q["parameters"], q["checks"]
+    history, previous = [], {}
+    for trial in range(5):
+        if q["action"] != "inspect":
+            build(q["engine"], q["program"], params)
+        solid, surfaces, report = measure()
+        results = [check(solid, surfaces, report, c) for c in checks]
+        history.append(dict(parameters=params.copy(), results=results))
+        failed = [i for i, r in enumerate(results) if not r["passed"]]
+        if not failed or q["action"] != "correct" or trial == 4:
+            break
+        # Only tune named parameters. Read the actual STEP again after each change.
+        changed = False
+        for i in failed:
+            c, result = checks[i], results[i]
+            key, y = c.get("adjust"), result["actual"]
+            if not key or y is None or result["reason"]:
+                continue
+            x = params[key]
+            lo, hi = number(c["min"]), number(c["max"])
+            require(lo <= x <= hi, "Parameter outside adjustment bounds")
+            slope = number(c.get("gain", 1))
+            if i in previous:
+                px, py = previous[i]
+                if x != px:
+                    slope = (y-py)/(x-px)
+            if abs(slope) < 1e-8:
+                continue
+            previous[i] = (x, y)
+            new = max(lo, min(hi, x+(c["target"]-y)/slope))
+            if new != x:
+                params[key] = new
+                changed = True
+                break
+        if not changed:
+            break
+    return dict(passed=not failed, history=history, report=report, parameters=params)
+
+
+try:
+    output = main(json.loads(sys.stdin.buffer.read()))
+    print(json.dumps(output, allow_nan=False))
+except Exception as exc:
+    print(json.dumps({"error": type(exc).__name__ + ": " + str(exc)[:1200]}))

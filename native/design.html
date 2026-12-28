@@ -120,16 +120,19 @@
     font-weight: 600;
     pointer-events: none;
   }
+  #designer #cadParams,
   #designer #dims {
     display: grid;
     grid-template-columns: 1fr 1fr;
     gap: 6px;
   }
+  #cadParams label,
   #dims label {
     font-size: 12px;
     color: #365865;
     display: block;
   }
+  #cadParams input,
   #dims input {
     width: 100%;
     margin-top: 3px;
@@ -190,7 +193,8 @@
     #designer .bench {
       grid-template-columns: 1fr;
     }
-    #designer #dims {
+    #designer #cadParams,
+  #designer #dims {
       grid-template-columns: repeat(auto-fit, minmax(78px, 1fr));
     }
   }
@@ -459,7 +463,8 @@
     #designer #sheetMap {
       max-width: 235px;
     }
-    #designer #dims {
+    #designer #cadParams,
+  #designer #dims {
       grid-template-columns: repeat(auto-fit, minmax(78px, 1fr));
     }
     #designer #navTools button {
@@ -710,6 +715,13 @@
       <div id="tools">
         <div id="designTools">
           <aside>
+            <div id="cadPanel" hidden>
+              <strong id="cadSummary"></strong>
+              <small id="cadVolume"></small>
+              <div id="cadParams"></div>
+              <button id="cadBuild" class="primary">Rebuild and check</button>
+              <details><summary>Measured checks</summary><div id="cadChecks"></div></details>
+            </div>
             <strong>Dimensions · mm</strong>
             <div id="dims"></div>
             <small id="measureHelp"></small>
@@ -806,6 +818,7 @@
             <summary>Assembly coordinates</summary>
             <small id="exportScope"></small>
             <div class="row">
+              <button hidden id="exportStep">Export checked STEP</button>
               <button id="exportMesh">Export full model</button
               ><button id="exportSelected">Export selection</button
               ><button id="showLayout">Show plates</button>

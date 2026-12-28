@@ -20,9 +20,9 @@ import (
 
 type M = map[string]any
 
-const uri = "ui://xel-3d-studio/plate-v70.html"
+const uri = "ui://xel-3d-studio/plate-v80.html"
 const mime = "text/html;profile=mcp-app"
-const version = "0.7.0"
+const version = "0.8.0"
 
 var template, view string
 var size = []int{80, 50, 6}
@@ -84,7 +84,11 @@ func tools() []M {
 	app := M{"ui": M{"visibility": []string{"app"}}}
 	display := M{"ui": M{"resourceUri": uri}, "openai/outputTemplate": uri, "openai/widgetAccessible": true, "openai/ui": M{"entrypoints": []M{{"type": "global"}, {"type": "thread"}}}}
 	openUI := M{"ui": M{"resourceUri": uri}, "openai/outputTemplate": uri, "openai/widgetAccessible": true}
+	setup := tool("cad_setup", "Set up local CAD", "Prepare pinned ParCAD, CadQuery and Python locally on Windows x64. First use downloads 253 MB from GitHub, python.org and PyPI. Repeat until ready. No design data sent.", M{}, []string{}, M{}, false)
+	setup["annotations"].(M)["openWorldHint"] = true
 	return []M{
+		setup,
+		tool("cad_part", "Design and inspect functional parts", "Use cad_setup first. Build or correct a single solid. Both engines read the exported STEP. Preview and inspect never save. Use project and base for updates. Checks are independent targets. For a bore provide axis, center in remaining XYZ order, optional radial wall and axial span. For correction add adjust (parameter), min, max and optional gain. Only passing designs save.", cadSchema(), []string{"action"}, openUI, false),
 		tool("design_model", "Full-size design", "Design full-size parts. Set printer with edit, list or save named setups with setups, check envelopes with fit. Set split on edit to request sections and joints in the interactive panel. Dimensions are mm. Open before editing. Edit or restore with project and current base. Remember and apply named dimension sets. Panel protection IDs are hole-1 to hole-4 and edge-left/right/front/back. Use the panel picker for imports.", designSchema(), []string{"action"}, openUI, false),
 		tool("design_asset", "Design files", "Transfer local model and reference bytes to the design panel.", M{"asset": M{"type": "string"}, "blob": M{"type": "string"}, "offset": M{"type": "integer"}, "plan": M{"type": "string"}, "revision": M{"type": "integer"}, "generation": M{"type": "integer"}, "checkpoint": M{"type": "string"}}, []string{}, app, false),
 		tool("show_plate", "Xel 3D Studio", "Open a new interactive plate. A pair requires a left or right load region and a diameter up to 32 mm. Pass previous to retain the project when editing.", M{
@@ -184,6 +188,12 @@ func call(p M) (M, error) {
 	id, _ := args["job_id"].(string)
 	j := jobs[id]
 	meta := M{}
+	if name == "cad_setup" {
+		return setupCall()
+	}
+	if name == "cad_part" {
+		return cadCall(args)
+	}
 	if name == "design_model" {
 		return modelCall(args)
 	}

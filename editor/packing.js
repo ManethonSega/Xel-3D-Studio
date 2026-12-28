@@ -17,9 +17,13 @@ export const stem = (m) =>
 export async function download(m, name, bytes, ext) {
   check(caps.downloadFile, 'File downloads are unavailable in this host');
   const file = stem(m) + '-' + name + '-' + (await tag(bytes)) + '.' + ext;
-  const mimeType = { json: 'application/json', stl: 'model/stl', '3mf': 'model/3mf', zip: 'application/zip' }[
-    ext
-  ];
+  const mimeType = {
+    step: 'model/step',
+    json: 'application/json',
+    stl: 'model/stl',
+    '3mf': 'model/3mf',
+    zip: 'application/zip',
+  }[ext];
   await rpc('ui/download-file', {
     contents: [{ type: 'resource', resource: { uri: 'file:///' + file, mimeType, blob: encode(bytes) } }],
   });

@@ -84,7 +84,7 @@ function select(key) {
   const j = 9 * Number(pieces[2]);
   const axis = a ? [0, 1, 2].find((k) => a[j + k] === a[j + k + 3] && a[j + k] === a[j + k + 6]) : undefined;
   const dim = ['width', 'depth', 'height'][axis];
-  el('faceEdit').hidden = !dim;
+  el('faceEdit').hidden = !!current?.cad || !dim;
   if (dim) {
     el('faceEdit').textContent = 'Edit ' + dim;
     el('faceEdit').onclick = () => {
@@ -123,6 +123,7 @@ function context() {
     revision: current.revision,
     kind: current.kind,
     dimensions: current.dimensions,
+    parameters: current.cad?.parameters,
     protected: current.protected,
     selected: face,
     views: current.views.map((v, i) => [i + 1, v.caption, v.field, v.value]),
@@ -200,8 +201,89 @@ function loadFaces() {
   }
   el('faces').replaceChildren(...options);
 }
+let cadDirty = false;
+function showCAD(m) {
+  cadDirty = false;
+  el('cadPanel').hidden = el('exportStep').hidden = !m.cad;
+  el('cadParams').replaceChildren();
+  if (!m.cad) return;
+  const { engine, parameters, report, history } = m.cad;
+  const results = history.at(-1).results;
+  el('cadSummary').textContent =
+    (engine === 'parcad' ? 'ParCAD' : 'CadQuery') + ' · ' + results.length + ' checks passed';
+  el('cadVolume').textContent = '1 solid · ' + report.volume.toFixed(2) + ' mm³';
+  el('cadChecks').replaceChildren();
+  results.forEach((v, i) => {
+    const row = document.createElement('small');
+    const spec = m.cad.checks[i];
+    row.textContent =
+      (v.metric === 'bore'
+        ? spec.axis.toUpperCase() + ' bore at (' + spec.center.join(', ') + ')'
+        : v.metric) +
+      ' · ' +
+      v.actual +
+      ' / ' +
+      v.target +
+      ' ± ' +
+      v.tolerance +
+      (['volume', 'empty', 'stock'].includes(v.metric) ? ' mm³' : ' mm');
+    el('cadChecks').append(row);
+  });
+  el('cadBuild').disabled = m.revision !== m.base;
+  for (const [k, v] of Object.entries(parameters)) {
+    const label = document.createElement('label'),
+      input = document.createElement('input');
+    label.textContent = k;
+    input.id = 'cad-' + k;
+    input.type = 'number';
+    input.step = 'any';
+    input.value = v;
+    input.required = true;
+    input.readOnly = m.revision !== m.base;
+    input.oninput = () => {
+      cadDirty = true;
+      jobPanel.invalidate();
+      status('CAD draft · Rebuild and check to save. The view shows the saved revision.');
+    };
+    label.append(input);
+    el('cadParams').append(label);
+  }
+}
+async function rebuild() {
+  check(
+    !edited && !printerPanel.dirty() && !splitPanel.pending(),
+    'Reset or save other edits separately before rebuilding',
+  );
+  const parameters = {};
+  for (const k of Object.keys(current.cad.parameters)) {
+    const input = el('cad-' + k);
+    requireField(input, input.checkValidity() && Number.isFinite(input.valueAsNumber), 'Enter a valid ' + k);
+    parameters[k] = input.valueAsNumber;
+  }
+  status('Building and checking the STEP locally…');
+  const m = (await call('cad_part', { action: 'build', ...head(), parameters })).structuredContent;
+  if (!m.saved) {
+    const fail = m.history.at(-1).results.find((r) => !r.passed);
+    throw Error(
+      'Check failed · ' +
+        fail.metric +
+        ' · ' +
+        (fail.reason || 'measured ' + fail.actual + ', expected ' + fail.target) +
+        ' · R' +
+        current.revision +
+        ' kept',
+    );
+  }
+  await show(m);
+}
+btn('cadBuild', rebuild);
+btn('exportStep', async () => {
+  guard();
+  await download(current, 'checked', await read(current.asset), 'step');
+  status('STEP download accepted · checked solid, R' + current.revision);
+});
 function pending() {
-  return edited || printerPanel.dirty() || splitPanel.pending();
+  return cadDirty || edited || printerPanel.dirty() || splitPanel.pending();
 }
 function guard() {
   check(!pending(), 'Draft kept. Save changes or use Reset edits in Design before switching or refreshing.');
@@ -240,6 +322,7 @@ async function show(m, retain = false) {
     parts.length +
     (parts.length === 1 ? ' body' : ' bodies') +
     (m.format ? ' · ' + m.format.toUpperCase() : '');
+  showCAD(m);
   el('dims').replaceChildren();
   select('');
   for (const k of ['width', 'depth', 'height', 'wall', 'hole', 'pivot', 'clearance', 'inset']) {
@@ -253,14 +336,16 @@ async function show(m, retain = false) {
     input.min = k === 'clearance' ? '0' : '0.01';
     input.max = '10000';
     input.required = true;
+    input.readOnly = !!m.cad;
     input.value = m.dimensions[k];
     input.id = 'mm-' + k;
     input.oninput = dirty;
     label.append(input);
     el('dims').append(label);
   }
-  el('measureHelp').textContent =
-    m.kind === 'camera'
+  el('measureHelp').textContent = m.cad
+    ? 'Measured from STEP. Rebuild replaces the geometry and clears previous section plans.'
+    : m.kind === 'camera'
       ? 'Camera envelope, clearance per side and pivot above the floor. Base and both ears use the wall thickness.'
       : m.asset
         ? 'Resize the full source along each axis. Original file retained.'
@@ -347,6 +432,7 @@ async function show(m, retain = false) {
   );
 }
 const edit = async (extra) => {
+  check(!cadDirty, 'Rebuild and check CAD parameters first');
   check(current.revision === current.base, 'Restore this revision or refresh first');
   requireField(el('designName'), el('designName').value.trim().length > 0, 'Name the design');
   const split = extra.split || (splitPanel.pending() ? splitPanel.checked() : null);
@@ -443,7 +529,9 @@ btn('createModel', async () => {
   const kind = el('typePick').value;
   await create({ kind, title: nameOf[kind] });
 });
-btn('publish', () => (pending() ? edit({}) : status('Already saved · R' + current.revision)));
+btn('publish', () =>
+  cadDirty ? rebuild() : pending() ? edit({}) : status('Already saved · R' + current.revision),
+);
 el('designName').oninput = dirty;
 btn('remember', () => {
   const remember = el('commandTitle').value.trim();
@@ -559,7 +647,7 @@ el('modelFile').onchange = task(async (e) => {
   await create({ kind, format, dimensions, title: f.name.slice(0, 72), asset: await upload(bytes) });
 });
 btn('exportMesh', async () => {
-  check(!edited, 'Save or reset edits before exporting');
+  check(!edited && !cadDirty, 'Save or reset edits before exporting');
   await download(current, 'whole', stl(parts, current), 'stl');
   status('STL download accepted · assembled, unclipped model');
 });

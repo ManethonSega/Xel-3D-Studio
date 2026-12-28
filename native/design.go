@@ -28,6 +28,7 @@ type reference struct {
 	Value   *float64 `json:"value,omitempty"`
 }
 type model struct {
+	CAD         *cadData        `json:"cad,omitempty"`
 	Split       *recipe         `json:"split,omitempty"`
 	Printer     *setup          `json:"printer,omitempty"`
 	Invalidated bool            `json:"invalidated,omitempty"`
@@ -82,6 +83,17 @@ func unpack(x any, v any) error {
 	return d.Decode(v)
 }
 func (m model) validate(r *os.Root) error {
+	if m.CAD != nil {
+		var actual dims
+		if m.Kind != "solid" || m.Format != "step" || unpack(m.CAD.Report["dimensions"], &actual) != nil || len(actual) != 3 {
+			return invalid
+		}
+		for k, v := range actual {
+			if m.Dimensions[k] != v {
+				return errors.New("Edit CAD parameters and rebuild instead of scaling a checked part")
+			}
+		}
+	}
 	if m.Split != nil && m.Split.validate(envelope(m)) != nil {
 		return invalid
 	}
@@ -296,7 +308,8 @@ func latest(r *os.Root, id string) (model, int, error) {
 	}
 	return model{}, 0, errors.New("No intact design found")
 }
-func modelCall(a M) (M, error) {
+func modelCall(a M) (M, error) { return modelWithCAD(a, nil, "") }
+func modelWithCAD(a M, cad *cadData, asset string) (M, error) {
 	r, e := designRoot()
 	if e != nil {
 		return nil, e
@@ -388,6 +401,14 @@ func modelCall(a M) (M, error) {
 	}
 	if q.Action != "open" {
 		original, _ := json.Marshal([]any{m.Dimensions, m.Protected})
+		if cad != nil {
+			if m.Revision > 0 {
+				m.Invalidated = true
+				m.Split = nil
+			}
+			m.Asset = asset
+			m.CAD = cad
+		}
 		if q.Title != "" {
 			m.Title = q.Title
 		}

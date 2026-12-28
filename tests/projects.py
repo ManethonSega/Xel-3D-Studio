@@ -45,7 +45,7 @@ def interrupted(project):
         overlay.write_text(json.dumps({"Replace":{str(ROOT/"native/projects.go"):str(stage)}}))
         exe=w/("interrupt.exe" if os.name=="nt" else "interrupt")
         subprocess.run(["go","build","-overlay="+str(overlay),"-o",str(exe),"native/main.go",
-                        "native/preview.go","native/exchange.go","native/projects.go","native/design.go","native/print.go","native/split.go","native/plates.go"],cwd=ROOT,
+                        "native/preview.go","native/exchange.go","native/projects.go","native/design.go","native/print.go","native/split.go","native/plates.go","native/engines.go","native/cad.go"],cwd=ROOT,
                        env={**os.environ,"CGO_ENABLED":"0"},check=True)
         for f in ("workspace.html","plate.step.in"):
             (w/f).write_bytes((ROOT/"xel-3d-studio"/f).read_bytes())

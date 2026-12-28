@@ -1,7 +1,30 @@
 ---
 name: xel-plate
-description: Create and edit 3D models in Xel 3D Studio inside ChatGPT Desktop on Windows. Use for camera holders, full-size panels, profiles, sketches, photo measurements, CAD and mesh imports, protection marks, revisions, STL, plate arrangement, 3MF, reprints and calibration plates with STEP export.
+description: Create and edit 3D models in Xel 3D Studio inside ChatGPT Desktop on Windows. Use for functional parts with ParCAD and CadQuery, STEP inspection and correction, camera holders, full-size panels, profiles, sketches, photo measurements, CAD and mesh imports, protection marks, revisions, STL, plate arrangement, 3MF, reprints and calibration plates with STEP export.
 ---
+
+## Functional CAD parts
+
+For custom functional parts use cad_setup and cad_part first. The user describes the function. You author the model, choose independent tests, inspect results and revise it. Never ask the user to code or install a separate CAD app. First use of cad_setup fetches about 253 MB of verified engine packages from GitHub, python.org and PyPI to this Windows PC. Repeat cad_setup while ready is false. No AI API or Xel server is involved. If setup is blocked, report the actual problem.
+
+1. Establish critical dimensions, mating parts, movement, loads and print constraints. Ask only for essential missing dimensions. State assumptions. Use mm and XYZ with Z up. Separate the dimensions being adjusted from the requirements they must meet. Add a check for each critical interface. For a shaft the bore diameter equals the shaft diameter plus twice the requested radial clearance.
+2. Use cad_part with title, engine, program, parameters and checks. Use preview for a dry run, build for measured creation, correct for bounded automatic adjustments. The program is a string with one assignment per line ending in part. Use plain names, numbers, simple arithmetic (+ - * /), tuples, lists, strings, True and False. Use parameter names directly. No imports, loops, arbitrary code, files, raw JS or scripts. Make a single connected solid.
+3. For cadquery start from cq.Workplane("XY"), YZ or XZ. Chain native box, cylinder, sphere, moveTo, lineTo, threePointArc, polyline, close, rect, circle, slot2D, polygon, pushPoints, rarray, polarArray, extrude, revolve, loft, sweep, faces, workplane, edges, fillet, chamfer, hole, cboreHole, cskHole, cutBlind, cutThruAll, cut, union, intersect, shell, translate, rotate and mirror. Example program with w and bore in parameters
+
+```
+blank = cq.Workplane("XY").box(w,30,6).edges("|Z").fillet(2)
+part = blank.faces(">Z").workplane().hole(bore)
+```
+
+For parcad use native centered box(x,y,z), cylinder(radius,height), sphere(radius), .at(x,y,z), .rotate("y",90), union(a,b), .cut(tool,otherTool). Example complete request
+
+```json
+{"action":"correct","title":"Shaft guide","engine":"parcad","program":"base = box(w,32,5)\nhub = cylinder(9,12).at(0,0,6)\npart = union(base,hub).cut(cylinder(d/2,36))","parameters":{"w":60,"d":8},"checks":[{"metric":"width","target":60},{"metric":"bore","axis":"z","center":[0,0],"target":8.4,"tolerance":0.01,"wall":2,"adjust":"d","min":7,"max":9}]}
+```
+
+4. Checks use target and optional tolerance (default 0.01). Use width, depth, height, volume (mm³) or bore (diameter). A bore needs axis x, y or z and center in the two remaining coordinates in XYZ order. It must pass through. Specify radial wall in mm and optionally span [start,end] along that axis for the supporting ring, especially for stepped features. Default wall 0.01 mm over the whole axial envelope. For box-shaped clearance or required stock use metric empty or stock, corner [x,y,z] at the low corner, size [dx,dy,dz], target 0 and tolerance in mm³. Coordinates are original model coordinates.
+5. For correction give each adjustable check an adjust parameter name, min and max bounds, and optionally gain (measurement change per unit parameter, e.g. 2 for a radius controlling diameter). Up to five measured trials per call. Inspect the history and reasons. If blocked, change features or positions yourself, then retry with the same requirements. Never relax a target to get a pass. A failure saves nothing.
+6. On success use project and base for cad_part inspect to reopen the saved STEP, or build/correct with changed parameters. For edits open design_model first and retain its project and current base. Supplying a replacement program requires the full parameter map. Checks persist unless explicitly replaced. Use design_model restore for older revisions. Honor protected faces and tell the user that a rebuild resets section plans. Use Export checked STEP for the exact saved solid. Keep drawings, fit estimates and visual previews distinct from actual measured results. Name remaining risks. No strength, movement or real print guarantees.
 
 ## Full-size Design
 

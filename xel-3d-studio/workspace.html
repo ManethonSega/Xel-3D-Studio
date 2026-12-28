@@ -35,7 +35,7 @@ select{font:inherit;background:white;color:inherit;padding:7px;border:1px solid 
 #historyNote{display:block;margin-top:7px}
 </style></head>
 <body><main id="root">
-<header><div class="brand"><svg class="logo" width="23" height="26" viewBox="0 0 24 26" aria-hidden="true"><path fill="#008579" d="M12 0 24 7 12 14 0 7Z"/><path fill="#144c5b" d="M0 9 11 15.5V26L0 19Z"/><path fill="#11b7a3" d="M13 15.5 24 9V19L13 26Z"/></svg>Xel 3D Studio</div><small>LOCAL &nbsp; / &nbsp; 0.7.0</small>
+<header><div class="brand"><svg class="logo" width="23" height="26" viewBox="0 0 24 26" aria-hidden="true"><path fill="#008579" d="M12 0 24 7 12 14 0 7Z"/><path fill="#144c5b" d="M0 9 11 15.5V26L0 19Z"/><path fill="#11b7a3" d="M13 15.5 24 9V19L13 26Z"/></svg>Xel 3D Studio</div><small>LOCAL &nbsp; / &nbsp; 0.8.0</small>
 <div class="row" id="workspaceSwitch"><button id="designMode">Design</button><button id="plateMode" class="primary">STEP plates</button></div></header>
 <!--designer--><div id="plates">
 <div class="row" id="projectbar">
@@ -265,7 +265,7 @@ window.addEventListener('message',e=>{
  if(m.method==='ui/notifications/host-context-changed')insets(m.params);
  if(m.method==='ui/resource-teardown'){clearTimeout(timer);parent.postMessage({jsonrpc:'2.0',id:m.id,result:{}},'*')}
 });
-rpc('ui/initialize',{protocolVersion:'2026-01-26',appInfo:{name:'xel-3d-studio',version:'0.7.0'},appCapabilities:{availableDisplayModes:['inline','fullscreen']}})
+rpc('ui/initialize',{protocolVersion:'2026-01-26',appInfo:{name:'xel-3d-studio',version:'0.8.0'},appCapabilities:{availableDisplayModes:['inline','fullscreen']}})
 .then(r=>{
  caps=r.hostCapabilities||{};insets(r.hostContext);ready=true;
  const desktop=r.hostInfo?.version?.match(/^(\d+)\.(\d+)\.(\d+)/);

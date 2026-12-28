@@ -210,8 +210,8 @@ function profiles(text, fmt) {
     }
     paths.push(new Path(pts.map((a) => v(a.x, a.y, 0))));
   }
-  return SVGLoader.createShapes({ subPaths: paths, userData: { style: { fillRule: 'evenodd' } } }).map(
-    (s) => extrude(s, 1).scale(units, units, 1),
+  return SVGLoader.createShapes({ subPaths: paths, userData: { style: { fillRule: 'evenodd' } } }).map((s) =>
+    extrude(s, 1).scale(units, units, 1),
   );
 }
 let kernel;
@@ -224,8 +224,7 @@ export async function decode(bytes, fmt) {
       if (bytes.length >= 84) {
         const count = new DataView(bytes.buffer).getUint32(80, true);
         check(
-          count * 50 + 84 === bytes.length ||
-            /^\s*solid/i.test(new TextDecoder().decode(bytes.slice(0, 80))),
+          count * 50 + 84 === bytes.length || /^\s*solid/i.test(new TextDecoder().decode(bytes.slice(0, 80))),
           'Invalid STL header',
         );
       }
@@ -305,7 +304,8 @@ export async function geometry(m) {
     span = b.getSize(v()),
     mid = b.getCenter(v());
   const d = m.dimensions,
-    scale = m.kind === 'camera' ? v(1, 1, 1) : v(d.width / span.x, d.depth / span.y, d.height / span.z);
+    scale =
+      m.cad || m.kind === 'camera' ? v(1, 1, 1) : v(d.width / span.x, d.depth / span.y, d.height / span.z);
   return parts.map((g, i) => {
     const flat = g.index ? g.toNonIndexed() : g.clone();
     flat.translate(-mid.x, -mid.y, -mid.z).scale(...scale.toArray());
