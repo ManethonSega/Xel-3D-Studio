@@ -783,7 +783,13 @@ export function studio(document, data, host) {
     world.addBody(body);
     if (push)
       body.applyImpulse(new T.Vec3(push * mass, 0, 0), new T.Vec3(0, 0, (r.bounds[1][2] - cg.z) * 0.001));
-    motion = { world, body, cg, elapsed: 0, mass };
+    // Retain transients even when several physics steps fall within one display frame.
+    const peaks = { travel: 0, speed: body.velocity.length() };
+    world.addEventListener('postStep', () => {
+      peaks.travel = Math.max(peaks.travel, Math.hypot(body.position.x, body.position.y) * 1000);
+      peaks.speed = Math.max(peaks.speed, body.velocity.length());
+    });
+    motion = { world, body, cg, elapsed: 0, mass, peaks };
     updateRigid(0);
   }
   function updateRigid(dt) {
@@ -801,6 +807,8 @@ export function studio(document, data, host) {
       mesh.matrixWorldNeedsUpdate = true;
     }
     if ($('simValue')) $('simValue').textContent = `${num(p.x * 1000, 1)} mm`;
+    if ($('maxTravel')) $('maxTravel').textContent = num(motion.peaks.travel, 3) + ' mm';
+    if ($('maxSpeed')) $('maxSpeed').textContent = num(motion.peaks.speed, 3) + ' m/s';
     if ($('simSpeed')) $('simSpeed').textContent = `${num(body.velocity.length(), 3)} m/s`;
     dirty = true;
   }
@@ -908,6 +916,8 @@ export function studio(document, data, host) {
     ${pair(L('重力加速度', 'Gravity'), '9.81 m/s²')}${pair(L('摩擦 / 回弹系数', 'Friction / restitution'), '0.42 / 0.1')}
     ${pair(L('释放高度', 'Drop height'), num(dropHeight()) + ' mm')}${pair(L('初始水平速度', 'Initial speed'), num(pushSpeed(), 3) + ' m/s')}
     <div class="readout">${L('水平位移 ', 'Displacement ')}<b id="simValue">0 mm</b></div><div class="readout">${L('质心速度 ', 'Speed ')}<b id="simSpeed">0 m/s</b></div>
+    <div class="readout">Peak horizontal travel<b id="maxTravel">0 mm</b></div>
+    <div class="readout">Peak speed<b id="maxSpeed">0 m/s</b></div>
     ${warn(L('使用各零件包围盒近似接触，锁定所有活动件。只能看整体趋势，不能预测跌落破坏或真实稳定性。', 'Contacts use a box around each part and moving parts are locked. Shows the overall tendency only, not damage from a fall or real stability.'))}`;
   }
   const dropHeight = () => Math.min(25, span * 0.12),

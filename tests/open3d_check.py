@@ -102,11 +102,15 @@ def exercise(page, ui, initial, server, saved):
     assert current["dimensions"]["width"]==64 and len(current["cad"]["sketches"])==1
     act("tab:try")
     act("drop")
-    expect(loc("#simSpeed")).not_to_have_text("0 mm/s")
+    expect(loc("#maxSpeed")).not_to_have_text("0 m/s",timeout=12000)
+    assert 0 < float(loc("#maxSpeed").inner_text().split()[0]) < 3
     act("rest")
+    expect(loc("#maxSpeed")).to_have_text("0 m/s")
     act("push")
-    expect(loc("#simValue")).not_to_have_text("0 mm")
+    expect(loc("#maxTravel")).not_to_have_text("0 mm",timeout=12000)
+    assert float(loc("#maxTravel").inner_text().split()[0]) > 0
     act("rest")
+    expect(loc("#maxTravel")).to_have_text("0 mm")
     print("PASS rejected edit, protected draft, sketch cut, rebuild, inherited sketches and illustrative motion",flush=True)
     loc("#language").click()
     expect(loc('[data-act="frame:5"]')).to_be_visible(timeout=60000)
