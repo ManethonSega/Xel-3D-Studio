@@ -28,6 +28,7 @@ type reference struct {
 	Value   *float64 `json:"value,omitempty"`
 }
 type model struct {
+	Split       *recipe         `json:"split,omitempty"`
 	Printer     *setup          `json:"printer,omitempty"`
 	Invalidated bool            `json:"invalidated,omitempty"`
 	Project     string          `json:"project"`
@@ -60,8 +61,8 @@ func designSchema() M {
 	}
 	str := M{"type": "string"}
 	return M{"action": M{"type": "string", "enum": []string{"create", "open", "edit", "preview", "restore", "list", "setups", "fit"}},
-		"kind":    M{"type": "string", "enum": []string{"camera", "panel", "box", "profile", "solid", "mesh", "drawing", "surface"}},
-		"printer": setupSchema(), "setupId": str, "sizes": M{"type": "array", "items": M{"type": "array", "items": M{"type": "number"}, "minItems": 3, "maxItems": 3}},
+		"kind":  M{"type": "string", "enum": []string{"camera", "panel", "box", "profile", "solid", "mesh", "drawing", "surface"}},
+		"split": splitSchema(), "printer": setupSchema(), "setupId": str, "sizes": M{"type": "array", "items": M{"type": "array", "items": M{"type": "number"}, "minItems": 3, "maxItems": 3}},
 		"title": str, "project": str, "view": M{"type": "integer", "minimum": 1}, "measurement": M{"type": "number"}, "base": M{"type": "integer"}, "revision": M{"type": "integer"},
 		"dimensions": M{"type": "object", "properties": fields, "additionalProperties": false},
 		"protected":  M{"type": "array", "items": str}, "remember": str, "apply": str,
@@ -81,6 +82,9 @@ func unpack(x any, v any) error {
 	return d.Decode(v)
 }
 func (m model) validate(r *os.Root) error {
+	if m.Split != nil && m.Split.validate(envelope(m)) != nil {
+		return invalid
+	}
 	if m.Printer != nil && m.Printer.validate() != nil {
 		return invalid
 	}
@@ -238,12 +242,16 @@ func assetCall(a M) (M, error) {
 		}
 	} else {
 		var b []byte
-		if id == "step-reader" {
+		if id == "step-reader" || id == "split-reader" {
 			exe, err := os.Executable()
 			if err != nil {
 				return nil, err
 			}
-			b, e = os.ReadFile(filepath.Join(filepath.Dir(exe), "occt.wasm.gz"))
+			file := "occt.wasm.gz"
+			if id == "split-reader" {
+				file = "sections.wasm.gz"
+			}
+			b, e = os.ReadFile(filepath.Join(filepath.Dir(exe), file))
 		} else {
 			b, e = readAsset(r, id)
 		}
@@ -292,6 +300,7 @@ func modelCall(a M) (M, error) {
 	}
 	defer r.Close()
 	var q struct {
+		Split                                                        M
 		Printer                                                      M
 		SetupId                                                      string
 		Sizes                                                        [][]float64
@@ -375,6 +384,7 @@ func modelCall(a M) (M, error) {
 		}
 	}
 	if q.Action != "open" {
+		original, _ := json.Marshal([]any{m.Dimensions, m.Protected})
 		if q.Title != "" {
 			m.Title = q.Title
 		}
@@ -430,6 +440,10 @@ func modelCall(a M) (M, error) {
 				m.Invalidated = true
 			}
 			m.Printer = &s
+		}
+		after, _ := json.Marshal([]any{m.Dimensions, m.Protected})
+		if e = m.setSplit(q.Split, !bytes.Equal(original, after)); e != nil {
+			return nil, e
 		}
 		m.Source = m.Revision
 		m.Revision = head + 1

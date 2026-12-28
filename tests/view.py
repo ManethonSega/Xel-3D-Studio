@@ -3,6 +3,7 @@ import base64
 import sys
 import design
 import print_check
+import split_check
 import math
 import tempfile
 import os
@@ -13,8 +14,8 @@ from workflow import OUT, ROOT, Server
 storage=tempfile.TemporaryDirectory(prefix="Xel panel test ")
 os.environ["LOCALAPPDATA"]=storage.name
 server=Server()
-scenario=print_check if "--printer" in sys.argv else design
-design_test="--design" in sys.argv or "--printer" in sys.argv
+scenario=split_check if "--sections" in sys.argv else print_check if "--printer" in sys.argv else design
+design_test="--sections" in sys.argv or "--design" in sys.argv or "--printer" in sys.argv
 initial=scenario.start(server) if design_test else server.call("show_plate")
 uri=next(t["_meta"]["ui"]["resourceUri"] for t in server.request("tools/list",{})["tools"] if t["name"]=="show_plate")
 view=server.request("resources/read",{"uri":uri})["contents"][0]["text"]

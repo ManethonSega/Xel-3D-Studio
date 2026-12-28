@@ -6,6 +6,8 @@ const script = readFileSync(dir + 'occt-import-js.js', 'utf8').replaceAll('\r\n'
 await build({
   entryPoints: ['index.js'],
   bundle: true,
+  external: ['module'],
+  define: { 'import.meta.url': JSON.stringify('file:///manifold.js') },
   format: 'iife',
   minify: true,
   charset: 'ascii',
@@ -15,7 +17,12 @@ await build({
 if (/<\/script/i.test(readFileSync('../native/bundle.gen.js', 'utf8')))
   throw Error('Unsafe script boundary');
 writeFileSync('../build/occt.wasm.gz', gzipSync(readFileSync(dir + 'occt-import-js.wasm'), { level: 9 }));
+writeFileSync(
+  '../build/sections.wasm.gz',
+  gzipSync(readFileSync('node_modules/manifold-3d/manifold.wasm'), { level: 9 }),
+);
 const notices = [
+  'Manifold 3.3.2, Apache-2.0. https://github.com/elalish/manifold',
   'Local editor components. See editor/package-lock.json for exact dependency versions.',
   'occt-import-js 0.0.23 and Open CASCADE are distributed under their respective LGPL terms.',
   'The unmodified STEP reader is replaceable. Rebuild the editor with a matching module and glue script.',
@@ -23,6 +30,7 @@ const notices = [
   'The editor build script is in https://github.com/ManethonSega/Xel-3D-Studio/tree/main/editor',
 ];
 for (const file of [
+  'manifold-3d/LICENSE',
   'three/LICENSE',
   'fflate/LICENSE',
   'dxf-parser/LICENSE',

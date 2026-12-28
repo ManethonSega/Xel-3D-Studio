@@ -1,3 +1,4 @@
+import { planner } from './planner.js';
 import { printer } from './print.js';
 import { check, read, upload, decode, geometry, encode, stl } from './geometry.js';
 import { viewport } from './viewport.js';
@@ -117,6 +118,7 @@ function mark(key) {
   dirty();
 }
 function dirty() {
+  splitPanel.invalidate();
   edited = true;
   status('Unsaved edits · Preview or save changes');
 }
@@ -233,6 +235,7 @@ async function show(m) {
   inspect();
   stage.set(m, p);
   printerPanel.update(m, p);
+  await splitPanel.update(m);
   context();
   status(
     (m.revision === m.base ? 'Saved locally' : 'Earlier revision · Restore to edit') +
@@ -257,6 +260,13 @@ const edit = async (extra) => {
 };
 const create = async (data) => show(await request({ action: 'create', ...data }));
 const printerPanel = printer({ btn, request, edit, get: () => ({ m: current, parts, edited }) });
+const splitPanel = planner({
+  btn,
+  request,
+  edit,
+  get: () => ({ m: current, parts, dirty: edited || printerPanel.dirty() }),
+});
+el('printer').addEventListener('input', () => splitPanel.invalidate());
 window.openDesign = task(show);
 el('plateMode').onclick = () => mode(false);
 btn('designMode', async () => {

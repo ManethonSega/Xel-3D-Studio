@@ -263,6 +263,6 @@ func (m model) printReport(data M) {
 	}
 }
 func (m model) studyKey(s setup) string {
-	b, _ := json.Marshal([]any{m.Project, m.Dimensions, m.Asset, m.Outline, s})
+	b, _ := json.Marshal([]any{m.Project, m.Dimensions, m.Asset, m.Outline, m.Protected, m.Split, s})
 	return digest(b)
 }

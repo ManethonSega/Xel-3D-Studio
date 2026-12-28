@@ -1,4 +1,50 @@
 <style>
+  #splitLab input[type='number'] {
+    width: 75px;
+  }
+  #splitLab .cutName {
+    width: 96px;
+  }
+  #splitLab .dragCut {
+    flex: 1;
+    min-width: 80px;
+  }
+  #splitLab textarea {
+    width: 100%;
+    font: inherit;
+    padding: 8px;
+    border: 1px solid #b5cdd1;
+    border-radius: 8px;
+  }
+  #splitLab label {
+    font-size: 12px;
+  }
+  #splitState,
+  #sequence,
+  #audit,
+  #fitLedger,
+  #mates {
+    white-space: pre-line;
+    overflow-wrap: anywhere;
+    line-height: 1.75;
+    margin: 7px 0;
+  }
+  #fitLedger,
+  #mates {
+    max-height: 195px;
+    overflow: auto;
+    background: #f1f7f7;
+    border-radius: 9px;
+    padding: 8px;
+  }
+  #splitTitle,
+  .ok {
+    color: #006b62;
+  }
+  #splitState.blocked {
+    color: #943812;
+  }
+
   #bedFields,
   #stockFields {
     display: grid;
@@ -211,6 +257,7 @@
     </aside>
   </div>
   <details id="printer"></details>
+  <details id="splitLab"></details>
   <details id="historyDesign" open>
     <summary>Compare and restore</summary>
     <div class="row">

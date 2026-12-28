@@ -15,6 +15,6 @@ subprocess.run(["node","build.mjs"],cwd=editor,check=True)
 for target in (["windows"] if os.name == "nt" else ["windows", "linux"]):
     binary = out / ("xel.exe" if target=="windows" else "xel-test")
     subprocess.run(["go","build","-trimpath","-buildvcs=false","-ldflags=-s -w",
-                    "-o", str(binary),"native/main.go","native/preview.go","native/exchange.go","native/projects.go","native/design.go","native/print.go"],check=True,cwd=root,
+                    "-o", str(binary),"native/main.go","native/preview.go","native/exchange.go","native/projects.go","native/design.go","native/print.go","native/split.go"],check=True,cwd=root,
                    env={**os.environ,"GOOS":target,"GOARCH":"amd64","CGO_ENABLED":"0"})
     print(binary.name,hashlib.sha256(binary.read_bytes()).hexdigest())

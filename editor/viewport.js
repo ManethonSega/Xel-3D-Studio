@@ -30,7 +30,9 @@ export function viewport(canvas, picked) {
     const spans = [0, 0, 0];
     for (const { xyz } of parts)
       for (let i = 0; i < xyz.length; i++) spans[i % 3] = Math.max(spans[i % 3], Math.abs(xyz[i]));
-    const mag = (0.435 * Math.min(w, h) * zoom) / (Math.hypot(...spans) * (1 + explode * 0.7));
+    const mag =
+      ((model.kind === 'assembly' ? 0.48 : 0.435) * Math.min(w, h) * zoom) /
+      (Math.hypot(...spans) * (1 + explode * 0.7));
     const project = (x, y, z) => [
       w / 2 + mag * (x * c - y * s),
       h / 2 - mag * ((x * s + y * c) * u + z * v),
@@ -42,7 +44,7 @@ export function viewport(canvas, picked) {
         (val, i) =>
           explode *
           (val ||
-            (!i && parts.length > 1 && model.kind !== 'camera'
+            (!i && parts.length > 1 && model.kind !== 'camera' && model.kind !== 'assembly'
               ? (id - (parts.length - 1) / 2) * spans[0]
               : 0)),
       );
