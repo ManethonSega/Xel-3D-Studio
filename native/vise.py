@@ -22,12 +22,23 @@ def box(x, y, z, c):
     return cq.Workplane("XY").box(x, y, z).translate(c)
 
 
-def helix(r, lead, length):
+def helix(r, lead, length, depth=1.8):
+    if depth < 1.8:
+        # The eccentric circle gives a smooth single-start wave thread.
+        # Its centre orbits the screw axis with radius depth/2. Keep the
+        # steepest radial rise below the configured tangent on both halves.
+        return (
+            cq.Workplane("XY")
+            .moveTo(depth / 2, 0)
+            .circle(r - depth / 2)
+            .twistExtrude(length, 360 * length / lead)
+        )
+
     def point(a, r):
         return r * math.cos(math.radians(a)), r * math.sin(math.radians(a))
 
-    root = r - 1.8
-    mid = r - 0.9
+    root = r - depth
+    mid = r - depth / 2
     profile = cq.Workplane("XY").moveTo(*point(-30, r))
     for a, h, b, k in [(0, r, 30, r), (90, mid, 150, root), (180, root, 210, root), (270, mid, 330, r)]:
         profile = profile.threePointArc(point(a, h), point(b, k))
@@ -38,14 +49,16 @@ def horizontal(s):
     return s.rotate((0, 0, 0), (0, 1, 0), 90).translate(ORIGIN)
 
 
-def spindle(lead):
-    t = helix(10, lead, 60)
+def spindle(lead, depth):
+    t = helix(10, lead, 60, depth)
     shaft = cq.Workplane("XY").circle(6.5).extrude(10).translate((0, 0, 60))
-    stem = cq.Workplane("XY").polygon(6, 12.8).extrude(15).edges(">Z").chamfer(0.65).translate((0, 0, 70))
+    stem = (
+        cq.Workplane("XY").polygon(6, 12.8).extrude(15).edges(">Z").chamfer(0.65).translate((0, 0, 70))
+    )
     return horizontal(t.union(t.mirror("XY")).union(shaft).union(shaft.mirror("XY")).union(stem))
 
 
-def carriage(lead, clearance, web=0):
+def carriage(lead, clearance, web=0, depth=1.8):
     body = box(24, 53.2, 50.65, (29, 0, 31.675)).edges("|X").fillet(1.6)
     feet = box(24, 69.3, 8.3, (29, 0, 10.5)).edges("|X").fillet(1.2)
     slot = (
@@ -58,7 +71,7 @@ def carriage(lead, clearance, web=0):
     # The tool begins 12 mm from the origin. Restore the screw phase there
     # even when this distance is not a whole number of turns.
     tool = horizontal(
-        helix(10 + clearance, lead, 36)
+        helix(10 + clearance, lead, 36, depth)
         .rotate((0, 0, 0), (0, 0, 1), 360 * ((12 / lead) % 1))
         .translate((0, 0, 12))
     )
@@ -167,10 +180,19 @@ def design(q, fix):
     require(overlap(base, env) < 1e-4, "Wheel swept envelope still blocked")
     if q["clearance"] < tol + 0.10:
         adjust("clearance", max(0.48, tol + 0.15), "Insufficient thread allowance", q["clearance"] - tol)
-    screw = spindle(lead).val().Solids()[0]
+    # Limit radial rise on both mating helices. Recheck pitch and
+    # engagement from the exported tessellations, including reverse phase.
+    depth = 1.8
+    if "process" in q:
+        depth = min(1.65, lead * 0.220 * math.tan(math.radians(q["process"]["overhang"])))
+        require(
+            depth > params["clearance"] + 0.58, "Angle too restrictive for positive thread engagement"
+        )
+        params["flankDepth"] = round(depth, 6)
+    screw = spindle(lead, depth).val().Solids()[0]
     solids = {"Bed": base, "Screw": screw, "Wheel": wheel}
     for key, src in [
-        ("Jaw", carriage(lead, params["clearance"], params.get("reinforcement", 0))),
+        ("Jaw", carriage(lead, params["clearance"], params.get("reinforcement", 0), depth)),
         ("Pad", pad()),
         ("Stop", gate()),
     ]:
@@ -295,7 +317,9 @@ def verify(parts, spacer, params, trace, mesh):
     # The wheel inserts axially over a straight hex. Its retracted end
     # must clear the drive, and a displaced phase must engage the flats.
     for extension in (4, 10, 16):
-        require(overlap(parts["Wheel"].translate((extension, 0, 0)), screw) < 0.0001, "Hex entry blocked")
+        require(
+            overlap(parts["Wheel"].translate((extension, 0, 0)), screw) < 0.0001, "Hex entry blocked"
+        )
     margins = []
     joints = [dict(kind="revolute", parts=j["parts"], clearance=j["gap"]) for j in journals]
     joints.append(dict(kind="keyed", parts=["Wheel", "Screw"]))
@@ -310,7 +334,9 @@ def verify(parts, spacer, params, trace, mesh):
         # Detect opposed rail planes from actual mating faces.
         planes = [f for f in mates if f["kind"] == "plane" and set(f["parts"]) == {"Bed", jaw}]
         normals = np.array([p["axis"] for p in planes])
-        require(len(planes) >= 3 and np.linalg.matrix_rank(normals, tol=1.0e-5) == 2, "Guide faces missing")
+        require(
+            len(planes) >= 3 and np.linalg.matrix_rank(normals, tol=1.0e-5) == 2, "Guide faces missing"
+        )
         axis = np.linalg.svd(normals)[2][-1]
         require(
             abs(axis[0]) > 0.999 and min(p["gap"] for p in planes) > 2 * params["tolerance"],
@@ -328,7 +354,9 @@ def verify(parts, spacer, params, trace, mesh):
         require(margin > 2 * params["tolerance"], "End stop collision")
         margins.append(margin)
         gauge = spacer.translate((sign * 50.65, 19, 6))
-        require(all(overlap(parts[k], gauge) < 1e-5 for k in [jaw, stop, "Bed"]), "Index gauges do not fit")
+        require(
+            all(overlap(parts[k], gauge) < 1e-5 for k in [jaw, stop, "Bed"]), "Index gauges do not fit"
+        )
         require(
             overlap(parts[jaw].translate((sign * lead, 0, 0)), gauge) > 1,
             "Index check cannot reject a skipped turn",
@@ -337,7 +365,9 @@ def verify(parts, spacer, params, trace, mesh):
         for dz in [5, 15, 28]:
             gate = parts[stop].translate((0, 0, dz))
             require(overlap(gate, floor) < 0.0001 and overlap(gate, screw) < 0.0001, "Gate path blocked")
-            require(overlap(parts[pad].translate((0, 0, dz)), parts[jaw]) < 0.0001, "Pad insertion blocked")
+            require(
+                overlap(parts[pad].translate((0, 0, dz)), parts[jaw]) < 0.0001, "Pad insertion blocked"
+            )
         require(
             overlap(parts[jaw].translate((sign * (span / 2 - 12), 0, 0)), floor) < 0.0001, "Slider clash"
         )

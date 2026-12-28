@@ -1,3 +1,4 @@
+import {connectPrint} from '../dfam.js';
 // Adapt Xel's stored geometry to the two Open3DBuilds interfaces in the ChatGPT panel.
 import { connectStudy } from '../structure.js';
 import { brand } from '../brand.js';
@@ -182,6 +183,7 @@ export function closeStudio() {
 export async function openStudio(m, parts, split, mode, api) {
   const data = adapt(m, parts, split);
   const play = mode === 'timeline';
+  if (!play) connectPrint(m,data,split);
   if (!play) await connectStudy(m, data, split);
   const record = play ? await recording(m, data) : null;
 

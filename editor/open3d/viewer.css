@@ -1330,3 +1330,11 @@ header nav { position: static; transform: none; }
 #feaForm .picker select {max-width:145px;}
 #feaForm .solid {width:100%; margin-top:10px;}
 #feaNumbers { margin-top:10px; }
+.sliceResult {display:flex;align-items:baseline;justify-content:space-between;flex-wrap:wrap;margin:8px 0 16px;gap:6px}
+.sliceResult strong {font-size:23px;line-height:1.2}
+.sliceResult small {opacity:.78}
+.supportBar {margin-bottom:13px}
+.supportBar>div:last-child {height:7px;background:rgba(122,140,146,.16);border-radius:4px;overflow:hidden}
+.supportBar span[style] {display:block;height:100%}
+.splitOption {display:flex;gap:8px;align-items:center;margin-top:12px}
+.splitOption input {width:16px;height:16px;accent-color:#148477}

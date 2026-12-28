@@ -97,6 +97,37 @@ def apply_sketch(obj, s):
     return updated
 
 
+def printable_feature(fn,args):
+    # Horizontal holes follow +Y. Local Z points away from the build plate.
+    if fn=="printHole":
+        require(len(args)==3 and args[0] in ("teardrop","diamond"),"Choose teardrop or diamond, radius and length")
+        kind,r,length=args
+        require(0<number(r)<=1000 and 0<number(length)<=5000,"Invalid bore")
+        w=cq.Workplane("XZ")
+        a=r/math.sqrt(2)
+        if kind=="teardrop":
+            outline=w.moveTo(-a,a).threePointArc((0,-r),(a,a)).lineTo(0,2*a)
+        else:
+            outline=w.polyline([(-2*a,0),(0,-2*a),(2*a,0),(0,2*a)])
+        return outline.close().extrude(-length)
+    if fn=="printGusset":
+        require(len(args)==4,"Use run, rise, width, angle from vertical")
+        run,rise,width,angle=map(number,args)
+        require(0<min(run,rise,width) and max(run,rise,width)<=5000 and 15<=angle<=70,"Invalid gusset dimensions")
+        require(math.degrees(math.atan2(run,rise))<=angle+1e-6,"Increase rise or shorten rib projection")
+        return cq.Workplane("XZ").polyline([(0,0),(0,rise),(run,rise)]).close().extrude(-width)
+    require(fn=="printArch" and len(args)==5,"Use width, wall height, depth, bridge limit and overhang angle")
+    width,wall,depth,limit,angle=map(number,args)
+    require(0<min(width,wall,depth,limit) and max(width,wall,depth)<=5000 and 15<=angle<=70,"Invalid arch")
+    # Open a rectangle with printable sloping shoulders and a bounded flat lintel.
+    setback=max(0,(width-limit)/2)
+    pts=[(0,0),(width,0),(width,wall)]
+    if setback:
+        h=wall+setback/math.tan(math.radians(angle))
+        pts.extend([(width-setback,h),(setback,h)])
+    return cq.Workplane("XZ").polyline(pts+[(0,wall)]).close().extrude(-depth)
+
+
 def build(engine, program, params, sketches, frames=None):
     pc = engine == "parcad"
     require(pc or engine == "cadquery", "Choose parcad or cadquery")
@@ -135,6 +166,9 @@ def build(engine, program, params, sketches, frames=None):
                 require(isinstance(src, JSShape), "Select a ParCAD shape")
                 fn = str(src) + "." + f.attr
             return JSShape(fn + "(" + ",".join(js(a) for a in args) + ")")
+        if isinstance(f,ast.Name) and f.id in ("printHole","printGusset","printArch"):
+            require(not kw,"Use positional dimensions")
+            return printable_feature(f.id,args)
         if isinstance(f, ast.Attribute) and isinstance(f.value, ast.Name) and f.value.id == "cq" and f.attr == "Workplane":
             return cq.Workplane(*args, **kw)
         require(isinstance(f, ast.Attribute) and f.attr in CQ_METHODS, "Unsupported CadQuery operation")

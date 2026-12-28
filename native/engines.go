@@ -264,3 +264,50 @@ func setupCall() (M, error) {
 	}
 	return cadResult(M{"ready": true, "engines": []string{"ParCAD 0.0.95", "CadQuery 2.7.0", "scikit-fem 12.0.2", "SciPy 1.17.0"}}), nil
 }
+
+// Fetch the unmodified portable slicer only when a manufacturing trial requests it.
+// A fresh job receives only trusted Xel plates, never user-supplied profiles or scripts.
+func slicerPath() (string, error) {
+	if runtime.GOOS != "windows" {
+		path := os.Getenv("XEL_TEST_SLICER")
+		if filepath.IsAbs(path) {
+			return path, nil
+		}
+		return "", errors.New("Set XEL_TEST_SLICER for development")
+	}
+	a := archive{URL: "https://github.com/prusa3d/PrusaSlicer/releases/download/version_2.8.1/PrusaSlicer-2.8.1%2Bwin64-202409181359.zip", Size: 83934503, SHA256: "c75b640aaf5e1fab0b2d06425b538ea6e9631a6e7c76dc8c481bf410f13d6983"}
+	h, e := engineHome()
+	if e != nil {
+		return "", e
+	}
+	cache := filepath.Join(filepath.Dir(h), "Slicing")
+	home := filepath.Join(cache, a.SHA256[:16])
+	bin := filepath.Join(home, "PrusaSlicer-2.8.1+win64-202409181359", "prusa-slicer-console.exe")
+	if info, e := os.Stat(bin); e == nil && info.Mode().IsRegular() {
+		return bin, nil
+	}
+	if e = os.MkdirAll(cache, 0700); e != nil {
+		return "", e
+	}
+	if e = a.fetch(cache); e != nil {
+		return "", fmt.Errorf("PrusaSlicer setup: %w", e)
+	}
+	stage, e := os.MkdirTemp(cache, "slice-")
+	if e != nil {
+		return "", e
+	}
+	defer os.RemoveAll(stage)
+	file := filepath.Join(cache, a.SHA256)
+	if !a.verify(file) {
+		return "", errors.New("Slicer package changed")
+	}
+	if e = extract(file, stage); e != nil {
+		return "", e
+	}
+	if e = os.Rename(stage, home); e != nil {
+		if _, err := os.Stat(bin); err != nil {
+			return "", e
+		}
+	}
+	return bin, nil
+}

@@ -14,7 +14,7 @@ import cadquery as cq
 import numpy as np
 from mechanics import require, custom
 from manufacture import mesh_of, printable, plates
-import vise, car
+import vise, car, dfam
 
 
 def validate(q):
@@ -23,7 +23,9 @@ def validate(q):
     def valid(v, a, b):
         return type(v) in (float, int) and math.isfinite(v) and a <= v <= b
 
-    require(len(q["bed"]) == 3 and all(valid(v, 10, 5000) for v in q["bed"]), "Specify XYZ bed dimensions")
+    require(
+        len(q["bed"]) == 3 and all(valid(v, 10, 5000) for v in q["bed"]), "Specify XYZ bed dimensions"
+    )
     require(valid(q["tolerance"], 0, 1), "Specify a per-surface tolerance of 0 to 1 mm")
     if q["kind"] == "vise":
         require(not q.get("components"), "Use custom to assemble saved CAD parts")
@@ -57,7 +59,9 @@ def validate(q):
                         len(c[key]) == n and all(valid(x, -10000, 10000) for x in c[key]),
                         "Invalid placement",
                     )
-            require(c.get("insert", "+X") in ("+X", "-X", "+Y", "-Y", "+Z", "-Z"), "Invalid insertion axis")
+            require(
+                c.get("insert", "+X") in ("+X", "-X", "+Y", "-Y", "+Z", "-Z"), "Invalid insertion axis"
+            )
 
 
 def step_file(parts):
@@ -67,7 +71,8 @@ def step_file(parts):
         assy.add(s, name=k, color=cq.Color(*color))
     assy.export("Assembly.step")
     require(
-        Path("Assembly.step").stat().st_size <= 8388608, "Assembly exceeds the 8 MiB project source limit"
+        Path("Assembly.step").stat().st_size <= 8388608,
+        "Assembly exceeds the 8 MiB project source limit",
     )
     reopened = cq.importers.importStep("Assembly.step").solids().vals()
     require(len(reopened) == len(parts) and all(t.isValid() for t in reopened), "Invalid STEP assembly")
@@ -76,14 +81,17 @@ def step_file(parts):
     for attempt in (1, 2):
         try:
             probe = subprocess.run(
-                [sys.argv[1], "--probe-step", "Assembly.step", "--timeout", "90"],
+                [sys.argv[1], "--probe-step", "Assembly.step", "--timeout", "180"],
                 capture_output=True,
-                timeout=100,
+                timeout=200,
             )
             if probe.returncode == 0:
                 break
             failure = (
-                "exit " + str(probe.returncode) + " " + probe.stderr.decode(errors="replace").strip()[-160:]
+                "exit "
+                + str(probe.returncode)
+                + " "
+                + probe.stderr.decode(errors="replace").strip()[-160:]
             )
         except subprocess.TimeoutExpired:
             failure = "timeout"
@@ -93,13 +101,24 @@ def step_file(parts):
     volumes = sorted(s.Volume() for s in parts.values())
     for check in [sorted(s.Volume() for s in reopened), sorted(x["volume_mm3"] for x in parsed)]:
         require(
-            len(check) == len(volumes) and np.allclose(volumes, check, rtol=1.0e-5), "STEP readers disagree"
+            len(check) == len(volumes) and np.allclose(volumes, check, rtol=1.0e-5),
+            "STEP readers disagree",
         )
     return attempt
 
 
 def run(q, auto):
+    if q["kind"] == "part":
+        return dfam.single(q)
     validate(q)
+    process = q.get("process")
+    options = {}
+    if process:
+        dfam.settings(q)
+        require(
+            not process["segment"],
+            "Keep verified mechanisms together. Only split a standalone checked CAD solid.",
+        )
     is_vise = q["kind"] == "vise"
     if q["kind"] == "car":
         parts, report = car.design(q, auto)
@@ -115,6 +134,8 @@ def run(q, auto):
     for name, obj in parts.items():
         require(obj.isValid() and obj.Volume() > 0, "Invalid component " + name)
         tri[name] = mesh_of(obj)
+        if process and is_vise and (name == "Screw" or name.endswith("Jaw")):
+            tri[name] = dfam.threaded_skin(name, tri[name], q)
         t = tri[name]
         lo = t.min((0, 1))
         hi = t.max((0, 1))
@@ -122,7 +143,18 @@ def run(q, auto):
         cq.exporters.export(obj, "STEP/" + name + ".step")
         if q["kind"] == "car":
             continue
-        output[name] = printable(name, t, is_vise)
+        if process:
+            allowed = None
+            if is_vise:
+                if name in ("RightJaw", "LeftJaw", "Screw"):
+                    # Preserve jaw guide soles and orient threads axially.
+                    allowed = ["-X" if name == "RightJaw" else "+X"]
+                elif name == "Wheel":
+                    allowed = ["-X", "+X"]
+            best, options[name] = dfam.fit_candidates(t, q, allowed)
+            output[name] = printable(name, dfam.orient(t, best), False)
+        else:
+            output[name] = printable(name, t, is_vise)
         require(abs(output[name][2] / obj.Volume() - 1) < 0.01, "Unexpected mesh volume " + name)
     if is_vise:
         report = vise.verify(parts, spacer, q, trace, tri)
@@ -140,6 +172,8 @@ def run(q, auto):
         stepHash=hashlib.sha256(Path("Assembly.step").read_bytes()).hexdigest(),
         passed=True,
     )
+    if process:
+        report["dfam"] = dfam.mechanism(q, report, tri, options)
     note = "Geometric checks only. Verify fit, play and load on a physical prototype."
     report["limits"] = note
     Path("Report.json").write_text(json.dumps(report, indent=2, allow_nan=False), encoding="utf-8")
@@ -148,11 +182,15 @@ def run(q, auto):
     )
     if is_vise:
         manual += "\n\nPrint both gauge blocks. Set the 19 mm direction along the screw. At 24 mm opening both should fit with 0.3 mm total play per block. Check both ends. Never tighten against the blocks.\nUse the base upright. The removable gates and pads are gravity seated. The spindle prints vertically. Check adhesion and supports at the journal shoulder, under rail lips and near grooves. Keep support out of threads. Print at 100%.\n"
+    if process:
+        manual += "\nReview Xel.ini and Report.json. Slice as oriented, no automatic arrangement. The report measures generated support paths under this specific profile. Check removal access. Use the same first-layer compensation only once.\n"
     Path("Assembly.txt").write_text(
         manual + "\n" + note + "\nThe 3MF plates are geometry only. Review them in a slicer.\n",
         encoding="utf-8",
     )
     with zipfile.ZipFile("Print.zip", "w", zipfile.ZIP_DEFLATED, compresslevel=5) as z:
+        if process:
+            z.write("Xel.ini")
         for folder in ("STEP", "STL", "Plates"):
             for f in sorted(Path(folder).glob("*")):
                 z.write(f)

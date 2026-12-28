@@ -1,3 +1,4 @@
+import {printPanel} from '../dfam.js';
 /* Open3DBuilds, Apache-2.0. Modified for Xel. See NOTICE. */
 import { studyPanel } from '../structure.js';
 import * as Engine from './engine.js';
@@ -52,6 +53,7 @@ export function studio(document, data, host) {
     plus: 'M12 5V19 M5 12H19',
     minus: 'M5 12H19',
     home: 'M4 9V4H9 M15 4H20V9 M4 15V20H9 M15 20H20V15 M9 9H15V15H9Z',
+    download: 'M12 3V16M6 10L12 16L18 10M4 16V21H20V16',
     photo: 'M3 7H7L9 4H15L17 7H21V20H3Z M16 13A4 4 0 1 1 8 13A4 4 0 1 1 16 13',
     eye: 'M2 12Q12 -3 22 12Q12 27 2 12Z M15 12a3 3 0 1 1-6 0a3 3 0 1 1 6 0',
     off: 'M3 3 21 21M10 5Q17 5 22 12L19 16 M5 8 2 12Q8 21 16 18 M10 10A3 3 0 0 0 14 14',
@@ -1048,6 +1050,7 @@ export function studio(document, data, host) {
         ...(r.mechanism ? [['drive', 'Mechanism']] : []),
         ...(r.rigid ? [['rigid', 'Rigid body']] : []),
         ...(r.analysis ? [['stress', 'Structure']] : []),
+        ...(r.printKind ? [['dfam', 'DfAM']] : []),
       ];
       body = choices.length
         ? '<div class="block"><div class="switch feaPlots">' +
@@ -1058,6 +1061,7 @@ export function studio(document, data, host) {
         : '';
       if (trial === 'stress' && r.analysis)
         body += studyPanel(r, plot, scale, { sub, btn, selectField, inputField, range, pair, items, esc });
+      else if (trial==='dfam') body+=printPanel(r,{sub,btn,selectField,inputField,pair,items,esc});
       else if (r.mechanism) body += checkPanel() + assemblyPanel();
       else
         body +=
@@ -1558,6 +1562,30 @@ export function studio(document, data, host) {
         flip = !flip;
         updateSection();
         return;
+      case 'printZip':
+        perform(()=>data.printPackage());
+        return;
+      case 'sliceCheck': {
+        if(changed())return toast('Rebuild pending edits first');
+        const q={};
+        for(const [k,id] of [['layer','dfLayer'],['foot','dfFoot'],['bridgeLimit','dfSpan']]){
+          if(!$(id).reportValidity())return;
+          q[k]=$(id).valueAsNumber;
+        }
+        if($('dfHole')) q.hole=$('dfHole').value;
+        if($('dfAxis')) {q.loadAxis=$('dfAxis').value;q.finish=$('dfFace').value;}
+        if($('dfSplit')) q.segment=$('dfSplit').checked;
+        perform(async()=>{
+          const progress=(v)=>{if($('sliceProgress'))$('sliceProgress').textContent=v;};
+          progress('Preparing local slicer…');
+          try{
+            const next=await data.preparePrint(q,progress);
+            if(next.saved) await host.improved(next);
+            else {renderPanel(); panel.parentElement.scrollTop=0;}
+          }catch(e){progress(e.message);throw e;}
+        });
+        return;
+      }
       case 'optimize': {
         if (changed()) return toast('Rebuild pending edits first');
         const q = {
@@ -1819,6 +1847,7 @@ export function studio(document, data, host) {
   renderPanel();
   resize();
   if (r.studies.length) changeTab('try');
+  else if (r.printResult) { trial='dfam';changeTab('try'); }
   fit(r.view);
   const observer = new ResizeObserver(resize);
   observer.observe(stage);

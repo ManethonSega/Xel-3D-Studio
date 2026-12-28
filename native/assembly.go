@@ -14,7 +14,7 @@ import (
 	"time"
 )
 
-//go:embed assembly.py mechanics.py vise.py manufacture.py car.py
+//go:embed assembly.py mechanics.py vise.py manufacture.py car.py dfam.py
 var assemblyFiles embed.FS
 
 func assemblySchema() M {
@@ -23,11 +23,14 @@ func assemblySchema() M {
 	vec := func(n int) M { return M{"type": "array", "minItems": n, "maxItems": n, "items": num} }
 	props := M{"name": str, "project": str, "revision": M{"type": "integer", "minimum": 1}, "offset": vec(3), "rotation": vec(4), "insert": M{"type": "string", "enum": []string{"+X", "-X", "+Y", "-Y", "+Z", "-Z"}}}
 	return M{
-		"action":  M{"type": "string", "enum": []string{"build", "correct", "test", "status", "open"}},
+		"action":  M{"type": "string", "enum": []string{"build", "correct", "test", "prepare", "status", "open"}},
 		"kind":    M{"type": "string", "enum": []string{"vise", "custom", "car"}},
 		"project": str, "base": M{"type": "integer", "minimum": 1}, "title": str, "job": str,
 		"components": M{"type": "array", "minItems": 2, "maxItems": 12, "items": M{"type": "object", "properties": props, "additionalProperties": false, "required": []string{"name", "project", "revision"}}},
 		"sequence":   M{"type": "array", "maxItems": 12, "items": str}, "bed": vec(3), "tolerance": num,
+		"layer": num, "bridgeLimit": num, "foot": num, "segment": M{"type": "boolean"},
+		"hole":     M{"type": "string", "enum": []string{"teardrop", "diamond"}},
+		"loadAxis": str, "finish": str,
 		"lead": num, "clearance": num, "maximum": num, "indexError": num, "relief": num,
 	}
 }
@@ -58,7 +61,7 @@ func assemblyCall(args M) (M, error) {
 			return nil, invalid
 		}
 	} else {
-		if action != "build" && action != "correct" && action != "test" {
+		if action != "build" && action != "correct" && action != "test" && action != "prepare" {
 			return nil, invalid
 		}
 		if pendingAssembly != nil {
@@ -92,6 +95,18 @@ func assembleVariant(args M, trial *variant) (M, error) {
 	project := arg(args, "project")
 	action := arg(args, "action")
 	var base int
+	prepare := action == "prepare"
+	var source model
+	single := false
+	if prepare && project == "" {
+		return nil, errors.New("Select a saved assembly or CAD solid")
+	}
+	for k := range args {
+		special := k == "layer" || k == "foot" || k == "bridgeLimit" || k == "hole" || k == "loadAxis" || k == "finish" || k == "segment"
+		if prepare && !special && k != "project" && k != "base" && k != "action" || !prepare && special {
+			return nil, invalid
+		}
+	}
 	var spec = M{"kind": "vise", "bed": []int{220, 220, 250}, "tolerance": .1, "lead": 6, "clearance": .48, "relief": 0, "indexError": 0, "maximum": 56, "sequence": []string{"thread", "slide", "stops", "index", "pads", "wheel"}}
 	if action != "correct" {
 		spec["relief"] = 4.5
@@ -104,14 +119,46 @@ func assembleVariant(args M, trial *variant) (M, error) {
 		if unpack(args["base"], &base) != nil || base != h || m.Revision != base {
 			return nil, stale
 		}
-		if m.Mechanism == nil || m.Mechanism["stepHash"] != m.Asset {
+		source = m
+		single = prepare && m.CAD != nil
+		if !single && (m.Mechanism == nil || m.Mechanism["stepHash"] != m.Asset) {
 			return nil, invalid
 		}
 		if len(m.Protected) > 0 && action != "test" {
 			return nil, errors.New("Unprotect marked faces before replacing an assembly")
 		}
 		var ok bool
-		spec, ok = m.Mechanism["spec"].(M)
+		if single {
+			spec = M{"kind": "part"}
+			ok = true
+		} else {
+			spec, ok = m.Mechanism["spec"].(M)
+		}
+		if prepare || spec["process"] != nil {
+			if len(m.Pins) > 0 || m.Split != nil || len(m.Protected) > 0 {
+				return nil, errors.New("Use a full unmarked revision. Existing pins, cuts and protected regions are kept.")
+			}
+			pr := standard()
+			if m.Printer != nil {
+				pr = *m.Printer
+			}
+			if pr.Shape != "rectangle" || pr.Margin > 5 || pr.Spacing > 5 || len(pr.Exclude) > 0 || pr.Brim+pr.Raft+pr.Support > 0 || len(pr.Pieces) > 0 {
+				return nil, errors.New("Use a rectangular profile with up to 5 mm margin and spacing, no exclusions, individual overrides or extra print allowances")
+			}
+			if prepare {
+				opts := M{"nozzle": pr.Nozzle, "layer": .2, "foot": .15, "overhang": 45, "bridgeLimit": 22, "hole": "teardrop", "finish": "none", "loadAxis": "none", "segment": false}
+				if pr.Overhang != nil {
+					opts["overhang"] = *pr.Overhang
+				}
+				for k, v := range args {
+					if _, exists := opts[k]; exists {
+						opts[k] = v
+					}
+				}
+				spec["process"] = opts
+			}
+			spec["bed"] = []float64{pr.X, pr.Y, pr.Z}
+		}
 		if !ok {
 			return nil, invalid
 		}
@@ -133,7 +180,9 @@ func assembleVariant(args M, trial *variant) (M, error) {
 		case "action", "title", "base", "project":
 			continue
 		}
-		spec[k] = v
+		if !prepare {
+			spec[k] = v
+		}
 	}
 	dir, e := os.MkdirTemp("", "xel-assembly-")
 	if e != nil {
@@ -204,6 +253,44 @@ func assembleVariant(args M, trial *variant) (M, error) {
 	if trial != nil {
 		spec["reinforcement"] = trial.value
 	}
+	slicer := ""
+	if spec["process"] != nil {
+		if spec["kind"] == "custom" {
+			return nil, errors.New("Prepare each checked CAD solid separately")
+		}
+		if single {
+			b, err := readAsset(r, source.Asset)
+			if err != nil {
+				return nil, err
+			}
+			if err = os.WriteFile(filepath.Join(dir, "input.step"), b, 0600); err != nil {
+				return nil, err
+			}
+		} else {
+			var ids []string
+			if unpack(source.Mechanism["archive"], &ids) != nil {
+				return nil, invalid
+			}
+			var data []byte
+			for _, id := range ids {
+				b, err := readAsset(r, id)
+				if err != nil {
+					return nil, err
+				}
+				data = append(data, b...)
+			}
+			if digest(data) != source.Mechanism["archiveHash"] {
+				return nil, invalid
+			}
+			if err := os.WriteFile(filepath.Join(dir, "previous.zip"), data, 0600); err != nil {
+				return nil, err
+			}
+		}
+		slicer, e = slicerPath()
+		if e != nil {
+			return nil, e
+		}
+	}
 	payload, e := json.Marshal(M{"spec": spec, "correct": action == "correct"})
 	if e != nil || len(payload) > 16384 {
 		return nil, invalid
@@ -218,9 +305,9 @@ func assembleVariant(args M, trial *variant) (M, error) {
 			return nil, er
 		}
 	}
-	ctx, cancel := context.WithTimeout(context.Background(), 6*time.Minute)
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Minute)
 	defer cancel()
-	cmd := exec.CommandContext(ctx, eng.python, "-I", "assembly.py", eng.parcad)
+	cmd := exec.CommandContext(ctx, eng.python, "-I", "assembly.py", eng.parcad, slicer)
 	cmd.Dir = dir
 	cmd.Stdin = bytes.NewReader(payload)
 	for _, key := range []string{"PATH", "SystemRoot", "WINDIR", "TEMP", "TMP", "USERPROFILE", "LOCALAPPDATA", "HOME", "LANG", "LD_LIBRARY_PATH"} {
@@ -245,7 +332,11 @@ func assembleVariant(args M, trial *variant) (M, error) {
 	if action == "test" || report["passed"] != true {
 		return cadResult(report), nil
 	}
-	step, e := os.ReadFile(filepath.Join(dir, "Assembly.step"))
+	filename := "Assembly.step"
+	if single {
+		filename = "input.step"
+	}
+	step, e := os.ReadFile(filepath.Join(dir, filename))
 	if e != nil || digest(step) != report["stepHash"] || len(step) > maxFile {
 		return nil, errors.New("Invalid assembly STEP")
 	}
@@ -259,8 +350,19 @@ func assembleVariant(args M, trial *variant) (M, error) {
 		trial.mechanism = report
 		return nil, nil
 	}
+	if single {
+		if _, now, err := latest(r, project); err != nil || now != base || source.Asset != digest(step) {
+			return nil, stale
+		}
+	}
 	if e = storeAssembly(report, step, archive); e != nil {
 		return nil, e
+	}
+	if single {
+		report["saved"] = false
+		report["project"] = project
+		report["revision"] = base
+		return cadResult(report), nil
 	}
 	req := M{"action": "create", "kind": "solid", "format": "step", "asset": digest(step), "title": title, "dimensions": report["dimensions"]}
 	if project != "" {

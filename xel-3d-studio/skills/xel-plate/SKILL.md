@@ -1,7 +1,20 @@
 ---
 name: xel-plate
-description: Create and edit 3D models in Xel 3D Studio inside ChatGPT Desktop on Windows. Use for automatic reinforcement, design improvement, print feedback, structural stress, deformation, buckling, print-in-place cars, self-centering vises, constrained mechanical assemblies, motion and fit tests, Xel 3D Studio, timeline replay, pinned 3D notes, sketch cuts, functional parts with ParCAD and CadQuery, STEP inspection and correction, camera holders, full-size panels, profiles, sketches, photo measurements, CAD and mesh imports, protection marks, revisions, STL, plate arrangement, 3MF, reprints and calibration plates with STEP export.
+description: Create and edit 3D models in Xel 3D Studio inside ChatGPT Desktop on Windows. Use for DfAM, support reduction, support-free geometry, teardrop and diamond bores, slicing, elephant foot, automatic reinforcement, design improvement, print feedback, structural stress, deformation, buckling, print-in-place cars, self-centering vises, constrained mechanical assemblies, motion and fit tests, Xel 3D Studio, timeline replay, pinned 3D notes, sketch cuts, functional parts with ParCAD and CadQuery, STEP inspection and correction, camera holders, full-size panels, profiles, sketches, photo measurements, CAD and mesh imports, protection marks, revisions, STL, plate arrangement, 3MF, reprints and calibration plates with STEP export.
 ---
+
+## Design for printing
+
+Call cad_setup until ready. Build the original with assembly action correct, kind car or vise, or use a saved checked cad_part solid. To reduce supports or run a DfAM comparison, call assembly with action prepare, project and base on the latest revision. This downloads a pinned portable PrusaSlicer on first use and runs it locally. Continue assembly with action status and job while ready is false. Use the same PC. No API key, external viewer or user-installed slicer is needed.
+
+Example for the toy car:
+{"action":"prepare","project":"PROJECT","base":1,"hole":"teardrop","bridgeLimit":22,"layer":0.2,"foot":0.15}
+
+Layer height, first-layer elephant foot compensation and bridge limit are mm. Use the saved nozzle and overhang angle from vertical. A rectangular bed with at most 5 mm margin and spacing and no extra allowances or exclusions is required. Respect protected geometry. Do not remove marks or silently relax limits. A car trial changes the chassis, wheel widths, and openings (teardrop or diamond). Vise trials change both thread profiles. Reprint all mating parts together and rerun structural checks. Mechanism trials store a new revision. For a checked solid only, segment true allows optional bonded midplane cuts. CAD trials preserve the source, use returned archive chunks and offer the manufacturing ZIP. Set loadAxis to X, Y, Z or none for an orientation preference and finish to a signed axis or none to discourage bed contact. Never split captive moving groups.
+
+In CadQuery recipes only, use printHole("teardrop",radius,length) or printHole("diamond",radius,length) as a cutter centered at X=Z=0 extending along +Y. Use printArch(width,wallHeight,depth,bridgeLimit,angle) as a cutter from the origin towards positive XYZ. Add printGusset(run,rise,width,angle) under a projection. Rise is Z, run is X, width is Y. Angles are degrees from vertical. Place features with translate and rotate, check dimensions and clearances and use Xel to slice the actual result.
+
+Report before and after support volume in cubic mm from dfam or mechanism.dfam, filament length, warnings, orientation, changed features, bridge and bearing checks, and any joint. A long bridge extrusion can cross infill. Zero generated supports is profile-specific. Never claim a physical print, layer strength, unrestricted movement after printing or safety. No printing or printer commands. Use Studio > Test > DfAM and Manufacturing ZIP for the checked files. Xel.ini is a comparison profile, not a complete printer configuration.
 
 ## Improve a design
 

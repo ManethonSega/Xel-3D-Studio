@@ -458,7 +458,7 @@ func modelWithCAD(a M, cad *cadData, asset string, mechanism M, improvements ...
 			}
 			s := standard()
 			s.X, s.Y, s.Z = bed[0], bed[1], bed[2]
-			if len(improvements) == 0 || m.Printer == nil {
+			if (len(improvements) == 0 && spec["process"]==nil) || m.Printer == nil {
 				m.Printer = &s
 			}
 		}
