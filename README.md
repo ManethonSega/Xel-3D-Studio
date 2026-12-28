@@ -5,9 +5,9 @@
 
 # Xel 3D Studio
 
-**Mechanical Design · Version 0.12.0 · ChatGPT Desktop on Windows x64**
+**Mechanical Design · Version 0.13.0 · ChatGPT Desktop on Windows x64**
 
-Design at full size, check fit, estimate component stress and deflection, split a model and arrange compatible pieces on multiple plates. CAD computation, files and project history stay on the PC. Xel requires **no additional AI subscription or API key**, CAD installation, external viewer or Xel cloud server. ChatGPT's ordinary plan limits still apply.
+Design at full size, check fit, estimate component stress and deflection, reinforce a part, split a model and arrange compatible pieces on multiple plates. CAD computation, files and project history stay on the PC. Xel requires **no additional AI subscription or API key**, CAD installation, external viewer or Xel cloud server. ChatGPT's ordinary plan limits still apply.
 
 ## Find your way around Xel
 
@@ -15,11 +15,33 @@ Design at full size, check fit, estimate component stress and deflection, split 
 |---|---|
 | **Design → Open Studio** | Inspect the current model in the interactive 3D workspace. |
 | **Test → Structure** | Apply a load to a checked CAD solid or one assembly component. Compare stress, deflection and the first positive buckling mode. |
+| **Automatic reinforcement** | Compare permitted sizes against a saved study. Save the best qualifying change as a new revision. |
+| **Print feedback** | Attach an observation, measured deviation and optional image to the printed revision. |
 | **Replay** | Review construction stages. Choose **Studio** to return to the 3D view. |
 | **Home** | Return from Studio or Replay to the same project. |
 | **About → Open-source licenses** | Read the bundled license texts and contributor credits without a network connection. About also shows your installed version. |
 
 The same Xel mark identifies the plugin, calibration panel, design workspace, Studio and Replay. Narrow headers keep the mark visible and make room for the controls. Both [standard](xel-3d-studio/assets/xel.svg) and [dark background](xel-3d-studio/assets/xel-dark.svg) icons are included in the plugin. Existing projects keep their IDs and revision history.
+
+## Improve a design with Xel
+
+> Build the self-centering vise. Test the right jaw at 100 N with the example properties below and X as the layer normal. Reduce flex by at least 3% with up to 10% more jaw volume. Reinforce both jaws, repeat the motion checks and tell me what to reprint.
+
+> Create a new print-in-place car. Use the roof study at 40 N, example properties and Z as the layer normal. Reinforce the roof for stiffness within 10% extra chassis volume. Check both axles and export the improved print group.
+
+1. In **Test → Structure**, choose a component or checked CAD solid. Set the load and material properties, then choose **Run analysis**. The search uses that saved study. Run it again first if an input changes.
+2. Open **Automatic reinforcement**. Choose least deflection, lowest peak stress, highest ideal buckling factor or least added volume meeting the deflection target. Default limits are 3% minimum improvement and 10% maximum added solid volume of the studied part. Slicer filament use can differ.
+3. Choose **Compare** for a preview or **Reinforce & save** to run the search and save the winner. Review both mesh results, warnings and the reprint list. The original revision stays available. If every candidate fails, inspect the reasons. No limit is relaxed automatically.
+
+The [search](native/improve.go) tries two mirrored jaw web depths or two internal roof supports. For a checked parametric solid, choose one editable dimension such as a rib, wall or radius and supply one to five permitted sizes in mm. Xel reruns the saved geometry checks and verifies outer dimensions and printer fit. Specify critical interfaces as checks. An unrecorded requirement cannot be enforced. Assembly trials regenerate the mechanism and manufacturing files. Existing protection marks, pins, section plans and unsupported assembly printer settings block automatic structural changes.
+
+Xel keeps the same loads, supports, material and layer inputs. It checks support and load areas and centres, rejects excessive stress and deflection, and requires the selected improvement on both of the two finest meshes. The minimum gain applies on the finest mesh. Peak and 95th percentile stress and a resolved buckling factor each have a 2% regression tolerance. Layer tension has its own limit and an increase above 1% triggers a warning. A component estimate cannot establish the strength of the assembly. See [Run 10 results](#run-10).
+
+### Correct a printed joint
+
+In **Design → Print feedback**, record a note, the measured size minus the nominal size in mm and an optional photo. Open the exact printed revision to retrieve these observations. They do not change the CAD geometry.
+
+For a split part, open **Sections & joints → Advanced cuts and joints → Improve fit and packing**. Enter the measured per-side gap (negative for interference), target gap and minimum acceptable reach. A separate key is optional. Choose **Find a fitting joint**. Xel keeps the cuts, checks section geometry and allowed orientations, and prefers fewer plates, then longer reach. Review the affected neighbours before saving. Record a physical fit check after printing.
 
 ## Run a structural study
 
@@ -37,9 +59,9 @@ In a fresh Windows chat with Xel selected, try either request.
 
 **Run 9 example properties** use a PETG label, E of 2,000 MPa, layer stiffness ratio of 0.70, Poisson ratio of 0.30, equivalent stress threshold of 25 MPa and layer tension threshold of 12 MPa. These are illustrative inputs. They are not measurements of your filament.
 
-### Print-in-place rover
+### Print-in-place toy speedster
 
-To create it from the panel, select **File → New design → Print-in-place car → Create**. The [rover](native/car.py) has a windowed chassis and two captive axles, each with a fixed pair of wheels. Xel checks rotation with swept cylinders, checks axial capture by interference in both directions and keeps all three shells in one print group. The nominal envelope is 84 × 41.6 × 25.78 mm.
+To create it from the panel, select **File → New design → Print-in-place car → Create**. New cars use the [toy speedster](native/car.py) with a rounded cabin, side windows, a short hood, raised lamps, a smiling grille and recessed wheel rims. Studio colours help distinguish details. The print group contains a chassis and two captive axles, each with a fixed pair of wheels. Xel checks each full rotation by swept volume and checks axial capture in both directions. The nominal envelope is **90.8 × 41.6 × 29.74 mm**. Existing classic cars keep their shape. The export retains the Rover filename.
 
 Use **Export → Manufacturing ZIP**. Keep the grouped `Plates/Print-in-place.3mf` or combined `STL/Rover.stl` roof down at 100%. Do not auto-arrange the shells. Check the 25.6 mm axle bridges in the slicer and keep supports and brim out of the 0.70 mm radial and 0.80 mm side gaps. The entire group must fit one plate. Verify free motion after cooling. This prototype has no physical print, durability or child safety qualification.
 
@@ -254,6 +276,33 @@ These layouts are controlled examples. The plugin records the material and load 
 - Each full-size design revision can have a local plate job. The plugin publishes checksummed checkpoints using hard links on the local filesystem. Use a project location supporting hard links, such as a local NTFS volume. Reopening verifies geometry identity and placements. A stale panel cannot replace a newer checkpoint. Keep the entire Designs directory when backing up mixed jobs.
 
 ## Verification
+
+### Run 10
+
+[Source tested](https://github.com/ManethonSega/Xel-3D-Studio/commit/ce8c22b66f10194f2642537f60f48fc51fe6d637) · [Windows workflow](https://github.com/ManethonSega/Xel-3D-Studio/actions/runs/52322698692) · [Mechanisms and fields](tests/structural_check.py) · [Bracket](tests/improve_check.py) · [Fit and feedback](tests/split_check.py)
+
+Xel generated each original, evaluated permitted changes and saved its chosen revision. The following comparisons use the [example inputs](#run-a-structural-study), identical loads before and after, and the finest mesh. The car was first tested at 20 N, then rerun at 40 N for both sides of the comparison.
+
+| Component | Chosen change | Maximum displacement, mm | Reduction on coarser / finest mesh | Added solid volume | Peak von Mises stress, MPa | Ideal buckling factor |
+|---|---|---|---|---|---|---|
+| Right vise jaw, 100 N | 4.4 mm web on each jaw | 0.040319 → 0.035139 | 10.35% / 12.85% | 4.73% | 1.096 → 1.075 | 799 → 913 |
+| Car chassis, 40 N | 2.8 mm roof supports | 0.008545 → 0.006832 | 21.52% / 20.05% | 5.70% | 0.520 → 0.485 | 958 → 1319 |
+
+**Vise.** The reinforced jaws flex less, but predicted tension normal to the layers increases from 0.334 to 0.554 MPa. Xel flags the tradeoff. The small peak stress reduction is within mesh variation. The right sole is fixed, with force applied outwards at the pad lands and X as the layer normal. The motion check covers 113 openings and 36 part pairs. Reprint only the two mirrored jaws.
+
+**Car.** Both upper axle seats are fixed. The force acts down on the roof and the layer normal is Z. Both captive axles retain full 360° rotation in the geometric checks. Reprint all three shells together because the axles are captive, even though only the chassis changed. The roof peak stress change is smaller than the reinforced mesh refinement difference. Use deflection for this comparison.
+
+**Limits.** A positive buckling multiplier is an ideal linear result. Both examples reach an assumed stress threshold first. Neither test represents full contact, real infill, fatigue, impact or printed joint strength. No physical load test, print trial or child safety evaluation was performed.
+
+**Other acceptance checks**
+
+- A 60 × 20 × 24 mm CadQuery bracket with a 3 mm rib exceeded the example 4 MPa threshold under 20 N. With a 60% volume allowance, the stress priority selected an 11 mm rib. Predicted peak stress fell from 6.46 to 2.14 MPa and displacement from 0.324 to 0.139 mm at 34.04% extra volume. The peak changed by 25.9% across refinement, so the magnitude remains uncertain. The material priority selected 7 mm in comparison mode. A 1% cap rejected the proposed 11 mm rib and kept the original. Stale studies and protected geometry were rejected.
+- Seam J1 measured −0.10 mm per side against a 0.20 mm target in the simulated fit test. Xel changed the nominal gap from 0.20 to 0.50 mm. The 212 mm section exceeded the available 210 mm. A minimum reach of 11 mm failed. With 6 mm permitted, Xel chose 9 mm, preserved the cuts and identified S1 and S2 for reprint. An image and deviation saved on R1 stayed off R2.
+- The packaged workflow reopened both originals, matched the winning STEP files to the saved analyses, checked mechanism motion and read the 3MF exports in strict mode. The simulated host exercised the embedded interface. A live signed-in ChatGPT Desktop session on the user's PC remains unverified.
+
+All 30 Windows workflow steps passed. The Windows job exercised the packaged executable and Edge. Local runs also checked buckling priority, duplicate values, infeasible gain and displacement limits, and revision isolation. Separate STEP readback confirmed nine valid vise solids and three car solids in each revision, unchanged outer dimensions and volume changes confined to the two jaws and chassis respectively. All 14 files in the downloaded private plugin matched the prepared release, comparing the manifests as JSON. The executable matched the Windows job byte for byte.
+
+Windows executable SHA-256 for 0.13.0 is `2c6782bbaae763e13f0696183250a99b2b344ba3589b05ffe17295158197f52e`.
 
 ### Run 9
 
@@ -498,7 +547,8 @@ The runs proceed in order. Each finishes with one integrated demonstration, a sh
 | 7 | Open3DBuilds workspace integration | 5, 6 |
 | 8 | Mechanical verification and motion | 6, 7 |
 | 9 | Stress, displacement and buckling | 6, 8 |
-| Later | Optimization, print feedback, drawings, packaging and physical qualification | 6 through 9 |
+| 10 | Automatic reinforcement, joint fit, packing and print feedback | 6 through 9 |
+| Later | Drawings, packaging and physical qualification | 6 through 10 |
 
 ### Run 0. Prove the desktop workflow and cost boundary
 
@@ -560,11 +610,9 @@ Implemented in 0.10.0. The revised acceptance case is a self-centering parallel-
 
 Implemented in 0.12.0 for linear component screening. [Run 9 results and limitations](#run-9) cover the mandatory vise and print-in-place rover, reference cases, print direction and joint assumptions. Connection strength stays inconclusive without verified behavior.
 
-### Later. Improve proposed designs and incorporate print feedback
+### Run 10. Improve designs and incorporate print feedback
 
-Search locally over permitted wall thicknesses, ribs, radii, joint options, orientations, seams and packing. Keep measured geometry, protected regions, chosen material, loads and locked cuts fixed. Show alternatives ranked by stated priorities. Recheck all dependent results. Associate failure photos and measured deviations with the exact printed revision.
-
-**Exit test.** Improve one failing bracket and repair a poor seam fit. Highlight which neighboring pieces must be reprinted and why. Demonstrate that an infeasible constraint set returns a clear explanation without silently relaxing a requirement.
+Implemented in 0.13.0. [Run 10 verification](#run-10) covers the self-centering vise, print-in-place toy car, failing ribbed bracket, infeasible constraints, seam repair and print observations. Search is bounded by the mechanism templates or explicitly permitted CAD parameter values. It cannot infer arbitrary reinforcement geometry from a mesh or validate a physical print.
 
 ### Later. Deliver a reproducible build package
 
