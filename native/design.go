@@ -28,18 +28,20 @@ type reference struct {
 	Value   *float64 `json:"value,omitempty"`
 }
 type model struct {
-	Project    string          `json:"project"`
-	Title      string          `json:"title"`
-	Revision   int             `json:"revision"`
-	Source     int             `json:"source"`
-	Kind       string          `json:"kind"`
-	Dimensions dims            `json:"dimensions"`
-	Protected  []string        `json:"protected"`
-	Commands   map[string]dims `json:"commands"`
-	Views      []reference     `json:"views"`
-	Asset      string          `json:"asset,omitempty"`
-	Format     string          `json:"format,omitempty"`
-	Outline    [][2]float64    `json:"outline,omitempty"`
+	Printer     *setup          `json:"printer,omitempty"`
+	Invalidated bool            `json:"invalidated,omitempty"`
+	Project     string          `json:"project"`
+	Title       string          `json:"title"`
+	Revision    int             `json:"revision"`
+	Source      int             `json:"source"`
+	Kind        string          `json:"kind"`
+	Dimensions  dims            `json:"dimensions"`
+	Protected   []string        `json:"protected"`
+	Commands    map[string]dims `json:"commands"`
+	Views       []reference     `json:"views"`
+	Asset       string          `json:"asset,omitempty"`
+	Format      string          `json:"format,omitempty"`
+	Outline     [][2]float64    `json:"outline,omitempty"`
 }
 
 var defaults = map[string]dims{
@@ -57,8 +59,9 @@ func designSchema() M {
 		fields[k] = M{"type": "number", "minimum": 0, "maximum": 10000}
 	}
 	str := M{"type": "string"}
-	return M{"action": M{"type": "string", "enum": []string{"create", "open", "edit", "preview", "restore", "list"}},
-		"kind":  M{"type": "string", "enum": []string{"camera", "panel", "box", "profile", "solid", "mesh", "drawing", "surface"}},
+	return M{"action": M{"type": "string", "enum": []string{"create", "open", "edit", "preview", "restore", "list", "setups", "fit"}},
+		"kind":    M{"type": "string", "enum": []string{"camera", "panel", "box", "profile", "solid", "mesh", "drawing", "surface"}},
+		"printer": setupSchema(), "setupId": str, "sizes": M{"type": "array", "items": M{"type": "array", "items": M{"type": "number"}, "minItems": 3, "maxItems": 3}},
 		"title": str, "project": str, "view": M{"type": "integer", "minimum": 1}, "measurement": M{"type": "number"}, "base": M{"type": "integer"}, "revision": M{"type": "integer"},
 		"dimensions": M{"type": "object", "properties": fields, "additionalProperties": false},
 		"protected":  M{"type": "array", "items": str}, "remember": str, "apply": str,
@@ -78,6 +81,9 @@ func unpack(x any, v any) error {
 	return d.Decode(v)
 }
 func (m model) validate(r *os.Root) error {
+	if m.Printer != nil && m.Printer.validate() != nil {
+		return invalid
+	}
 	if !identifier.MatchString(m.Project) || !titleOK(m.Title) || m.Revision < 1 || m.Revision > 99999999 || len(m.Views) > 20 || len(m.Protected) > 256 || len(m.Commands) > 50 {
 		return invalid
 	}
@@ -286,6 +292,9 @@ func modelCall(a M) (M, error) {
 	}
 	defer r.Close()
 	var q struct {
+		Printer                                                      M
+		SetupId                                                      string
+		Sizes                                                        [][]float64
 		Action, Kind, Title, Project, Remember, Apply, Asset, Format string
 		View                                                         int
 		Measurement                                                  *float64
@@ -297,6 +306,23 @@ func modelCall(a M) (M, error) {
 	}
 	if unpack(a, &q) != nil {
 		return nil, invalid
+	}
+	if q.Action == "setups" {
+		return setups(r, q.Title, q.Printer)
+	}
+	if q.Action == "fit" {
+		s := standard()
+		if e := s.patch(q.Printer); e != nil {
+			return nil, e
+		}
+		rows := []M{}
+		for _, size := range q.Sizes {
+			if len(size) != 3 || min(size[0], size[1], size[2]) <= 0 {
+				return nil, invalid
+			}
+			rows = append(rows, s.fit(size))
+		}
+		return M{"structuredContent": M{"fits": rows}, "content": []M{{"type": "text", "text": "Envelope checks complete"}}}, nil
 	}
 	if q.Action == "list" {
 		files, e := os.ReadDir(r.Name())
@@ -385,6 +411,26 @@ func modelCall(a M) (M, error) {
 			ref.Value = q.Measurement
 			m.Dimensions[ref.Field] = *q.Measurement
 		}
+		if q.Printer != nil || q.SetupId != "" {
+			s := standard()
+			if m.Printer != nil {
+				s = *m.Printer
+			}
+			before := m.studyKey(s)
+			if q.SetupId != "" {
+				s, e = setupFile(r, q.SetupId)
+				if e != nil {
+					return nil, e
+				}
+			}
+			if e = s.patch(q.Printer); e != nil {
+				return nil, e
+			}
+			if m.Revision > 0 && before != m.studyKey(s) {
+				m.Invalidated = true
+			}
+			m.Printer = &s
+		}
 		m.Source = m.Revision
 		m.Revision = head + 1
 		if e = m.validate(r); e != nil {
@@ -418,5 +464,6 @@ func modelCall(a M) (M, error) {
 	var data M
 	unpack(m, &data)
 	data["base"] = head
+	m.printReport(data)
 	return M{"structuredContent": data, "content": []M{{"type": "text", "text": fmt.Sprintf("%s · %s · R%d · %v mm · project %s", m.Title, m.Kind, m.Revision, m.Dimensions, m.Project)}}}, nil
 }

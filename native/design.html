@@ -1,4 +1,37 @@
 <style>
+  #bedFields,
+  #stockFields {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(110px, 1fr));
+    gap: 7px;
+  }
+  #printer label {
+    font-size: 12px;
+  }
+  #printer label input {
+    display: block;
+    width: 100%;
+  }
+  .bedGrid {
+    display: grid;
+    grid-template-columns: minmax(0, 38%) minmax(0, 1fr);
+    gap: 10px;
+    margin-bottom: 12px;
+  }
+  #bedMap {
+    height: auto;
+    cursor: default;
+    background: #f3f7f8;
+    border-radius: 10px;
+  }
+  #fitTitle {
+    color: #006b62;
+  }
+  @media (max-width: 540px) {
+    .bedGrid {
+      grid-template-columns: 1fr;
+    }
+  }
   #designer {
     font-size: 13px;
   }
@@ -177,6 +210,7 @@
       </div>
     </aside>
   </div>
+  <details id="printer"></details>
   <details id="historyDesign" open>
     <summary>Compare and restore</summary>
     <div class="row">

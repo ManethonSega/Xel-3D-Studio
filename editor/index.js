@@ -1,3 +1,4 @@
+import { printer } from './print.js';
 import { check, read, upload, decode, geometry, encode, stl } from './geometry.js';
 import { viewport } from './viewport.js';
 const el = (id) => document.getElementById(id);
@@ -231,6 +232,7 @@ async function show(m) {
   el('old').hidden = true;
   inspect();
   stage.set(m, p);
+  printerPanel.update(m, p);
   context();
   status(
     (m.revision === m.base ? 'Saved locally' : 'Earlier revision · Restore to edit') +
@@ -254,6 +256,7 @@ const edit = async (extra) => {
   );
 };
 const create = async (data) => show(await request({ action: 'create', ...data }));
+const printerPanel = printer({ btn, request, edit, get: () => ({ m: current, parts, edited }) });
 window.openDesign = task(show);
 el('plateMode').onclick = () => mode(false);
 btn('designMode', async () => {

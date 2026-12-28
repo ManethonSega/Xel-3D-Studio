@@ -26,3 +26,9 @@ The material field records Unspecified, PLA, PETG, ABS, ASA or TPU. Use project_
 For these calibration plates save only when requested. Use save_revision with the completed job ID and title. Restoring opens the selected older revision and saves it as a new one. Never silently replace a stale draft with the latest project. The panel also offers Save revision, Open and Restore as new. In the two-hole layout choose the full plate or a section before Download STEP. Reopen STEP checks the full saved plate.
 
 Never switch to photos, scripts, external viewers or a browser. If the panel is unavailable, state which tool or control was missing. Do not claim that a tool call proves the panel rendered.
+
+## Printer and material
+
+Use design_model with action open, then edit with project, base and a partial printer object. Use x, y and z in mm. For shape circle use x for diameter. Margin, brim and support apply per XY side. Raft adds height. Exclude uses arrays of X Y width depth from the top left. Orientation fixed keeps XYZ, flat allows a quarter turn, any checks all six axis orders. Spacing is reserved for packing. Read fit.options to explain rejected orientations. Bounding envelopes are conservative. Never resize the design to fit.
+
+Set material, optional grade and optional pieces such as {"S1":"PLA","S2":"PETG"}. Use a complete map when replacing assignments. Use null for unknown density (g/cm³), shrink (percent) and overhang (degrees from vertical). Do not infer tested properties from material names. A change invalidates old study results. To list local setups use action setups. To save one pass title and a complete printer object with setups. Apply a saved setup by setupId on edit. A fit check is not a physical print or strength test.

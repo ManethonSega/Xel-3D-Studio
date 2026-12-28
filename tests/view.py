@@ -2,6 +2,7 @@
 import base64
 import sys
 import design
+import print_check
 import math
 import tempfile
 import os
@@ -12,8 +13,9 @@ from workflow import OUT, ROOT, Server
 storage=tempfile.TemporaryDirectory(prefix="Xel panel test ")
 os.environ["LOCALAPPDATA"]=storage.name
 server=Server()
-design_test="--design" in sys.argv
-initial=design.start(server) if design_test else server.call("show_plate")
+scenario=print_check if "--printer" in sys.argv else design
+design_test="--design" in sys.argv or "--printer" in sys.argv
+initial=scenario.start(server) if design_test else server.call("show_plate")
 uri=next(t["_meta"]["ui"]["resourceUri"] for t in server.request("tools/list",{})["tools"] if t["name"]=="show_plate")
 view=server.request("resources/read",{"uri":uri})["contents"][0]["text"]
 saved = OUT / ("design.stl" if design_test else "saved.step")
@@ -61,7 +63,7 @@ def check():
         ui=page.frame_locator("iframe")
         if design_test:
             try:
-                design.exercise(page,ui,initial,server,saved)
+                scenario.exercise(page,ui,initial,server,saved)
                 assert not errors,errors
             except Exception:
                 print(errors,ui.locator("body").inner_text()[:1000])

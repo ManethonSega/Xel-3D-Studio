@@ -1,14 +1,14 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "xel-3d-studio",
-  "version": "0.4.0",
-  "description": "Create full-size designs, edit dimensions, inspect imports and export STL or calibration STEP parts inside ChatGPT Desktop on Windows. No API key needed.",
+  "version": "0.5.0",
+  "description": "Design full-size models, check printer fit, select materials and export parts inside ChatGPT Desktop on Windows. No API key needed.",
   "repository": "https://github.com/ManethonSega/Xel-3D-Studio",
   "extensions": {
     "com.openai": {
       "interface": {
         "displayName": "Xel 3D Studio",
-        "shortDescription": "Edit models and compare local revisions",
+        "shortDescription": "Design parts and check printer fit",
         "capabilities": [
           "Interactive"
         ],

@@ -40,6 +40,8 @@ jobs:
           python tests/view.py
       - name: Test full-size editing, revision parity and six geometry imports in Edge
         run: python tests/view.py --design
+      - name: Verify printer space and material changes
+        run: python tests/view.py --printer
       - name: Inspect STEP solids independently with Open CASCADE
         if: ${{ !cancelled() && hashFiles('build/pair-8-part.step') != '' }}
         run: |
@@ -47,5 +49,5 @@ jobs:
           python tests/geometry.py
       - uses: actions/upload-artifact@v4
         with:
-          name: Xel-3D-Studio-Run-2
+          name: Xel-3D-Studio-Run-3
           path: build/xel-3d-studio.zip

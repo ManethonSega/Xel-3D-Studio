@@ -335,7 +335,7 @@ export async function geometry(m) {
 // Merge the holder at the two rectangular seats. Remove the touching faces,
 // replace the floor with the actual inner span, and subdivide both side edges
 // to match the four seat corners. No boolean tolerance between touching solids.
-function joined(parts, d) {
+export function joined(parts, d) {
   const out = [],
     t = d.wall,
     x = (d.width + 2 * d.clearance) / 2,
