@@ -1,14 +1,42 @@
 # Xel 3D Studio
 
-**Run 7 · Version 0.9.0 · ChatGPT Desktop on Windows x64**
+**Run 8 · Version 0.10.0 · ChatGPT Desktop on Windows x64**
 
 Design at full size, check fit, split a model and arrange compatible pieces on multiple plates. CAD computation, files and project history stay on the PC. Xel requires **no additional AI subscription or API key**, CAD installation, external viewer or Xel cloud server. ChatGPT's ordinary plan limits still apply.
 
+## Build and test a self-centering vise
+
+Update the private **Xel 3D Studio** plugin in the Windows app if prompted. Start a fresh local chat with Xel selected and try this request.
+
+> Design, assemble and test a self-centering parallel-jaw vise with a 56 mm opening, replaceable pads and opposing threads with 6 mm lead. Correct any interference. Open the mechanism in Studio and export the checked assembly and print package.
+
+1. Alternatively, open **Design**, choose **File** if necessary, then **New design**, **Self-centering vise** and **Create**. The first CAD setup downloads verified engine packages to the PC. No separate script or model file is needed.
+2. In Studio, press **Play** or drag **Jaw opening**. Both jaws move equally in opposite directions. A complete turn changes the opening by 12 mm. Select **Test** to review fit, joints, assembly order and any automatic repairs. Use **Explode** to inspect individual bodies.
+3. Choose **Export** and then **Export checked STEP** or **Manufacturing ZIP**. The slider changes the preview only. The saved assembly opens at 24 mm.
+4. Read `Assembly.txt` before printing. The ZIP includes the assembled STEP, nine individual STEP files, eleven STL files including two alignment gauges, geometry-only 3MF plates and `Report.json`. The two gauges help set the jaws at equal distances from the centre. Remove them before turning the wheel.
+
+The default fixture measures **159 × 84 × 57 mm**. Xel assumes a 220 × 220 × 250 mm build volume, 0.48 mm radial thread allowance and 0.10 mm tolerance per surface. Give ChatGPT your usable bed dimensions to change the packing. The vise accepts a maximum opening from 24 to 56 mm in 0.5 mm increments and a thread lead from 5 to 7 mm. Inspect support, orientation and clearances in your slicer. Keep the bed upright because the gates and pads rely on gravity.
+
+### What Xel does independently
+
+The [assembly tool](native/assembly.go) accepts `{"action":"correct","kind":"vise"}` after CAD setup. Xel generates the components, positions them, measures the mechanism, applies bounded corrections, repeats the checks and saves the checked revision. The [vise design](native/vise.py) supplies the mechanism layout and the expected joint roles. This test demonstrates automated construction and verification of a supported mechanism. It does not show that Xel invented a new mechanism from a blank prompt.
+
+| Run 8 requirement | Implemented behavior |
+|---|---|
+| Multi-component assembly | A revision stores named bodies, positions, checked geometry, constraints, motion and the export package together. |
+| Automatic mates and joints | The [geometry checks](native/mechanics.py) find opposing planar faces and coaxial fits. The vise also checks guide faces, screw handedness, journals, pad slides and keyed drive against its design rules. |
+| Synchronized drive | Measured opposite leads link the screw, handwheel, both carriages and both pads to one opening control. |
+| Interference and clearance | Bounds and solid intersections check the saved pose. Swept envelopes and sampled thread profiles check travel. Xel accounts for the specified tolerance on both mating surfaces. |
+| Assembly order | Xel checks prerequisites, end loading, gate and pad insertion, drive entry and gauge fit. The export contains six assembly steps. |
+| Automatic correction | Supported repairs include wheel relief, jaw indexing, thread allowance and sequence. A failed trial preserves the last checked revision. |
+| Interactive motion | Studio plays the constrained movement and lets you scrub, pause, reset, isolate and explode components. |
+| Manufacturing export | [Xel](native/assembly.py) reopens the assembly in CadQuery and ParCAD and compares counts and volumes. The [print packer](native/manufacture.py) places separate meshes on plates without rescaling them. |
+
+**Other assemblies.** ChatGPT can build individual checked solids with `cad_part` and give Xel 2 to 12 named instances with source revisions, intended transforms and insertion directions using `kind: custom`. Xel can detect supported axis-aligned mating faces and coaxial fits, centre a shaft up to 2 mm off axis when the bore is unambiguous, check straight insertion and preview a clear shaft rotating. A conservative check may reject a path that needs a turn. ChatGPT must supply the intended layout for unfamiliar mechanisms. Xel cannot automatically solve arbitrary linkages.
+
+**Verification limits.** The mechanism tests check geometry and prescribed motion. They do not measure grip, backlash, wear, structural strength or print accuracy. The [Run 8 results](#run-8) distinguish the sampled sweep from the checks at the saved pose.
+
 ## Open3DBuilds inside Xel
-
-Update **Xel 3D Studio** in the Windows app if prompted. Start a fresh local chat with Xel selected. Try this request.
-
-> Make a camera mount for a 60 × 35 × 46 mm camera with 4 mm walls and 6 mm pivot holes. Open the interactive Open3DBuilds Studio so I can measure the mount, explode the parts and mark a change.
 
 For a saved full-size design, select **Open3DBuilds** in Design or ask ChatGPT to open the project in Studio. The **Xel** button takes you back to the same project. The integrated panels use WebGL 2 inside the host. A static image cannot provide these controls.
 
@@ -54,7 +82,7 @@ The intended bore is **8.4 mm**. Radial clearance applies on both sides. Ask for
 
 The [CAD tool](native/cad.go) supports **preview** without saving, **build** to save a passing part, **inspect** to reopen a saved STEP and **correct** for up to five measured trials per call. Corrections can only adjust named parameters within specified bounds. Failed checks return actual values and reasons. GPT can revise the recipe and try again. An impossible requirement remains unresolved. [Examples and tool instructions](xel-3d-studio/skills/xel-plate/SKILL.md) cover the inputs.
 
-**Limits.** One connected solid, up to 48 parameters, 1 to 24 specified checks and an 8 MiB STEP limit. Measurements use the original CAD coordinates. A passing result covers the checks supplied. It cannot establish physical fit after printing, material strength, latch retention, motion or fatigue. Printer compensation, test coupons and physical measurements still matter.
+**Limits.** For a single generated part, one connected solid, up to 48 parameters, 1 to 24 specified checks and an 8 MiB STEP limit. Measurements use the original CAD coordinates. A passing result covers the checks supplied. It cannot establish physical fit after printing, material strength, latch retention, motion or fatigue. Printer compensation, test coupons and physical measurements still matter.
 
 ## Try the panel and printer workflow
 
@@ -129,7 +157,7 @@ Choose a model, open **Prepare**, then expand **Printer & material**. No printer
 4. Choose **R1** under **Compare and restore**. Compare the earlier model and dimensions, then choose **Restore as new**. R4 should match R1 while R2 and R3 stay available.
 5. Drag to rotate and scroll to zoom. Click a face to select it. For an axis-aligned face, **Edit width**, **Edit depth** or **Edit height** focuses the corresponding overall dimension. Move **Explode** to inspect separate bodies. Choose a section plane and move its slider to see inside. The full STL in **Export** always uses the assembled, unclipped saved design.
 
-If Xel opens on the calibration plate, choose **Design**. Entering Design creates no files. Choose **File** then **New design** to create a camera holder, panel or box. A chat request can also supply an ordered polygon for extrusion. Use **File** then **Open design** to return to a saved project. Save drafts before refreshing, switching projects or closing the panel.
+If Xel opens on the calibration plate, choose **Design**. Entering Design creates no files. Choose **File** then **New design** to create a self-centering vise, camera holder, panel or box. A chat request can also supply an ordered polygon for extrusion. Use **File** then **Open design** to return to a saved project. Save drafts before refreshing, switching projects or closing the panel.
 
 ## Other design workflows
 
@@ -183,6 +211,28 @@ These layouts are controlled examples. The plugin records the material and load 
 - Each full-size design revision can have a local plate job. The plugin publishes checksummed checkpoints using hard links on the local filesystem. Use a project location supporting hard links, such as a local NTFS volume. Reopening verifies geometry identity and placements. A stale panel cannot replace a newer checkpoint. Keep the entire Designs directory when backing up mixed jobs.
 
 ## Verification
+
+### Run 8
+
+[Windows verification](https://github.com/ManethonSega/Xel-3D-Studio/actions/runs/52295216109) · [Tested revision](https://github.com/ManethonSega/Xel-3D-Studio/commit/5f174a5145878fbab267c7cad299501bc62de2b4) · [Mandatory acceptance test](tests/assembly_check.py)
+
+The test invokes the packaged Xel server through its normal tool interface. It supplies the vise request, checks the returned measurements, exercises Studio in a simulated ChatGPT host and validates downloaded files. The test harness does not construct the mechanism or repair it.
+
+| Trial | Result |
+|---|---|
+| Default vise | 9 solids, 36 component pairs, 113 positions at 0.5 mm intervals from closed to 56 mm. Measured leads of approximately +6 and −6 mm per revolution. Computed midpoint drift below 0.01 mm and 3.30 mm end clearance. |
+| Thread fit | 15,621,120 radial comparisons across both sides. Minimum sampled nominal gap about 0.446 mm. A deliberately half-turn misalignment produced interference. Sampling can miss collisions between positions. |
+| Wheel correction | The initial wheel intersected the bed by 177.54 mm³. Xel relieved the bed by 4.5 mm and rechecked the rotating envelope. |
+| Changed design | A 42 mm opening, 5.5 mm lead and 180 × 180 × 200 mm bed produced 85 positions and multiple plates. Xel corrected a 3 mm midpoint offset from one skipped turn, an invalid order, inadequate thread allowance and wheel interference. |
+| Failure handling | Xel rejected a blocked sequence, excessive tolerance, wheel clash, overtravel, wrong indexing and negative clearance. Failed edits and stale revisions preserved the checked assembly across restart. |
+| Separate hub and pin | Xel detected interference, rejected sideways insertion, corrected a 1 mm offset, reported a 0.4 mm radial gap and enabled 360° rotation. |
+| Studio and downloads | Checked the two motion endpoints, play, pause, reset, visibility, explosion, 375 px layout and download hashes. The ZIP contained the identical assembly STEP. Strict lib3mf readback checked all 11 meshes for orientation and manifold geometry. |
+
+Additional local tests used the same Xel tool. Both lead limits passed, 5 mm at 24 mm maximum opening and 7 mm at 56 mm. A stack of 12 instances with quarter-turn rotations returned 66 pairs and 11 planar seats. Xel rejected duplicate names and repeated a dry run without changing the saved revision. The manual creation path also opened all nine vise parts from the calibration panel.
+
+Both STEP readers use Open CASCADE. Xel retries a failed ParCAD process once. A disagreement in solid counts or volumes stops publication immediately. Local fault tests covered transient failure, persistent failure and a mismatched result. The Windows workflow also runs the earlier CAD, Studio, storage, printer, split, plate and recovery tests. A simulated host does not verify a specific signed-in Windows account. No physical print or load test was performed.
+
+Windows executable SHA-256 for 0.10.0 is `82d535c1ecb141af21de9372743615e49414bfe82926faee7bb656824c25d011`.
 
 ### Run 7
 
@@ -410,7 +460,7 @@ Implemented in 0.9.0. [Run 7 tests and limits](#run-7). Studio and Canvas are em
 
 ### Run 8. Verify assembly and motion
 
-Test insertion, retention, release, tool access and cumulative tolerance. Separate kinematic clearance from interactive gravity, contact, pushes and jointed motion. Reject a camera latch with no engagement. Demonstrate a moving hinge and a wheeled assembly.
+Implemented in 0.10.0. The revised acceptance case is a self-centering parallel-jaw vise. A separate hub and pin exercise custom assembly checks. See [Run 8 results and limits](#run-8) for the evidence and the remaining physical tests.
 
 ### Run 9. Evaluate strength and buckling
 
