@@ -3,7 +3,7 @@ import base64
 import sys
 import design
 import print_check
-import split_check
+import split_check, jobs, interface, packing_cases
 import math
 import tempfile
 import os
@@ -14,12 +14,14 @@ from workflow import OUT, ROOT, Server
 storage=tempfile.TemporaryDirectory(prefix="Xel panel test ")
 os.environ["LOCALAPPDATA"]=storage.name
 server=Server()
-scenario=split_check if "--sections" in sys.argv else print_check if "--printer" in sys.argv else design
-design_test="--sections" in sys.argv or "--design" in sys.argv or "--printer" in sys.argv
+scenarios={"--cases":packing_cases, "--interface":interface, "--jobs":jobs,
+           "--sections":split_check, "--printer":print_check, "--design":design}
+scenario=next((v for k,v in scenarios.items() if k in sys.argv),None)
+design_test=scenario is not None
 initial=scenario.start(server) if design_test else server.call("show_plate")
 uri=next(t["_meta"]["ui"]["resourceUri"] for t in server.request("tools/list",{})["tools"] if t["name"]=="show_plate")
 view=server.request("resources/read",{"uri":uri})["contents"][0]["text"]
-saved = OUT / ("design.stl" if design_test else "saved.step")
+saved = OUT / (scenario.__name__ + ".download" if design_test else "saved.step")
 
 
 def host(request):
@@ -27,6 +29,7 @@ def host(request):
     if method == "ui/initialize":
         return {"hostCapabilities":{"serverTools":{}, "downloadFile":{}, "updateModelContext":{}}}
     if method == "ui/download-file":
+        jobs.filename=p["contents"][0]["resource"]["uri"]
         saved.write_bytes(base64.b64decode(p["contents"][0]["resource"]["blob"]))
         return {}
     if method == "ui/update-model-context":
@@ -73,7 +76,7 @@ def check():
                 browser.close()
             return
         ui.locator("#pause").click()
-        ui.get_by_text("Resume", exact=True).wait_for(timeout=5000)
+        ui.get_by_role("button",name="Resume",exact=True).wait_for(timeout=5000)
         ui.locator("#pause").click()
         ui.get_by_text("STEP ready", exact=False).wait_for(timeout=9000)
         ui.locator("#dia").fill("12")
@@ -148,6 +151,9 @@ def check():
         ui.locator("#root").screenshot(path=str(OUT/"view.png"))
         page.set_viewport_size({"width":375,"height":800})
         assert ui.locator("body").evaluate("el=>el.scrollWidth <= el.clientWidth")
+        ui.locator('#designMode').click()
+        ui.locator('#newDesign').wait_for()
+        assert server.call('design_model',action='list')['structuredContent']['designs']==[]
         assert not errors, errors
         print("PASS simulated host",os.name)
         browser.close()

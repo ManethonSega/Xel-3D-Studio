@@ -1,12 +1,13 @@
 import { baseRecipe, plan, kernel, build } from './sections.js';
+import { download } from './packing.js';
 import { viewport } from './viewport.js';
-import { check, stl, encode } from './geometry.js';
-import { fmt } from './print.js';
+import { check, stl } from './geometry.js';
+import { fmt, readPrinter, requireField } from './print.js';
 const el = (id) => document.getElementById(id);
 const xyz = 'XYZ';
 function number(id) {
   const v = el(id).valueAsNumber;
-  check(Number.isFinite(v), 'Enter a number in ' + id);
+  requireField(el(id), Number.isFinite(v), 'Enter a number in ' + id);
   return v;
 }
 function drawCuts(cuts, size, onChange) {
@@ -63,7 +64,7 @@ function form() {
     });
   return p;
 }
-export function planner({ btn, request, edit, get }) {
+export function planner({ btn, request, edit, get, notify }) {
   const wrap = el('splitLab');
   wrap.innerHTML =
     '<summary>Sections &amp; joints · <span id="splitTitle">Plan a split</span></summary>' +
@@ -74,17 +75,58 @@ export function planner({ btn, request, edit, get }) {
       .join('') +
     '</div>' +
     '<button id="generateCuts">Generate planes</button><button id="plusCut">Add plane</button><button id="resetCuts">Reset plan</button></div>' +
-    '<small>Positions are measured in mm from the minimum model corner. Unlock a plane to drag it. Generation preserves locked planes.</small><div id="planes"></div>' +
-    '<details><summary>Keep cuts away from features</summary><small>Protected Design marks are included. Add a box for each mating face, thread, finish or load path. Use name=Xmin Ymin Zmin Xmax Ymax Zmax in mm.</small><textarea id="reserves" rows="2" placeholder="Load path=90 20 0 110 50 8"></textarea></details>' +
+    '<details id="junctions"><summary>Advanced cuts and joints</summary><small>Positions are measured in mm from the minimum model corner. Unlock a plane to drag it. Generation preserves locked planes.</small><div id="planes"></div>' +
+    '<details id="protectedRegions"><summary>Keep cuts away from features</summary><small>Protected Design marks are included. Add a box for each mating face, thread, finish or load path. Use name=Xmin Ymin Zmin Xmax Ymax Zmax in mm.</small><label for="reserves">Protected regions</label><textarea id="reserves" rows="2" placeholder="Load path=90 20 0 110 50 8"></textarea></details>' +
     '<div class="row"><select id="split-style" aria-label="Joint"><option value="straight">Straight seam</option><option value="keyed">Integral key</option><option value="pin">Round pin</option><option value="loose">Separate key</option><option value="bolt">Through bolt</option></select>' +
-    '<input id="split-seam" type="text" placeholder="All seams, or enter J1 or a plane name"><label><input type="checkbox" id="split-reverse"> Reverse insertion</label></div>' +
+    '<label for="split-seam">Seam</label><input id="split-seam" type="text" placeholder="All seams, or enter J1 or a plane name"><label><input type="checkbox" id="split-reverse"> Reverse insertion</label></div>' +
     '<div class="row" id="jointFields"><label>Reach <input type="number" id="split-length" step="any"></label><label>Key thickness / Ø <input type="number" id="split-width" step="any"></label><label>Clearance per side <input type="number" id="split-gap" step="any"></label><label id="lateBox"><input id="split-late" type="checkbox"> Insert key last</label></div>' +
-    '<div class="row"><label>Min. wall / protection <input id="split-wall" type="number" step="any"></label><button id="buildSplit" class="primary">Check sections</button><button id="commitSplit" disabled>Save plan</button><button id="forgetSplit">Remove saved plan</button></div>' +
+    '<div class="row"><label>Min. wall / protection <input id="split-wall" type="number" step="any"></label></div></details><div class="row"><button id="buildSplit" class="primary">Check sections</button><button id="commitSplit" disabled>Save plan</button><button id="forgetSplit">Remove saved plan</button></div>' +
     '<div id="splitState" role="status"></div><div id="splitOutput" hidden><div class="scene"><canvas id="cutView" aria-label="Section assembly preview"></canvas></div>' +
     '<div class="row"><label>Explode <input id="cutExplode" type="range" value="35"></label><button id="cutHome">Reset view</button><select id="partPick" aria-label="Piece"></select><button id="singlePiece">Isolate</button><button id="downloadPiece">Section STL</button></div>' +
-    '<div id="fitLedger"></div><details open><summary>Reassembly check</summary><div id="audit"></div></details>' +
-    '<details open><summary>Assembly order and interfaces</summary><div id="sequence"></div><div id="mates"></div></details></div>';
-  const view = viewport(el('cutView'), () => {});
+    '<div id="fitLedger"></div><details><summary>Reassembly check</summary><div id="audit"></div></details>' +
+    '<details><summary>Assembly order and interfaces</summary><div id="sequence"></div><div id="mates"></div></details></div>';
+  el('assemblyScene').append(el('cutView').parentNode);
+  el('choose').append(...el('partPick').parentNode.children);
+  el('diagnosis').append(el('splitState'));
+  let pending = false,
+    chosen = 0,
+    risk = [],
+    draftName = '';
+  function updateChoice() {
+    const o = result.output[chosen];
+    el('partPick').value = String(chosen);
+    el('selectedSize').textContent = o.name + ' · ' + o.size.join(' × ') + ' mm · ' + o.material;
+    for (const id of ['downloadPiece', 'exportSelected']) {
+      el(id).textContent = 'Export ' + o.name + ' STL';
+      el(id).disabled = risk.length > 0;
+    }
+    const p = get().m.printer;
+    el('stockPick').replaceChildren(
+      new Option('Default · ' + p.material, ''),
+      ...[...new Set(['PLA', 'PETG', 'ASA', 'ABS', 'TPU', o.material])].map((m) => new Option(m, m)),
+    );
+    el('stockPick').value = p.pieces[o.name] || '';
+    for (const [i, b] of [...el('pieceList').children].entries())
+      b.setAttribute('aria-pressed', String(i === chosen));
+    view.highlight(o.mesh.id);
+  }
+  function choose(i) {
+    if (!result || !result.output[i]) return;
+    chosen = i;
+    if (isolated) redraw();
+    else updateChoice();
+  }
+  const view = viewport(el('cutView'), (key) => {
+    if (key) choose(+key.split('-')[1]);
+    else if (result) updateChoice();
+  });
+  btn('applyStock', async () => {
+    const p = readPrinter(),
+      o = result.output[chosen];
+    if (el('stockPick').value) p.pieces[o.name] = el('stockPick').value;
+    else delete p.pieces[o.name];
+    await edit({ printer: p });
+  });
   let result,
     recipe,
     lastKey = 0,
@@ -93,10 +135,15 @@ export function planner({ btn, request, edit, get }) {
     el('splitState').className = message.startsWith('Plan blocked') ? 'blocked' : '';
     lastKey++;
     result = null;
+    el('exportSelected').hidden = true;
+    el('downloadPiece').disabled = true;
+    el('adjustJoint').hidden = el('separate').hidden = true;
+    notify();
     el('splitOutput').hidden = true;
     el('commitSplit').disabled = true;
     el('splitState').textContent = message;
     el('splitTitle').textContent = 'Plan a split';
+    el('suggest').hidden = !!get().m?.split || !!get().m?.fit?.fits;
   }
   function sync() {
     const mode = el('split-mode').value,
@@ -108,6 +155,7 @@ export function planner({ btn, request, edit, get }) {
     el('split-length').disabled = style === 'bolt';
   }
   function manual() {
+    pending = true;
     el('split-mode').value = 'manual';
     sync();
     clear();
@@ -138,6 +186,7 @@ export function planner({ btn, request, edit, get }) {
     );
     view.inspect(-1, 0.5, isolated ? 0 : el('cutExplode').value / 100);
     el('singlePiece').textContent = isolated ? 'Show all' : 'Isolate';
+    updateChoice();
   }
   function report(r, checks) {
     const { m } = get(),
@@ -157,12 +206,33 @@ export function planner({ btn, request, edit, get }) {
       quantity(r.seams.length, 'seam') +
       ' · ' +
       quantity(r.loose, 'separate key');
+    el('suggest').hidden = true;
+    el('prepareTools').scrollTop = 0;
     el('splitTitle').textContent = label;
+    risk = problems;
+    el('adjustJoint').hidden = !risk.length;
+    el('separate').hidden = !risk.length || !['keyed', 'pin'].includes(recipe.style);
+    el('exportSelected').hidden = false;
+    chosen = Math.min(chosen, r.output.length - 1);
+    el('pieceList').replaceChildren(
+      ...r.output.map((o, i) => {
+        const b = document.createElement('button');
+        b.textContent = o.name;
+        b.title = rows[i];
+        b.onclick = () => choose(i);
+        if (!checks[i].fits) b.className = 'blocked';
+        return b;
+      }),
+    );
     el('splitState').textContent =
       (problems.length
         ? problems.join('\n') +
           '\nReview blocked items. Try a recessed separate key, another cut or a different orientation.'
-        : 'All final envelopes fit · No detected reassembly conflict') +
+        : 'All final envelopes fit · ' +
+          r.output.length +
+          ' of ' +
+          r.output.length +
+          ' pieces · No detected reassembly conflict') +
       (r.warnings.length ? '\n' + r.warnings.join('\n') : '');
     el('splitState').className = problems.length ? 'blocked' : 'ok';
     el('fitLedger').textContent = rows.join('\n');
@@ -208,6 +278,7 @@ export function planner({ btn, request, edit, get }) {
     el('commitSplit').disabled = problems.length > 0;
     el('downloadPiece').disabled = problems.length > 0;
     isolated = false;
+    notify();
     redraw();
     if (caps.updateModelContext)
       rpc('ui/update-model-context', {
@@ -249,6 +320,9 @@ export function planner({ btn, request, edit, get }) {
       recipe = { ...p, mode: 'manual', cuts: r.cuts };
       result = r;
       drawCuts(r.cuts, m.fit.size, manual);
+      draftName =
+        ['X', 'Y', 'Z'].map((a) => 1 + r.cuts.filter((c) => c.axis === a).length).join('x') + '-' + p.style;
+      el('partPick').value = String(Math.min(chosen, r.output.length - 1));
       report(r, fits);
     } catch (e) {
       if (epoch === lastKey) clear('Plan blocked · ' + e.message);
@@ -257,16 +331,14 @@ export function planner({ btn, request, edit, get }) {
   }
   wrap.oninput = (e) => {
     if (!['partPick', 'cutExplode'].includes(e.target.id)) {
+      pending = true;
       sync();
       clear();
     }
   };
   el('cutExplode').oninput = redraw;
   el('cutHome').onclick = () => view.orient(-0.48, 0.62);
-  el('partPick').onchange = () => {
-    isolated = true;
-    redraw();
-  };
+  el('partPick').onchange = () => choose(+el('partPick').value);
   el('singlePiece').onclick = () => {
     isolated = !isolated;
     redraw();
@@ -287,10 +359,30 @@ export function planner({ btn, request, edit, get }) {
     manual();
   });
   btn('resetCuts', () => {
+    pending = true;
     clear();
     fill(baseRecipe());
   });
-  btn('buildSplit', () => calculate(form()));
+  function evaluate() {
+    safe();
+    pending = true;
+    return calculate(form());
+  }
+  btn('buildSplit', evaluate);
+  btn('suggest', () => {
+    wrap.open = true;
+    return evaluate();
+  });
+  el('adjustJoint').onclick = () => {
+    wrap.open = true;
+    el('junctions').open = true;
+    el('split-style').focus();
+  };
+  btn('separate', () => {
+    el('split-style').value = 'loose';
+    sync();
+    return evaluate();
+  });
   btn('forgetSplit', async () => {
     safe();
     await edit({ split: { mode: 'clear' } });
@@ -300,29 +392,31 @@ export function planner({ btn, request, edit, get }) {
     check(result && !el('commitSplit').disabled, 'Check sections first');
     await edit({ split: recipe });
   });
-  btn('downloadPiece', async () => {
-    safe();
-    check(result && caps.downloadFile, 'Check sections or enable file downloads in the host');
-    const o = result.output[+el('partPick').value];
-    const blob = encode(stl([o.mesh], { kind: 'section' }));
-    await rpc('ui/download-file', {
-      contents: [
-        {
-          type: 'resource',
-          resource: {
-            uri: 'file:///Xel-' + o.name + '-R' + get().m.revision + '.stl',
-            mimeType: 'model/stl',
-            blob,
-          },
-        },
-      ],
-    });
-  });
+  async function exportPiece() {
+    const { m } = safe();
+    check(result && !risk.length, 'Check the sections before export');
+    const o = result.output[chosen];
+    await download(m, draftName + '-' + o.name, stl([o.mesh], { kind: 'section' }), 'stl');
+  }
+  btn('downloadPiece', exportPiece);
+  btn('exportSelected', exportPiece);
   return {
+    view,
+    result: () => (risk.length ? null : result),
+    visible: () => !!result,
+    pending: () => pending,
+    checked: () => (result && !risk.length ? recipe : null),
     invalidate: () => clear(),
-    async update(m) {
+    async update(m, retain = false) {
+      const keep = retain && pending;
+      if (!keep) pending = false;
       clear('');
       el('forgetSplit').hidden = !m.split;
+      if (keep) {
+        wrap.open = true;
+        el('splitState').textContent = 'Split draft kept · Check sections and save the plan';
+        return;
+      }
       fill(m.split || baseRecipe());
       if (m.split) {
         wrap.open = true;

@@ -8,6 +8,10 @@ export function viewport(canvas, picked) {
     az = -0.48,
     el = 0.62,
     zoom = 1,
+    panX = 0,
+    panY = 0,
+    panning = false,
+    highlight = -1,
     axis = -1,
     slice = 0.5,
     explode = 0,
@@ -34,8 +38,8 @@ export function viewport(canvas, picked) {
       ((model.kind === 'assembly' ? 0.48 : 0.435) * Math.min(w, h) * zoom) /
       (Math.hypot(...spans) * (1 + explode * 0.7));
     const project = (x, y, z) => [
-      w / 2 + mag * (x * c - y * s),
-      h / 2 - mag * ((x * s + y * c) * u + z * v),
+      w * (0.5 + panX) + mag * (x * c - y * s),
+      h * (0.5 + panY) - mag * ((x * s + y * c) * u + z * v),
       z * u - (x * s + y * c) * v,
     ];
     const limit = (2 * slice - 1) * spans[axis];
@@ -65,7 +69,7 @@ export function viewport(canvas, picked) {
         const light = 0.45 + 0.58 * Math.abs((nx * 0.28 + ny * 0.52 - nz * 0.8) / Math.hypot(nx, ny, nz));
         const key = 'face-' + id + '-' + groups[i / 9];
         const color =
-          selected === key
+          id === highlight || selected === key
             ? [255, 185, 69]
             : model.protected.includes(key)
               ? [245, 98, 36]
@@ -143,11 +147,17 @@ export function viewport(canvas, picked) {
   }
   new ResizeObserver(paint).observe(canvas);
   canvas.onpointerdown = (e) => {
-    drag = [e.clientX, e.clientY, az, el];
+    drag = [e.clientX, e.clientY, az, el, panX, panY, panning || e.shiftKey || e.button === 1];
     canvas.setPointerCapture(e.pointerId);
   };
   canvas.onpointermove = (e) => {
     if (!drag) return;
+    if (drag[6]) {
+      panX = drag[4] + (e.clientX - drag[0]) / canvas.clientWidth;
+      panY = drag[5] + (e.clientY - drag[1]) / canvas.clientHeight;
+      paint();
+      return;
+    }
     az = drag[2] + (e.clientX - drag[0]) * 0.012;
     el = Math.max(-Math.PI / 2, Math.min(Math.PI / 2, drag[3] + (e.clientY - drag[1]) * 0.012));
     paint();
@@ -167,12 +177,59 @@ export function viewport(canvas, picked) {
     }
     drag = null;
   };
+  canvas.tabIndex = 0;
+  canvas.setAttribute(
+    'aria-description',
+    'Arrows orbit. Shift and arrows pan. Plus and minus zoom. Home resets.',
+  );
+  function scale(f) {
+    zoom = Math.max(0.35, Math.min(15, zoom * f));
+    paint();
+  }
+  function fit() {
+    zoom = 1;
+    panX = panY = 0;
+    paint();
+  }
+  canvas.onkeydown = (e) => {
+    const x = +(e.key === 'ArrowRight') - +(e.key === 'ArrowLeft'),
+      y = +(e.key === 'ArrowDown') - +(e.key === 'ArrowUp');
+    if (e.altKey || e.metaKey || e.ctrlKey) return;
+    if (x || y) {
+      if (e.shiftKey) {
+        panX += x * 0.05;
+        panY += y * 0.05;
+      } else {
+        az += x * 0.12;
+        el = Math.max(-Math.PI / 2, Math.min(Math.PI / 2, el + y * 0.12));
+      }
+    } else if (['+', '=', '-'].includes(e.key)) scale(e.key === '-' ? 0.8 : 1.25);
+    else if (e.key === 'Home') fit();
+    else return;
+    e.preventDefault();
+    paint();
+  };
   canvas.onwheel = (e) => {
     e.preventDefault();
     zoom = Math.max(0.35, Math.min(15, zoom * Math.exp(-e.deltaY * 0.002)));
     paint();
   };
   return {
+    fit,
+    scale,
+    pan(enabled) {
+      panning = enabled;
+      canvas.style.cursor = enabled ? 'move' : 'grab';
+    },
+    highlight(id) {
+      highlight = id;
+      selected = '';
+      paint();
+    },
+    select(key) {
+      selected = key;
+      paint();
+    },
     set(m, p) {
       model = m;
       parts = p;
@@ -182,7 +239,7 @@ export function viewport(canvas, picked) {
     orient(a, b) {
       az = a;
       el = b;
-      zoom = 1;
+      fit();
       paint();
     },
     inspect(a, s, x) {

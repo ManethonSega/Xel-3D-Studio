@@ -17,12 +17,40 @@ const labels = {
   overhang: 'Limit ° from vertical',
 };
 const optional = ['density', 'shrink', 'overhang'];
+export function requireField(input, valid, message) {
+  if (valid) return;
+  for (let node = input.parentElement; node; node = node.parentElement)
+    if (node.tagName === 'DETAILS') node.open = true;
+  const id = input.id + '-error';
+  el(id)?.remove();
+  const span = document.createElement('span');
+  span.id = id;
+  span.className = 'fieldError';
+  span.textContent = message;
+  input.after(span);
+  input.setAttribute('aria-invalid', 'true');
+  input.setAttribute('aria-describedby', id);
+  input.addEventListener(
+    'input',
+    () => {
+      span.remove();
+      input.removeAttribute('aria-invalid');
+      input.removeAttribute('aria-describedby');
+    },
+    { once: true },
+  );
+  input.removeAttribute('inert');
+  input.focus();
+  input.scrollIntoView({ block: 'center' });
+  throw Error(message);
+}
 function matrix(id, n) {
   const s = el(id).value.trim();
   if (!s) return [];
   return s.split(';').map((r) => {
     const row = r.trim().split(/[ ,]+/).map(Number);
-    check(
+    requireField(
+      el(id),
       row.length === n && row.every(Number.isFinite),
       'Enter ' + n + ' numbers per region, separated by spaces',
     );
@@ -38,15 +66,40 @@ export function readPrinter() {
       p[k] = null;
       continue;
     }
-    check(Number.isFinite(v), 'Enter ' + labels[k]);
+    requireField(input, Number.isFinite(v), 'Enter ' + labels[k]);
+    if (k === 'nozzle')
+      requireField(input, v > 0 && v <= 10, 'Nozzle diameter must be above 0 and at most 10 mm.');
+    else if (k === 'density')
+      requireField(input, v > 0 && v <= 100, 'Density must be above 0 and at most 100 g/cm³.');
+    else if (k === 'shrink') requireField(input, v >= 0 && v < 100, 'Enter shrinkage from 0 to below 100%.');
+    else if (k === 'overhang') requireField(input, v >= 0 && v <= 90, 'Enter an angle from 0 to 90°.');
+    else requireField(input, v >= 0 && v <= 100000, 'Enter 0 to 100000 mm.');
     p[k] = v;
   }
   for (const k of ['shape', 'orientation', 'material', 'grade']) p[k] = el('pr-' + k).value.trim();
   if (p.shape === 'circle') p.y = p.x;
+  for (const k of ['x', 'y', 'z'])
+    requireField(
+      el('pr-' + k),
+      p[k] > (k === 'z' ? 0 : 2 * p.margin),
+      'Allow room for a positive build volume after margins.',
+    );
+  requireField(
+    el('pr-material'),
+    p.material.length > 0 && p.material.length <= 72,
+    'Choose a material or Unknown.',
+  );
+  requireField(
+    el('exclude'),
+    p.exclude.length <= 32 &&
+      p.exclude.every(([x, y, w, h]) => x >= 0 && y >= 0 && w > 0 && h > 0 && x + w <= p.x && y + h <= p.y),
+    'Use up to 32 rectangles inside the bed.',
+  );
   if (el('pieceMaterials').value.trim())
     for (const part of el('pieceMaterials').value.split(';')) {
       const [id, value, ...extra] = part.split('=').map((t) => t.trim());
-      check(
+      requireField(
+        el('pieceMaterials'),
         id && value && !extra.length && !['__proto__', 'constructor', 'prototype'].includes(id),
         'Use piece=material, separated by semicolons',
       );
@@ -64,7 +117,7 @@ function fill(p) {
 }
 // Screen a bounded sample of inward normal rays against the same triangle soup.
 // A missed thin spot must never be treated as a measured minimum wall.
-function screen(parts, axis, limit, nozzle) {
+export function screen(parts, axis, limit, nozzle) {
   const a = new Vector3(),
     b = new Vector3(),
     c = new Vector3(),
@@ -157,12 +210,12 @@ export function printer({ btn, request, edit, get }) {
   const wrap = el('printer');
   wrap.innerHTML =
     '<summary>Printer &amp; material · <span id="fitTitle"></span></summary>' +
-    '<div class="row"><input type="text" id="setupLabel" placeholder="Setup name" maxlength="72"><button id="saveSetup">Save reusable setup</button><button id="allSetups">List setups</button><select id="setupList" aria-label="Local setups"></select><button id="useSetup">Load settings</button></div>' +
+    '<div class="row"><label for="setupLabel">Preset name</label><input type="text" id="setupLabel" placeholder="Setup name" maxlength="72"><button id="saveSetup">Save reusable setup</button><button id="allSetups">List setups</button><select id="setupList" aria-label="Local setups"></select><button id="useSetup">Load settings</button></div>' +
     '<div class="row"><select id="pr-shape" aria-label="Bed"><option value="rectangle">Rectangular</option><option value="circle">Circular</option></select><select id="pr-orientation" aria-label="Orientations"><option value="fixed">As designed</option><option value="flat">Flat · XY turns</option><option value="any">All six axis orders</option></select><small>Dimensions in mm · XY margins apply on each side</small></div>' +
     '<div id="bedFields"></div><div class="row"><label for="exclude">Exclusions</label><input id="exclude" type="text" placeholder="X Y width depth; X Y width depth"></div><small>From the top left of the bed frame. Gap applies between pieces only.</small>' +
-    '<div class="row"><input type="text" id="pr-material" aria-label="Family" list="families" placeholder="Material family"><datalist id="families"><option>PLA</option><option>PETG</option><option>ABS</option><option>ASA</option><option>TPU</option><option>Unknown</option></datalist><input type="text" id="pr-grade" placeholder="Custom grade (optional)"></div><div id="stockFields"></div>' +
+    '<div class="row"><input type="text" id="pr-material" aria-label="Family" list="families" placeholder="Material family"><datalist id="families"><option>PLA</option><option>PETG</option><option>ABS</option><option>ASA</option><option>TPU</option><option>Unknown</option></datalist><label for="pr-grade">Grade</label><input type="text" id="pr-grade" placeholder="Custom grade (optional)"></div><div id="stockFields"></div>' +
     '<div class="row"><label for="pieceMaterials">Per piece</label><input id="pieceMaterials" type="text" placeholder="S1=PETG; S2=PLA"></div><small>Use whole or a section ID. Other grades have unknown properties. Shrinkage is recorded without resizing.</small>' +
-    '<div class="row"><button id="checkFit">Check whole part</button><button class="primary" id="applyPrinter">Save to design</button></div><div class="bedGrid"><canvas width="320" height="210" id="bedMap"></canvas><div><strong id="verdict"></strong><div id="fitReasons"></div><p id="screen"></p><small id="properties"></small></div></div>';
+    '<div class="row"><button id="checkFit">Check whole part</button><button class="primary" id="applyPrinter">Save changes</button></div><div class="bedGrid"><canvas width="320" height="210" id="bedMap"></canvas><div><strong id="verdict"></strong><div id="fitReasons"></div><p id="screen"></p><small id="properties"></small></div></div>';
   for (const [k, label] of Object.entries(labels)) {
     const tag = document.createElement('label');
     tag.textContent = label;
@@ -175,11 +228,39 @@ export function printer({ btn, request, edit, get }) {
     tag.append(input);
     el(optional.includes(k) ? 'stockFields' : 'bedFields').append(tag);
   }
+  const adv = document.createElement('details');
+  adv.id = 'advancedPrinter';
+  adv.innerHTML = '<summary>Advanced printer settings</summary><div id="allowances"></div>';
+  const line = el('checkFit').parentNode;
+  line.before(adv);
+  const preset = document.createElement('details');
+  preset.innerHTML = '<summary>Printer presets</summary>';
+  el('setupLabel').parentNode.before(preset);
+  preset.append(el('setupLabel').parentNode);
+  for (const key of ['spacing', 'brim', 'support', 'raft'])
+    el('allowances').append(el('pr-' + key).parentNode);
+  for (const id of ['exclude', 'pr-grade', 'stockFields', 'pieceMaterials']) {
+    const node = el(id),
+      row = node.parentNode;
+    if (id === 'pr-grade') {
+      adv.append(node.previousElementSibling, node);
+      continue;
+    }
+    if (id === 'stockFields') {
+      adv.append(node);
+      continue;
+    }
+    const help = row.nextElementSibling;
+    adv.append(row, help);
+  }
   let choices = [],
     modified = false;
-  const mark = () => {
-    modified = true;
-    el('fitTitle').textContent = 'Unsaved settings';
+  const mark = (settings = true) => {
+    if (settings) modified = true;
+    el('wholeStatus').textContent = 'Fit needs recheck';
+    el('machine').textContent = '';
+    el('fitTitle').className = 'warn';
+    el('fitTitle').textContent = 'Fit needs recheck';
     el('verdict').textContent = 'Recheck settings';
     el('fitReasons').replaceChildren();
     el('screen').textContent = el('properties').textContent = '';
@@ -194,11 +275,16 @@ export function printer({ btn, request, edit, get }) {
       if (e.target.id === 'pr-material') el('pr-grade').value = '';
     }
   };
-  function report(m, parts, p, fit) {
+  function report(m, parts, p, fit, draft = false) {
+    el('wholeStatus').textContent =
+      (draft ? 'Draft · ' : '') + (fit.fits ? 'Whole model fits' : 'Whole model too large or blocked');
+    el('wholeStatus').className = el('fitTitle').className = fit.fits ? '' : 'warn';
+    el('machine').textContent = 'Usable ' + fit.usable.map(fmt).join(' × ') + ' mm · ' + p.material;
+    el('suggest').hidden = fit.fits || !!m.split;
     const row = fit.options[Math.max(0, fit.selected)],
       key = row.orientation;
     el('fitTitle').textContent =
-      (modified ? 'Draft · ' : '') +
+      (modified || draft ? 'Draft · ' : '') +
       (fit.fits ? 'Envelope fits' : 'No envelope fit') +
       ' · ' +
       (p.pieces.whole || p.material);
@@ -207,17 +293,11 @@ export function printer({ btn, request, edit, get }) {
     for (const o of fit.options) {
       const line = document.createElement('div');
       line.textContent =
-        o.orientation +
-        ' · ' +
-        o.required.map(fmt).join(' × ') +
-        ' mm · ' +
-        (o.reasons.join(', ') || 'Fits');
+        o.orientation + ' · ' + o.required.map(fmt).join(' × ') + ' mm · ' + (o.reasons.join(', ') || 'Fits');
       el('fitReasons').append(line);
     }
     if (!fit.fits)
-      el('fitReasons').append(
-        'Try another orientation, larger bed or split plan. Model kept at full size.',
-      );
+      el('fitReasons').append('Try another orientation, larger bed or split plan. Model kept at full size.');
     el('bedMap').hidden = false;
     bed(p, row, fit.fits);
     const known = !p.pieces.whole || p.pieces.whole === p.material;
@@ -241,7 +321,7 @@ export function printer({ btn, request, edit, get }) {
     el('properties').textContent =
       optional.map((k) => labels[k] + ' ' + (known ? (p[k] ?? 'unknown') : 'unknown')).join(' · ') +
       ' · ' +
-      (modified ? 'Draft, studies need a new check' : m.materialStudies);
+      (modified || draft ? 'Draft, studies need a new check' : m.materialStudies);
   }
   async function list(save = false) {
     const data = await request({
@@ -260,17 +340,12 @@ export function printer({ btn, request, edit, get }) {
     const v = choices.find((a) => a.id === el('setupList').value);
     check(v, 'List and choose a setup first');
     fill(v.setup);
-    mark();
+    el('pr-x').dispatchEvent(new Event('input', { bubbles: true }));
   });
   btn('applyPrinter', () => edit({ printer: readPrinter() }));
-  btn('checkFit', async () => {
-    const { m, parts, edited } = get();
-    check(!edited, 'Save or reset the model first');
-    const p = readPrinter();
-    const r = await request({ action: 'fit', printer: p, sizes: [m.fit.size] });
-    report(m, parts, p, r.fits[0]);
-  });
   return {
+    invalidate: () => mark(false),
+    report,
     update(m, parts) {
       modified = false;
       fill(m.printer);

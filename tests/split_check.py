@@ -35,7 +35,9 @@ def exercise(page,ui,initial,server,saved):
         select('split-mode','grid')
         for k,n in zip('XYZ',(x,y,z)):fill('count'+k,n)
         click('buildSplit')
+    click('prepareTab')
     loc('splitLab').locator('summary').first.click()
+    loc('junctions').locator('summary').first.click()
     click('buildSplit')
     has('splitTitle','6 sections · 7 seams')
     has('fitLedger','S2 · PETG')
@@ -83,7 +85,7 @@ def exercise(page,ui,initial,server,saved):
     project=initial['structuredContent']['project']
     m=cmd(server,'open',project=project)
     assert m['split']['style']=='keyed' and m['split']['mode']=='manual' and m['revision']==2
-    click('refreshModel');has('fitLedger','206 × 200 × 8')
+    click('files');click('refreshModel');has('fitLedger','206 × 200 × 8')
     print('PASS 212 mm rejection, 206 mm key, matching socket, gap bookkeeping and saved regeneration',flush=True)
     select('split-style','pin');loc('split-reverse').check();click('buildSplit')
     has('mates','S2 / S1 · pin');piece(1,(206,200,8))
@@ -100,7 +102,7 @@ def exercise(page,ui,initial,server,saved):
     ui.locator('#planes .dragCut').first.evaluate('(e)=>{e.value=60;e.dispatchEvent(new Event("input",{bubbles:true}))}')
     assert at.input_value()=='60'
     click('buildSplit');has('splitTitle','2 sections')
-    ui.locator('#splitLab details summary').first.click()
+    loc('protectedRegions').locator('summary').click()
     fill('reserves','Thread=50 10 0 70 40 8');click('buildSplit','crosses protected Thread')
     click('resetCuts');click('generateCuts')
     assert ui.locator('#planes .cutAt').count()==3
@@ -117,12 +119,12 @@ def exercise(page,ui,initial,server,saved):
     print('PASS manual shift, protected hole, named region, automatic avoidance and target count',flush=True)
     click('forgetSplit')
     assert 'split' not in cmd(server,'open',project=project)
-    select('typePick','box');click('createModel')
-    fill('mm-height',480);click('publish');click('buildSplit')
+    click('files');click('newDesign');select('typePick','box');click('createModel')
+    fill('mm-height',480);click('publish');click('prepareTab');click('buildSplit')
     has('splitTitle','2 sections · 1 seam');has('fitLedger','80 × 40 × 240')
     assert ui.locator('#planes .cutAxis').first.input_value()=='Z'
     piece(0,(80,40,240));piece(1,(80,40,240))
-    fill('mm-height',40);click('publish')
+    click('designTab');fill('mm-height',40);click('publish');click('prepareTab')
     grid(2,1,1);select('split-style','bolt');click('buildSplit')
     has('mates','Through bolt');has('splitState','All final envelopes fit')
     select('split-style','keyed');fill('split-width',60);click('buildSplit','insufficient wall')

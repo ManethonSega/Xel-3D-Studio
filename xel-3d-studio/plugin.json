@@ -1,14 +1,14 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "xel-3d-studio",
-  "version": "0.6.0",
-  "description": "Design full-size models, check printer fit, split parts and design matching joints inside ChatGPT Desktop on Windows. No API key needed.",
+  "version": "0.7.0",
+  "description": "Design full-size models, check fit, split parts and arrange multiple 3MF plates inside ChatGPT Desktop on Windows. No API key needed.",
   "repository": "https://github.com/ManethonSega/Xel-3D-Studio",
   "extensions": {
     "com.openai": {
       "interface": {
         "displayName": "Xel 3D Studio",
-        "shortDescription": "Plan print sections and matching joints",
+        "shortDescription": "Design parts and arrange print plates",
         "capabilities": [
           "Interactive"
         ],

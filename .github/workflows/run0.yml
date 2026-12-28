@@ -36,7 +36,7 @@ jobs:
           python tests/loader.py $cli.FullName
       - name: Validate interactive workflow in a simulated host
         run: |
-          python -m pip install playwright
+          python -m pip install playwright lib3mf==2.5.0
           python tests/view.py
       - name: Test full-size editing, revision parity and six geometry imports in Edge
         run: python tests/view.py --design
@@ -44,6 +44,12 @@ jobs:
         run: python tests/view.py --printer
       - name: Test full size cuts, matching interfaces and section STL exports
         run: python tests/view.py --sections
+      - name: Check interface, save behavior, keyboard and narrow views
+        run: python tests/view.py --interface
+      - name: Verify multi-plate manifests, 3MF and pause recovery
+        run: python tests/view.py --jobs
+      - name: Verify mixed parts, earlier reprints and placement constraints
+        run: python tests/view.py --cases
       - name: Inspect STEP solids independently with Open CASCADE
         if: ${{ !cancelled() && hashFiles('build/pair-8-part.step') != '' }}
         run: |
@@ -51,5 +57,5 @@ jobs:
           python tests/geometry.py
       - uses: actions/upload-artifact@v4
         with:
-          name: Xel-3D-Studio-Run-4
+          name: Xel-3D-Studio-Run-5
           path: build/xel-3d-studio.zip

@@ -63,7 +63,7 @@ def verify(page,ui,initial,server,saved,chat):
     def rev(n):expect(loc('rev')).to_have_text('R'+str(n))
     def export():
         saved.unlink(missing_ok=True)
-        press('exportMesh')
+        press('exportTab');press('exportMesh');press('designTab')
         return saved.read_bytes()
     def span():return tuple(float(loc('mm-'+k).input_value()) for k in ('width','depth','height'))
     project=initial['structuredContent']['project']
@@ -71,7 +71,7 @@ def verify(page,ui,initial,server,saved,chat):
     rev(1)
     assert span()==(64,38,48)
     cmd(chat,'edit',project=project,base=1,dimensions={'width':68})
-    press('refreshModel')
+    press('files');press('refreshModel')
     rev(2)
     assert span()==(68,38,48)
     loc('mm-depth').fill('42')
@@ -155,7 +155,7 @@ def verify(page,ui,initial,server,saved,chat):
     expect(loc('modelTag')).to_contain_text('Sketch profile')
     measure(export(),span())
     print('PASS photo, circled note, numbered pin, reopening the view, freehand profile extrusion',flush=True)
-    loc('typePick').select_option('panel');press('createModel');rev(1)
+    press('files');press('newDesign');loc('typePick').select_option('panel');press('createModel');rev(1)
     assert span()==(600,400,8)
     for name in ['hole-1','hole-4','edge-left','edge-back']:loc(name).check()
     press('publish');rev(2)
@@ -173,13 +173,13 @@ def verify(page,ui,initial,server,saved,chat):
         assert span()==expected,(fmt,span())
         measure(export(),expected)
         loc('mm-width').fill('97');press('publish');rev(2)
-        press('refreshModel')
+        press('files');press('refreshModel')
         measure(export(),(97,*expected[1:]))
         print('PASS import, classification, dimensions, resize, reload and STL',fmt,flush=True)
     for name,data in [('bad.svg',b'<svg><script>alert(1)</script></svg>'),('bad.stl',b'bad'),('bad.obj',b'# no mesh'),('bad.step',b'not step')]:
         bring(name,data);assert ui.locator('#note.error').count(),name
         assert loc('designName').input_value()=='example.step'
-    press('listModels');loc('designList').select_option(panel['project']);press('loadDesign')
+    loc('files').click();press('listModels');loc('designList').select_option(panel['project']);press('loadDesign')
     assert span()==(600,400,8) and loc('hole-4').is_checked()
     press('plateMode');press('designMode')
     page.set_viewport_size({'width':375,'height':750})

@@ -234,7 +234,7 @@ function displayMesh(obj, id) {
     for (let k = 0; k < 3; k++) xyz[i * 3 + k] = vertProperties[triVerts[i] * numProp + k];
   return { xyz, id, groups: new Int32Array(xyz.length / 9), center: centerOf(obj.boundingBox()) };
 }
-function inputMesh(K, parts) {
+export function inputMesh(K, parts) {
   const xyz = new Float32Array(parts.reduce((n, a) => n + a.xyz.length, 0));
   let j = 0;
   for (const a of parts) {

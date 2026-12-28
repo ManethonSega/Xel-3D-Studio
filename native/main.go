@@ -20,9 +20,9 @@ import (
 
 type M = map[string]any
 
-const uri = "ui://xel-3d-studio/plate-v60.html"
+const uri = "ui://xel-3d-studio/plate-v70.html"
 const mime = "text/html;profile=mcp-app"
-const version = "0.6.0"
+const version = "0.7.0"
 
 var template, view string
 var size = []int{80, 50, 6}
@@ -86,7 +86,7 @@ func tools() []M {
 	openUI := M{"ui": M{"resourceUri": uri}, "openai/outputTemplate": uri, "openai/widgetAccessible": true}
 	return []M{
 		tool("design_model", "Full-size design", "Design full-size parts. Set printer with edit, list or save named setups with setups, check envelopes with fit. Set split on edit to request sections and joints in the interactive panel. Dimensions are mm. Open before editing. Edit or restore with project and current base. Remember and apply named dimension sets. Panel protection IDs are hole-1 to hole-4 and edge-left/right/front/back. Use the panel picker for imports.", designSchema(), []string{"action"}, openUI, false),
-		tool("design_asset", "Design files", "Transfer local model and reference bytes to the design panel.", M{"asset": M{"type": "string"}, "blob": M{"type": "string"}, "offset": M{"type": "integer"}}, []string{}, app, false),
+		tool("design_asset", "Design files", "Transfer local model and reference bytes to the design panel.", M{"asset": M{"type": "string"}, "blob": M{"type": "string"}, "offset": M{"type": "integer"}, "plan": M{"type": "string"}, "revision": M{"type": "integer"}, "generation": M{"type": "integer"}, "checkpoint": M{"type": "string"}}, []string{}, app, false),
 		tool("show_plate", "Xel 3D Studio", "Open a new interactive plate. A pair requires a left or right load region and a diameter up to 32 mm. Pass previous to retain the project when editing.", M{
 			"diameter": M{"type": "number", "minimum": 2, "maximum": 40, "default": 8},
 			"layout":   M{"type": "string", "enum": []string{"single", "pair"}},

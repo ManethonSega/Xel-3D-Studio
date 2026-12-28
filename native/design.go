@@ -221,6 +221,9 @@ func assetCall(a M) (M, error) {
 		return nil, e
 	}
 	defer r.Close()
+	if _, ok := a["plan"]; ok {
+		return plateJob(r, a)
+	}
 	id := arg(a, "asset")
 	meta := M{}
 	if s := arg(a, "blob"); s != "" {
@@ -451,7 +454,9 @@ func modelCall(a M) (M, error) {
 			return nil, e
 		}
 		if q.Action == "preview" {
-			return M{"content": []M{{"type": "text", "text": "Dimensions valid"}}}, nil
+			data := M{}
+			m.printReport(data)
+			return M{"structuredContent": data, "content": []M{{"type": "text", "text": "Dimensions valid"}}}, nil
 		}
 		b, e := json.Marshal(m)
 		if e != nil || len(b) > 130000 {
