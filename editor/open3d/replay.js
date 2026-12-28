@@ -508,9 +508,8 @@ export function replay(document, recorded, host) {
   }
 
   function header() {
-    $('brand').textContent = 'Open3DBuilds';
     $('title').innerHTML = `<h1>${esc(state.title || L('新设计', 'New design'))}</h1>`;
-    document.title = `${state.title || L('新设计', 'New design')} · Open3DBuilds`;
+    document.title = `${state.title || L('新设计', 'New design')} · Xel 3D Studio`;
     const buttons = [];
     if (state.plates)
       buttons.push(
@@ -521,6 +520,7 @@ export function replay(document, recorded, host) {
           )
           .join('')}</span>`,
       );
+    buttons.push(button('home', '', 'Home', 'Home'));
     buttons.push(button('speed', '', state.speed + '×', 'Playback speed'));
     buttons.push(button('again', 'replay', 'Replay', 'Play again'));
     buttons.push(button('studio', 'open', 'Studio', 'Return to Studio'));
@@ -1215,6 +1215,7 @@ export function replay(document, recorded, host) {
       if (await post('build', { ok: true }))
         toast(L('已开始：检查并导出打印文件', 'Started: running checks and exporting files'));
     },
+    home: () => host.leave('design'),
     studio: () => host.leave('studio'),
     again: () => host.leave('timeline'),
     speed() {

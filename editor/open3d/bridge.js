@@ -1,4 +1,5 @@
 // Adapt Xel's stored geometry to the two Open3DBuilds interfaces in the ChatGPT panel.
+import { brand } from '../brand.js';
 import { bindMechanism } from '../assembly.js';
 import { studio } from './studio.js';
 import { replay } from './replay.js';
@@ -153,6 +154,7 @@ function surface(container, play) {
   const page = document.createElement('div');
   page.className = 'page';
   page.innerHTML = play ? replayPage : studioPage;
+  brand(page);
   shadow.append(style, page);
   return {
     body: page,

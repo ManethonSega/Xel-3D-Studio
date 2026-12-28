@@ -189,8 +189,6 @@ export function studio(document, data, host) {
   $('download').onclick = () => leave('export');
   $('download').textContent = 'Export';
   $('version').innerHTML = ico('clock', 15) + esc(r.version) + ico('chevron', 13);
-  $('brand').textContent = 'Open3DBuilds';
-  $('tagline').textContent = L('3D 制作台', '3D studio');
   stage.setAttribute('aria-label', L('三维工作区', '3D workspace'));
   canvas.setAttribute('aria-label', L('交互式三维模型', 'Interactive 3D model'));
   $('axis').title = L('点击坐标轴查看正交视图', 'Click an axis for a straight view');
@@ -201,7 +199,7 @@ export function studio(document, data, host) {
     e.preventDefault();
     leave('design');
   };
-  $('back').textContent = '‹ Xel';
+  $('back').textContent = 'Home';
   $('version').title = 'Compare and restore in Xel';
   $('version').onclick = () => leave('history');
   $('meta').innerHTML =

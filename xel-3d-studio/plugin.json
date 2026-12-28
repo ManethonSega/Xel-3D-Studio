@@ -1,7 +1,7 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "xel-3d-studio",
-  "version": "0.10.0",
+  "version": "0.11.0",
   "description": "Build CAD parts and assemblies, check fit, simulate a self-centering vise and export STEP, STL and 3MF inside ChatGPT on Windows. No AI API key needed.",
   "repository": "https://github.com/ManethonSega/Xel-3D-Studio",
   "extensions": {
@@ -12,7 +12,11 @@
         "capabilities": [
           "Interactive"
         ],
-        "defaultPrompt": "Open the Xel plate with an 8 mm through-hole."
+        "defaultPrompt": "Open the Xel plate with an 8 mm through-hole.",
+        "logo": "./assets/xel.svg",
+        "logoDark": "./assets/xel-dark.svg",
+        "composerIcon": "./assets/xel.svg",
+        "composerIconDark": "./assets/xel-dark.svg"
       }
     }
   }

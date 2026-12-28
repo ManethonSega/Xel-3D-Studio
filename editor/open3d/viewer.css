@@ -1293,3 +1293,32 @@ input[type='color'] {
     gap: 4px;
   }
 }
+
+/* Keep the mark and navigation available at narrow embedded widths. */
+.brand em svg { width: 34px; height: 34px; display: block; }
+.brand b { letter-spacing: -.5px; font-size: 19px; }
+header nav { position: static; transform: none; }
+#headtools { gap: 4px; }
+#headtools button.flat { padding-inline: 8px; }
+@media (max-width: 1150px) {
+  .brand span, .brand i { display: none; }
+}
+@media (max-width: 1030px) {
+  header .brand { display: flex; }
+  .brand b { display: none; }
+  header { padding-inline: 12px; }
+  .brand em svg { width: 27px; height: 27px; }
+}
+@media (max-width: 825px) {
+  header nav button { padding: 5px 8px; font-size: 12px; }
+  header nav svg { display: none; }
+  #headtools button, #headtools #back { font-size: 12px; padding: 4px 6px; min-width: 0; }
+}
+@media (max-width: 670px) {
+  header { display: grid; height: 84px; grid-template-columns: auto auto; justify-content: center; align-content: center; gap: 3px 12px; padding: 0 5px; }
+  header nav { justify-content: center; }
+  #headtools { grid-column: 1 / -1; justify-content: center; }
+  main { height: calc(100% - 84px); }
+  #headtools button, #headtools #back { padding-inline: 5px; }
+  #headtools #version svg { display: none; }
+}

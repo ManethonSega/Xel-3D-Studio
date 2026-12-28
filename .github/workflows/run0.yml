@@ -40,13 +40,15 @@ jobs:
         run: |
           python -m pip install playwright lib3mf==2.5.0
           python tests/view.py
+      - name: Check Xel branding, responsive navigation and offline attribution
+        run: python -u tests/view.py --branding
       - name: Mandatory Xel vise acceptance, motion and manufacturing exports
         run: python -u tests/view.py --assembly
       - name: Mechanical correction, rejected assemblies, generic mates and recovery
         run: python -u tests/assembly_check.py
       - name: Rebuild a checked part and verify exact STEP export in Edge
         run: python -u tests/view.py --cad
-      - name: Exercise embedded Open3DBuilds Studio and Canvas, pinned notes and CAD sketches
+      - name: Exercise Xel Studio and Replay, pinned notes and CAD sketches
         run: python -u tests/view.py --studio
       - name: Test full-size editing, revision parity and six geometry imports in Edge
         run: python tests/view.py --design
@@ -67,5 +69,5 @@ jobs:
           python tests/geometry.py
       - uses: actions/upload-artifact@v4
         with:
-          name: Xel-3D-Studio-Run-8
+          name: Xel-3D-Studio-0.11.0
           path: build/xel-3d-studio.zip

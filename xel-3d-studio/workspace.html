@@ -7,7 +7,20 @@
 main{padding:16px;max-width:1160px;margin:auto}header,.row,.toolbar,.stats{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 header,.stats{justify-content:space-between}header{margin-bottom:13px}
 .brand{font-weight:700;letter-spacing:-.4px;font-size:17px}
-.logo{vertical-align:middle;margin-right:8px}small,.hint{color:#536b74;font-size:12px}
+.brand,#xelAbout .identity{display:flex;align-items:center;gap:10px}
+[data-xel-mark] svg{width:30px;height:30px;display:block}
+#workspaceSwitch [data-about]{color:#08665c;border-color:transparent}
+#xelAbout{border:1px solid #d6e5e1;border-radius:16px;width:min(540px,94vw);max-height:88dvh;overflow:auto;overscroll-behavior:contain;color:#142e38;background:#fff;padding:0;box-shadow:0 12px 50px #082c3030}
+#xelAbout::backdrop{background:#082c3066}
+#xelAbout .identity{position:sticky;top:0;padding:16px;background:white;border-bottom:1px solid #dae7e4}
+#xelAbout h2{font-size:18px;margin:0}
+#xelAbout small{display:block}
+#xelAbout button{margin-left:auto;color:#08665c}
+#xelAbout p,#xelAbout details{margin:16px 20px}
+#xelAbout summary{cursor:pointer;color:#08665c;font-weight:650;padding:10px 0}
+#xelAbout pre{font:12px/1.55 ui-monospace,monospace;white-space:pre-wrap;overflow-wrap:anywhere;user-select:text;background:#f3f7f6;padding:12px;border-radius:9px}
+#xelAbout :focus-visible,[data-about]:focus-visible{outline:2px solid #08665c;outline-offset:2px}
+small,.hint{color:#536b74;font-size:12px}
 button,input{font:inherit;color:inherit;border:1px solid #c8d7dc;background:white;border-radius:8px;min-height:36px;padding:7px 12px}
 button{cursor:pointer;font-weight:600}button:hover:enabled{background:#e8f4f4}button.primary{background:#006b62;color:white;border-color:#006b62}
 button.primary:hover:enabled{background:#00504a}button:disabled{opacity:.52;cursor:default}
@@ -35,8 +48,8 @@ select{font:inherit;background:white;color:inherit;padding:7px;border:1px solid 
 #historyNote{display:block;margin-top:7px}
 </style></head>
 <body><main id="root">
-<header><div class="brand"><svg class="logo" width="23" height="26" viewBox="0 0 24 26" aria-hidden="true"><path fill="#008579" d="M12 0 24 7 12 14 0 7Z"/><path fill="#144c5b" d="M0 9 11 15.5V26L0 19Z"/><path fill="#11b7a3" d="M13 15.5 24 9V19L13 26Z"/></svg>Xel 3D Studio</div><small>LOCAL &nbsp; / &nbsp; 0.10.0</small>
-<div class="row" id="workspaceSwitch"><button id="designMode">Design</button><button id="plateMode" class="primary">STEP plates</button></div></header>
+<header><div class="brand"><span data-xel-mark></span><b data-xel-name></b></div><small>LOCAL &nbsp; / &nbsp; 0.11.0</small>
+<div class="row" id="workspaceSwitch"><button data-about>About</button><button id="designMode">Design</button><button id="plateMode" class="primary">STEP plates</button></div></header>
 <!--designer--><div id="plates">
 <div class="row" id="projectbar">
 <input aria-label="Project name" maxlength="72" id="name" value="Calibration plate">
@@ -75,6 +88,12 @@ select{font:inherit;background:white;color:inherit;padding:7px;border:1px solid 
 <button id="read" disabled>Reopen STEP</button>
 <input id="file" type="file" accept=".step,.stp" hidden></div>
 <div id="summary"></div><div id="message" aria-live="polite"></div></div></main>
+<dialog id="xelAbout" aria-labelledby="xelTitle">
+  <div class="identity"><span data-xel-mark></span><div><h2 id="xelTitle"></h2><small></small></div><button>Close</button></div>
+  <p>Design parts, check mechanical fit and prepare print plates locally on this PC.</p>
+  <p>Studio and Replay adapt the Open3DBuilds interface. Copyright 2026 The Open3DBuilds contributors. Licensed under Apache 2.0.</p>
+  <details><summary>Open-source licenses</summary><pre></pre></details>
+</dialog>
 <script>
 'use strict';
 const $=id=>document.getElementById(id);
@@ -265,7 +284,7 @@ window.addEventListener('message',e=>{
  if(m.method==='ui/notifications/host-context-changed')insets(m.params);
  if(m.method==='ui/resource-teardown'){clearTimeout(timer);parent.postMessage({jsonrpc:'2.0',id:m.id,result:{}},'*')}
 });
-rpc('ui/initialize',{protocolVersion:'2026-01-26',appInfo:{name:'xel-3d-studio',version:'0.10.0'},appCapabilities:{availableDisplayModes:['inline','fullscreen']}})
+rpc('ui/initialize',{protocolVersion:'2026-01-26',appInfo:{name:'xel-3d-studio',version:'0.11.0'},appCapabilities:{availableDisplayModes:['inline','fullscreen']}})
 .then(r=>{
  caps=r.hostCapabilities||{};insets(r.hostContext);ready=true;
  const desktop=r.hostInfo?.version?.match(/^(\d+)\.(\d+)\.(\d+)/);

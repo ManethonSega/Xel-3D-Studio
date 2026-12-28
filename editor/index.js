@@ -363,7 +363,7 @@ async function show(m, retain = false) {
     el('dims').append(label);
   }
   el('measureHelp').textContent = m.mechanism
-    ? 'Checked assembly. Use Open3DBuilds to move it. Ask Xel to rebuild for dimension changes.'
+    ? 'Checked assembly. Choose Open Studio to move it. Ask Xel to rebuild for dimension changes.'
     : m.cad
       ? 'Measured from STEP. Rebuild replaces the geometry and clears previous section plans.'
       : m.kind === 'camera'

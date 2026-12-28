@@ -999,3 +999,18 @@ input[type='range'] {
     transition: none !important;
   }
 }
+
+.brand em svg { width: 27px; height: 27px; display: block; }
+.page > header [data-about] { border-color: transparent; color: var(--jade); }
+#actions { flex-shrink: 0; }
+@media (max-width: 1080px) {
+  .page > header { gap: 8px; }
+}
+@media (max-width: 860px) {
+  .page > header .brand { display: flex; }
+  .page > header #state { flex: 1 1 100px; }
+  #actions { flex-wrap: wrap; justify-content: center; max-width: 100%; }
+}
+@media (max-width: 600px) {
+  #actions { width: 100%; }
+}
