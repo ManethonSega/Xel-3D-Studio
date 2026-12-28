@@ -1,8 +1,19 @@
 # Xel 3D Studio
 
-**Run 2 · Version 0.4.0 · ChatGPT Desktop on Windows x64**
+**Run 3 · Version 0.5.0 · ChatGPT Desktop on Windows x64**
 
 Design at full size in one interactive panel. Ask ChatGPT to change a dimension, inspect the result by hand and go back to any saved version. The embedded editor can also use photos, sketches and imported geometry. Computation and project storage stay on the PC. Xel requires no additional AI subscription, API key, CAD installation, hosted service or external viewer. ChatGPT's ordinary plan limits still apply.
+
+## Check a printer and material
+
+Open **Design**, choose a model, then expand **Printer & material**. No printer brand or account is required. The initial 220 × 220 × 250 mm rectangular example has 5 mm of free space on each XY edge. Replace it with your actual usable dimensions. If your dimensions already exclude margins, enter zero for the edge margin.
+
+1. For a circular bed, enter the diameter in X and height in Z. Enter excluded rectangles as **X Y width depth**, measured from the top left of the bed frame in mm. Separate rectangles with semicolons. The nozzle is used for wall screening. The gap between pieces is stored for packing.
+2. Choose **As designed**, **Flat** or **All six axis orders**. The first locks XYZ. Flat also tests YXZ. The last choice allows an edge to face down. Brim and support reservations add space on both XY sides. A raft consumes Z height.
+3. Choose or type a material family, optional grade and any known density, shrink or overhang limit. Change the family before entering properties. Unspecified values remain unknown. A per-piece override such as `S1=PETG; S2=PLA` is separate from the default stock. Use `whole` for the intact part. A different material does not inherit the default grade's properties.
+4. Choose **Check whole part** for a preview. **Save to design** stores a revision. **Save reusable setup** creates a named local copy. **List setups** and **Load settings** copy it into a draft. Saving a project change leaves the reusable setup untouched.
+
+**What the result means.** The check tries orthogonal bounding boxes and translated placements around exclusion zones. For a circular bed every envelope corner must fit. An irregular body or a diagonal placement might fit even when the box fails. The map shows the first passing option or the first rejected orientation. The screen samples inward wall spans and flags downward triangles above the entered overhang angle. The two-nozzle wall warning and the 45° fallback angle are screening assumptions. They do not certify printability. The support reservation is an input, not a generated support toolpath. Material properties are recorded without rescaling geometry. A setup change invalidates prior study keys. No strength result is inferred.
 
 ## Try the camera holder
 
@@ -34,7 +45,7 @@ Use **Import model** in Design. The original source is retained locally. Check u
 | 3MF | Single model XML with core meshes, component instances, units and build transforms. No printer settings, multi-file assemblies or texture reconstruction. |
 | DXF / SVG | Extrusion of simple closed outlines. DXF supports straight closed polylines, connected lines and circles. Use plain SVG paths and shapes without linked resources. Verify drawing scale, especially SVG view boxes and unitless drawings. Default extrusion is 4 mm. |
 
-Model files are limited to 8 MiB and 250,000 triangles, with up to 1,024 bodies. The editor expects nonzero dimensions on all three axes for 3D inputs. Reference images up to 16 MiB are rasterized onto the markup canvas. A revision can contain 20 reference views and 50 saved dimension sets. The host can impose smaller transfer limits. Imported meshes are not automatically repaired. Printer fit, joint generation, strength analysis and physical testing are outside this run.
+Model files are limited to 8 MiB and 250,000 triangles, with up to 1,024 bodies. The editor expects nonzero dimensions on all three axes for 3D inputs. Reference images up to 16 MiB are rasterized onto the markup canvas. A revision can contain 20 reference views and 50 saved dimension sets. The host can impose smaller transfer limits. Imported meshes are not automatically repaired. Joint generation, strength analysis and physical testing are outside this run.
 
 ## Calibration plates and STEP export
 
@@ -52,7 +63,7 @@ Model files are limited to 8 MiB and 250,000 triangles, with up to 1,024 bodies.
 | One hole | Diameter from 2 to 40 mm | One section on one plate. The load region is the centered cylindrical wall. |
 | Two holes | Shared diameter from 2 to 32 mm, centers at X = −20 and +20 mm | Two 40 × 50 × 6 mm sections joined at X = 0. Each has a separate plate, stable identity, material and print transform. Left and right refer to model coordinates. |
 
-These layouts are controlled examples. The plugin records the material and load location without calculating strength, verifying printer fit or optimizing cuts. Flexible printer settings and general splitting are later runs.
+These layouts are controlled examples. The plugin records the material and load location without calculating strength, verifying printer fit or optimizing cuts. Use Design for adjustable printer settings.
 
 ## Storage and recovery
 
@@ -63,6 +74,12 @@ These layouts are controlled examples. The plugin records the material and load 
 - A draft carries the revision it started from. If a second session saves first, Xel refuses the stale save. Reopen the current revision before applying the intended change. A checksum detects accidental damage. This mechanism does not authenticate files or guarantee survival of a disk failure.
 
 ## Verification
+
+[Run 3 Windows tests](https://github.com/ManethonSega/Xel-3D-Studio/actions/runs/52219545197) · [Printer code](native/print.go) · [Test cases](tests/print_check.py)
+
+The reference panel exceeded the usable rectangle by 390 mm in X and 190 mm in Y. A 251 mm part failed by exactly 1 mm on a 250 mm machine. A 160 mm square failed the corner test on a 210 mm usable circle. Tests included exact fits, margins, rotation, exclusions, shifts, raft, support and brim space, invalid settings, a thin-wall warning, saved presets, grade changes, unknown properties and per-piece overrides. Changing material preserved dimensions and bed size while changing the study key. An additional local search independently checked 600 bed placements. The camera holder returned a sampled span of 4 mm. Changing the overhang threshold from 10° to 90° changed the flagged triangle count from 112 to zero. The panel ran in Edge in a simulated chat host. A live signed-in Desktop session and physical printer were outside this test.
+
+### Run 2 regression evidence
 
 [Windows test results](https://github.com/ManethonSega/Xel-3D-Studio/actions/runs/52213512840) · [Tested code](https://github.com/ManethonSega/Xel-3D-Studio/commit/f041198c5c3d0605498a06fbc62bb7e7c0dec030) · [Editor](editor) · [Tests](tests)
 
@@ -75,9 +92,9 @@ These layouts are controlled examples. The plugin records the material and load 
 | Regression | Codex discovered nine tools. The calibration tests exercised movement, STEP round trips, interrupted saves, restoration and recovery. Independent Open CASCADE checks covered five single-hole and four paired-hole cases. |
 | Live Desktop | Edge ran the editor inside a simulated chat host. A tool request exercised the model side directly. This does not verify natural-language routing, panel rendering, file permissions or downloads in the owner's signed-in Windows ChatGPT session. No physical print was tested. |
 
-The Windows job passed. The Windows executable in the packaged plugin matches the tested build. Its SHA-256 is `be6af86ddd2fae3e23a202719b6d31b2575d75849357ba8ef8da5052563a2128`.
+The Run 2 Windows executable matched its tested build. Its SHA-256 is `be6af86ddd2fae3e23a202719b6d31b2575d75849357ba8ef8da5052563a2128`.
 
-**Developer checks.** Use Go 1.26.4, Python 3.12 and Node.js with npm. Run `python native/build.py`, then `python tests/workflow.py`, `python tests/projects.py`, `python tests/loader.py`, `python tests/view.py`, `python tests/view.py --design` and `python tests/geometry.py`. The [Windows workflow](.github/workflows/run0.yml) installs test dependencies and packages the plugin. The [lockfile](editor/package-lock.json) pins build and viewer dependencies. The package includes Go and editor notices and the replaceable compressed STEP reader. To rebuild with another compatible reader, update the pinned occt-import-js package and lockfile, then rerun the build.
+**Developer checks.** Use Go 1.26.4, Python 3.12 and Node.js with npm. Run `python native/build.py`, then `python tests/workflow.py`, `python tests/projects.py`, `python tests/loader.py`, `python tests/view.py`, `python tests/view.py --design` `python tests/view.py --printer` and `python tests/geometry.py`. The [Windows workflow](.github/workflows/run0.yml) installs test dependencies and packages the plugin. The [lockfile](editor/package-lock.json) pins build and viewer dependencies. The package includes Go and editor notices and the replaceable compressed STEP reader. To rebuild with another compatible reader, update the pinned occt-import-js package and lockfile, then rerun the build.
 
 The local server starts fixed calibration build and measurement roles with temporary working directories, restricted environment variables and a timeout. They run with the current user's OS permissions. The Design editor runs in the embedded panel. Inputs are parsed as data. File transfers use the local plugin, with no external CAD service or metered AI backend. Chat prompts, dimensions and view captions can be visible to ChatGPT.
 
@@ -178,6 +195,8 @@ Accept prompts, photos, sketches, STEP, STL, OBJ, 3MF, DXF and SVG. Distinguish 
 **Exit test.** Build a camera holder from measurements. Change it in chat and by hand, restore a revision and verify both methods edit the same model. Open the full-size panel and mark holes and edges that cuts must avoid.
 
 ### Run 3. Define printer space and material behavior
+
+Implemented in 0.5.0. [Windows checks and limitations](#verification).
 
 Enter usable X, Y and Z dimensions or a circular diameter and height. Include optional margins, excluded regions, nozzle, spacing and print allowances. Save reusable setups. Select a material family, custom grade or per-piece assignment. Make unknown properties explicit. Evaluate orientations, walls, overhangs, support space and height.
 
