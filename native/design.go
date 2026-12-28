@@ -35,7 +35,8 @@ type annotation struct {
 	Text   string    `json:"text"`
 }
 type model struct {
-	Pins []annotation `json:"pins,omitempty"`
+	Mechanism M            `json:"mechanism,omitempty"`
+	Pins      []annotation `json:"pins,omitempty"`
 
 	CAD         *cadData        `json:"cad,omitempty"`
 	Split       *recipe         `json:"split,omitempty"`
@@ -103,6 +104,17 @@ func (m model) validate(r *os.Root) error {
 		for i, x := range p.Point {
 			if x < -1000000 || x > 1000000 || p.Normal[i] < -1 || p.Normal[i] > 1 {
 				return invalid
+			}
+		}
+	}
+	if m.Mechanism != nil {
+		var d dims
+		if m.CAD != nil || m.Kind != "solid" || m.Format != "step" || m.Mechanism["stepHash"] != m.Asset || m.Mechanism["passed"] != true || unpack(m.Mechanism["dimensions"], &d) != nil || len(d) != 3 {
+			return invalid
+		}
+		for k, v := range d {
+			if m.Dimensions[k] != v {
+				return errors.New("Rebuild the assembly instead of scaling a checked mechanism")
 			}
 		}
 	}
@@ -331,8 +343,8 @@ func latest(r *os.Root, id string) (model, int, error) {
 	}
 	return model{}, 0, errors.New("No intact design found")
 }
-func modelCall(a M) (M, error) { return modelWithCAD(a, nil, "") }
-func modelWithCAD(a M, cad *cadData, asset string) (M, error) {
+func modelCall(a M) (M, error) { return modelWithCAD(a, nil, "", nil) }
+func modelWithCAD(a M, cad *cadData, asset string, mechanism M) (M, error) {
 	r, e := designRoot()
 	if e != nil {
 		return nil, e
@@ -426,6 +438,21 @@ func modelWithCAD(a M, cad *cadData, asset string) (M, error) {
 	if q.Action != "open" {
 		oldDims, _ := json.Marshal(m.Dimensions)
 		original, _ := json.Marshal([]any{m.Dimensions, m.Protected})
+		if mechanism != nil {
+			m.Asset = asset
+			m.Mechanism = mechanism
+			m.Split = nil
+			m.Pins = nil
+			m.Invalidated = m.Revision > 0
+			var bed []float64
+			spec := mechanism["spec"].(M)
+			if unpack(spec["bed"], &bed) != nil || len(bed) != 3 {
+				return nil, invalid
+			}
+			s := standard()
+			s.X, s.Y, s.Z = bed[0], bed[1], bed[2]
+			m.Printer = &s
+		}
 		if cad != nil {
 			if m.Revision > 0 {
 				m.Invalidated = true

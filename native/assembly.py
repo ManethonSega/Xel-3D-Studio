@@ -1,0 +1,151 @@
+"""Private Xel assembly worker. Only fixed modules and verified project solids are read."""
+
+import sys
+import json
+from pathlib import Path
+import math
+import re
+import hashlib
+import zipfile
+import subprocess
+
+sys.path.insert(0, str(Path(__file__).parent))
+import cadquery as cq
+import numpy as np
+from mechanics import require, custom
+from manufacture import mesh_of, printable, plates
+import vise
+
+
+def validate(q):
+    require(q["kind"] in ("vise", "custom"), "Select vise or custom")
+
+    def valid(v, a, b):
+        return type(v) in (float, int) and math.isfinite(v) and a <= v <= b
+
+    require(len(q["bed"]) == 3 and all(valid(v, 10, 5000) for v in q["bed"]), "Specify XYZ bed dimensions")
+    require(valid(q["tolerance"], 0, 1), "Specify a per-surface tolerance of 0 to 1 mm")
+    if q["kind"] == "vise":
+        require(not q.get("components"), "Use custom to assemble saved CAD parts")
+        require(
+            valid(q["lead"], 5, 7) and valid(q["maximum"], 24, 60) and (q["maximum"] * 2) % 1 == 0,
+            "Use lead 5 to 7 and half-mm travel limits",
+        )
+        require(
+            valid(q["relief"], 0, 5) and valid(q["indexError"], -7, 7) and valid(q["clearance"], 0, 0.7),
+            "Invalid vise dimensions",
+        )
+        require(sorted(q["sequence"]) == sorted(vise.ORDER), "Specify each insertion stage once")
+    else:
+        items = q["components"]
+        names = [c["name"] for c in items]
+        require(
+            2 <= len(names) <= 12 and len(set(k.lower() for k in names)) == len(names),
+            "Use 2 to 12 unique component names",
+        )
+        for c in items:
+            require(
+                re.fullmatch("[A-Za-z][A-Za-z0-9_-]{0,30}", c["name"])
+                and not re.fullmatch("CON|PRN|AUX|NUL|COM[1-9]|LPT[1-9]", c["name"], re.I),
+                "Invalid part name",
+            )
+            for key, n in [("offset", 3), ("rotation", 4)]:
+                if key in c:
+                    require(
+                        len(c[key]) == n and all(valid(x, -10000, 10000) for x in c[key]),
+                        "Invalid placement",
+                    )
+            require(c.get("insert", "+X") in ("+X", "-X", "+Y", "-Y", "+Z", "-Z"), "Invalid insertion axis")
+
+
+def step_file(parts):
+    assy = cq.Assembly(name="Xel")
+    for k, s in parts.items():
+        color = (0.95, 0.43, 0.09) if k.endswith("Pad") or k == "Wheel" else (0.12, 0.34, 0.39)
+        assy.add(s, name=k, color=cq.Color(*color))
+    assy.export("Assembly.step")
+    require(
+        Path("Assembly.step").stat().st_size <= 8388608, "Assembly exceeds the 8 MiB project source limit"
+    )
+    reopened = cq.importers.importStep("Assembly.step").solids().vals()
+    require(len(reopened) == len(parts) and all(t.isValid() for t in reopened), "Invalid STEP assembly")
+    probe = subprocess.run(
+        [sys.argv[1], "--probe-step", "Assembly.step"], capture_output=True, timeout=60, check=True
+    )
+    parsed = json.loads(probe.stdout)["solids"]
+    volumes = sorted(s.Volume() for s in parts.values())
+    for check in [sorted(s.Volume() for s in reopened), sorted(x["volume_mm3"] for x in parsed)]:
+        require(
+            len(check) == len(volumes) and np.allclose(volumes, check, rtol=1.0e-5), "STEP readers disagree"
+        )
+
+
+def run(q, auto):
+    validate(q)
+    is_vise = q["kind"] == "vise"
+    if is_vise:
+        parts, spacer, q, trace = vise.design(q, auto)
+    else:
+        parts, report = custom(q["components"], q["sequence"], q["tolerance"], auto)
+    for k in ("STEP", "STL", "Plates"):
+        Path(k).mkdir()
+    tri = {}
+    output = {}
+    names = []
+    for name, obj in parts.items():
+        require(obj.isValid() and obj.Volume() > 0, "Invalid component " + name)
+        tri[name] = mesh_of(obj)
+        t = tri[name]
+        lo = t.min((0, 1))
+        hi = t.max((0, 1))
+        names.append(dict(name=name, center=((hi + lo) / 2).tolist(), volume=obj.Volume()))
+        cq.exporters.export(obj, "STEP/" + name + ".step")
+        output[name] = printable(name, t, is_vise)
+        require(abs(output[name][2] / obj.Volume() - 1) < 0.01, "Unexpected mesh volume " + name)
+    if is_vise:
+        report = vise.verify(parts, spacer, q, trace, tri)
+        for k in ["GaugeA", "GaugeB"]:
+            output[k] = printable(k, mesh_of(spacer), True)
+    layout = plates(output, q["bed"])
+    step_file(parts)
+    bounds = np.array([[t.min((0, 1)), t.max((0, 1))] for t in tri.values()])
+    dims = bounds[:, 1].max(0) - bounds[:, 0].min(0)
+    report.update(
+        spec=q,
+        components=names,
+        plates=layout,
+        dimensions=dict(zip(["width", "depth", "height"], map(float, dims.round(4)))),
+        stepHash=hashlib.sha256(Path("Assembly.step").read_bytes()).hexdigest(),
+        passed=True,
+    )
+    note = "Geometric checks only. Verify fit, play and load on a physical prototype."
+    report["limits"] = note
+    Path("Report.json").write_text(json.dumps(report, indent=2, allow_nan=False), encoding="utf-8")
+    manual = "Xel 3D Studio | Assembly guide\n\n" + "\n".join(
+        f"{i + 1}. {v}" for i, v in enumerate(report["sequence"])
+    )
+    if is_vise:
+        manual += "\n\nPrint both gauge blocks. Set the 19 mm direction along the screw. At 24 mm opening both should fit with 0.3 mm total play per block. Check both ends. Never tighten against the blocks.\nUse the base upright. The removable gates and pads are gravity seated. The spindle prints vertically. Check adhesion and supports at the journal shoulder, under rail lips and near grooves. Keep support out of threads. Print at 100%.\n"
+    Path("Assembly.txt").write_text(
+        manual + "\n" + note + "\nThe 3MF plates are geometry only. Review them in a slicer.\n",
+        encoding="utf-8",
+    )
+    with zipfile.ZipFile("Print.zip", "w", zipfile.ZIP_DEFLATED, compresslevel=5) as z:
+        for folder in ("STEP", "STL", "Plates"):
+            for f in sorted(Path(folder).glob("*")):
+                z.write(f)
+        for f in ("Assembly.step", "Assembly.txt", "Report.json"):
+            z.write(f)
+    with zipfile.ZipFile("Print.zip") as z:
+        require(z.testzip() is None, "Damaged manufacturing archive")
+    report.pop("sweep", None)
+    return report
+
+
+if __name__ == "__main__":
+    try:
+        job = json.load(sys.stdin)
+        result = run(job["spec"], job["correct"])
+    except Exception as e:
+        result = {"passed": False, "reason": str(e)[:320]}
+    print(json.dumps(result, allow_nan=False))

@@ -1,4 +1,5 @@
 // Adapt Xel's stored geometry to the two Open3DBuilds interfaces in the ChatGPT panel.
+import { bindMechanism } from '../assembly.js';
 import { studio } from './studio.js';
 import { replay } from './replay.js';
 import studioPage from './viewer.html';
@@ -35,7 +36,8 @@ function adapt(m, parts, split) {
   const components = bodies.map((body, i) => {
     const id = 'P' + (i + 1);
     // Xel's view is centered. Restore the CAD coordinate system for picking and sketches.
-    const xyz = cad ? body.xyz.map((v, k) => v + parts[0].origin[k % 3]) : body.xyz;
+    const xyz =
+      cad || (m.mechanism && !split) ? body.xyz.map((v, k) => v + parts[0].origin[k % 3]) : body.xyz;
     const box = bounds(xyz);
     for (let k = 0; k < 3; k++) {
       whole[0][k] = Math.min(whole[0][k], box[0][k]);
@@ -62,7 +64,7 @@ function adapt(m, parts, split) {
   });
   const c = mid(whole);
   for (const p of components) p.explode = p.center.map((v, i) => v - c[i]);
-  const values = editable ? (cad?.parameters ?? m.dimensions) : {};
+  const values = editable && !m.mechanism ? (cad?.parameters ?? m.dimensions) : {};
   const params = Object.fromEntries(
     Object.entries(values).map(([k, value]) => [
       k,
@@ -102,6 +104,7 @@ function adapt(m, parts, split) {
         ? 'Checked STEP · ' + checks.length + ' checks passed. Rebuilding resets section plans.'
         : 'Xel design. Surface measurements use the display mesh.',
   };
+  if (m.mechanism && !split) bindMechanism(report, m.mechanism);
   return { meshes, report, fields: [] };
 }
 

@@ -109,7 +109,7 @@ export function studio(document, data, host) {
     sectionAxis = 1,
     sectionPos = 50,
     flip = true,
-    travel = 0,
+    travel = r.driver.initial ?? 0,
     playing = false,
     direction = 1,
     bed = 0;
@@ -813,7 +813,16 @@ export function studio(document, data, host) {
     dirty = true;
   }
   function track() {
-    if ($('travel')) $('travel').value = travel * 1000;
+    if ($('travel')) $('travel').value = travel * drive().span;
+    if ($('driveDetail') && r.mechanism?.poses) {
+      const gap = travel * drive().span;
+      $('driveDetail').textContent =
+        'Faces at ±' +
+        num(gap / 2, 2) +
+        ' mm · ' +
+        num((24 - gap) / (2 * r.mechanism.spec.lead), 2) +
+        ' turns from saved position';
+    }
     if ($('angle')) $('angle').textContent = num(travel * drive().span, 1) + ' ' + drive().unit;
   }
   function animate(time) {
@@ -903,6 +912,23 @@ export function studio(document, data, host) {
         : `<span class="count">${parts.length === physical.length ? parts.length : `${many(physical.length, '件', 'part')} + ${parts.length - physical.length}${L(' 参照', ' reference')}`}</span>`,
     );
   }
+  function assemblyPanel() {
+    const a = r.mechanism;
+    const corrections = (a.corrections || []).map((c) => c.reason + ' · ' + c.before + ' → ' + c.after);
+    return (
+      (a.poses ? sub('Synchronized travel', '<p id="driveDetail"></p>') : '') +
+      sub('Assembly order', '<ol>' + a.sequence.map((s) => '<li>' + esc(s) + '</li>').join('') + '</ol>') +
+      sub(
+        'Joints',
+        items(
+          a.joints.map(
+            (j) => j.parts.join(' / ') + ' · ' + j.kind + (j.lead ? ' ' + num(j.lead, 2) + ' mm' : ''),
+          ),
+        ),
+      ) +
+      (corrections.length ? sub('Automatic corrections', items(corrections)) : '')
+    );
+  }
   function checkPanel() {
     return sub(
       'Geometry checks',
@@ -979,19 +1005,21 @@ export function studio(document, data, host) {
         ['rigid', L('刚体', 'Rigid body')],
       ];
       const modes = `<div class="switch">${choices.map(([key, name]) => btn('trial:' + key, '', name, trial === key ? 'on' : 'flat')).join('')}</div>`;
-      body =
-        sub(
-          L('试验台', 'Test bench'),
-          r.rigid
-            ? modes +
-                '<p>Illustration using uniform density of 1.24 g/cm³ and rigid bounding boxes. No strength result.</p>' +
-                rigidPanel()
-            : '<p>Rigid preview requires a checked CAD solid.</p>',
-        ) + checkPanel();
+      body = r.mechanism
+        ? checkPanel() + assemblyPanel()
+        : sub(
+            L('试验台', 'Test bench'),
+            r.rigid
+              ? modes +
+                  '<p>Illustration using uniform density of 1.24 g/cm³ and rigid bounding boxes. No strength result.</p>' +
+                  rigidPanel()
+              : '<p>Rigid preview requires a checked CAD solid.</p>',
+          ) + checkPanel();
       if (r.notes.length) body += sub(L('设计条件', 'Design conditions'), items(r.notes));
     }
 
     panel.innerHTML = body;
+    if (hasDrive) track();
     panel.parentElement.scrollTop = prev;
     if ($('sketchCanvas')) bindSketch();
     if ($('pending')) updatePending();
@@ -1081,9 +1109,9 @@ export function studio(document, data, host) {
           playing ? L('暂停运动', 'Pause motion') : L('播放运动', 'Play motion'),
         ) +
         `<span>${esc(drive().label)}</span>` +
-        range('travel', travel * 1000, 1000, 1, 0, drive().label) +
+        range('travel', travel * drive().span, drive().span, 0.5, 0, drive().label) +
         '<output id="angle"></output>' +
-        btn('zero', 'reset', '', 'flat', L('行程归零', 'Back to start'));
+        btn('zero', 'reset', '', 'flat', L('行程归零', 'Restore saved position'));
       track();
     } else ctx.innerHTML = '';
   }
@@ -1307,7 +1335,7 @@ export function studio(document, data, host) {
   function resetState() {
     stopTrial();
     frameTravel = false;
-    travel = 0;
+    travel = r.driver.initial ?? 0;
     direction = 1;
     mode = 'pointer';
     exploded = 0;
@@ -1344,20 +1372,20 @@ export function studio(document, data, host) {
       section = false;
       exploded = exploded ? 0 : 0.8;
       mode = 'pointer';
-      travel = 0;
+      travel = r.driver.initial ?? 0;
       frameTravel = false;
     } else if (key === 'section') {
       section = !section;
       exploded = 0;
       mode = 'pointer';
-      travel = 0;
+      travel = r.driver.initial ?? 0;
       frameTravel = false;
     } else {
       mode = mode === key ? 'pointer' : key;
       if (mode === 'sketch') {
         section = false;
         exploded = 0;
-        travel = 0;
+        travel = r.driver.initial ?? 0;
         initSketch(selected && find(selected).cad ? selected : undefined);
       }
       if (mode === 'measure') points = [];
@@ -1461,7 +1489,7 @@ export function studio(document, data, host) {
       case 'zero':
         spin = null;
         playing = false;
-        travel = 0;
+        travel = r.driver.initial ?? 0;
         direction = 1;
         frameTravel = false;
         updateScene();
@@ -1579,7 +1607,7 @@ export function studio(document, data, host) {
         toggle.setAttribute('aria-label', L('播放运动', 'Play motion'));
         if (tab === 'try') renderPanel();
       }
-      travel = x / 1000;
+      travel = x / drive().span;
       direction = travel === 1 ? -1 : 1;
       updateScene(false);
       track();

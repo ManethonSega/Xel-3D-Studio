@@ -1,3 +1,4 @@
+import { buildMechanism, packageDownload } from './assembly.js';
 import { openStudio, closeStudio } from './open3d/bridge.js';
 import { planner } from './planner.js';
 import { plates } from './plates.js';
@@ -206,7 +207,16 @@ function loadFaces() {
 let cadDirty = false;
 function showCAD(m) {
   cadDirty = false;
-  el('cadPanel').hidden = el('exportStep').hidden = !m.cad;
+  el('cadPanel').hidden = !m.cad;
+  el('exportStep').hidden = !m.cad && !m.mechanism;
+  el('assemblyZip').hidden = el('archiveInfo').hidden = !m.mechanism;
+  if (m.mechanism)
+    el('archiveInfo').textContent =
+      'Checked build · ' +
+      m.mechanism.plates.length +
+      ' plate(s) · ' +
+      m.mechanism.spec.bed.join(' × ') +
+      ' mm bed. Export uses the saved assembly pose.';
   el('cadParams').replaceChildren();
   if (!m.cad) return;
   const { engine, parameters, report, history } = m.cad;
@@ -279,6 +289,12 @@ async function rebuild() {
   await show(m);
 }
 btn('cadBuild', rebuild);
+btn('assemblyZip', async () => {
+  guard();
+  status('Verifying assembly package…');
+  await packageDownload(current);
+  status('Manufacturing ZIP download accepted');
+});
 btn('exportStep', async () => {
   guard();
   await download(current, 'checked', await read(current.asset), 'step');
@@ -339,20 +355,22 @@ async function show(m, retain = false) {
     input.min = k === 'clearance' ? '0' : '0.01';
     input.max = '10000';
     input.required = true;
-    input.readOnly = !!m.cad;
+    input.readOnly = !!(m.cad || m.mechanism);
     input.value = m.dimensions[k];
     input.id = 'mm-' + k;
     input.oninput = dirty;
     label.append(input);
     el('dims').append(label);
   }
-  el('measureHelp').textContent = m.cad
-    ? 'Measured from STEP. Rebuild replaces the geometry and clears previous section plans.'
-    : m.kind === 'camera'
-      ? 'Camera envelope, clearance per side and pivot above the floor. Base and both ears use the wall thickness.'
-      : m.asset
-        ? 'Resize the full source along each axis. Original file retained.'
-        : 'Full-size dimensions. No printer scaling.';
+  el('measureHelp').textContent = m.mechanism
+    ? 'Checked assembly. Use Open3DBuilds to move it. Ask Xel to rebuild for dimension changes.'
+    : m.cad
+      ? 'Measured from STEP. Rebuild replaces the geometry and clears previous section plans.'
+      : m.kind === 'camera'
+        ? 'Camera envelope, clearance per side and pivot above the floor. Base and both ears use the wall thickness.'
+        : m.asset
+          ? 'Resize the full source along each axis. Original file retained.'
+          : 'Full-size dimensions. No printer scaling.';
   el('spread').disabled = p.length === 1;
   el('guards').hidden = m.kind !== 'panel';
   el('pins').replaceChildren();
@@ -554,6 +572,12 @@ btn('designMode', async () => {
 });
 btn('createModel', async () => {
   const kind = el('typePick').value;
+  if (kind === 'vise') {
+    guard();
+    const m = await buildMechanism(status);
+    await show(m);
+    return enterStudio();
+  }
   await create({ kind, title: nameOf[kind] });
 });
 btn('publish', () =>

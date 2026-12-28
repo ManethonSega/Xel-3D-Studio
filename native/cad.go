@@ -207,7 +207,7 @@ func cadCall(a M) (M, error) {
 			req["title"] = "CAD part"
 		}
 	}
-	m, e := modelWithCAD(req, &c, digest(b))
+	m, e := modelWithCAD(req, &c, digest(b), nil)
 	if e != nil {
 		return nil, e
 	}

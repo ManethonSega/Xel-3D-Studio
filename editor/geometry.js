@@ -264,6 +264,7 @@ export async function decode(bytes, fmt) {
       parts = result.meshes.map((o) => {
         const g = raw(o.attributes.position.array, o.index.array);
         g.userData.faces = o.brep_faces;
+        g.userData.component = o.name;
         return g;
       });
       break;
@@ -305,7 +306,9 @@ export async function geometry(m) {
     mid = b.getCenter(v());
   const d = m.dimensions,
     scale =
-      m.cad || m.kind === 'camera' ? v(1, 1, 1) : v(d.width / span.x, d.depth / span.y, d.height / span.z);
+      m.cad || m.mechanism || m.kind === 'camera'
+        ? v(1, 1, 1)
+        : v(d.width / span.x, d.depth / span.y, d.height / span.z);
   return parts.map((g, i) => {
     const flat = g.index ? g.toNonIndexed() : g.clone();
     flat.translate(-mid.x, -mid.y, -mid.z).scale(...scale.toArray());
@@ -328,7 +331,14 @@ export async function geometry(m) {
     }
     for (const face of g.userData.faces || [])
       if (face.first >= 0 && face.last < groups.length) groups.fill(face.first, face.first, face.last + 1);
-    return { xyz, groups, origin: mid.toArray(), center: flat.boundingBox.getCenter(v()).toArray(), id: i };
+    return {
+      xyz,
+      groups,
+      name: m.mechanism ? g.userData.component : undefined,
+      origin: mid.toArray(),
+      center: flat.boundingBox.getCenter(v()).toArray(),
+      id: i,
+    };
   });
 }
 // Always export the assembled model. View clipping and explosion are inspection only.
