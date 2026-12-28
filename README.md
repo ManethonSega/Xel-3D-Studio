@@ -5,20 +5,43 @@
 
 # Xel 3D Studio
 
-**Mechanical Design · Version 0.11.0 · ChatGPT Desktop on Windows x64**
+**Mechanical Design · Version 0.12.0 · ChatGPT Desktop on Windows x64**
 
-Design at full size, check fit, split a model and arrange compatible pieces on multiple plates. CAD computation, files and project history stay on the PC. Xel requires **no additional AI subscription or API key**, CAD installation, external viewer or Xel cloud server. ChatGPT's ordinary plan limits still apply.
+Design at full size, check fit, estimate component stress and deflection, split a model and arrange compatible pieces on multiple plates. CAD computation, files and project history stay on the PC. Xel requires **no additional AI subscription or API key**, CAD installation, external viewer or Xel cloud server. ChatGPT's ordinary plan limits still apply.
 
 ## Find your way around Xel
 
 | Control | What it does |
 |---|---|
 | **Design → Open Studio** | Inspect the current model in the interactive 3D workspace. |
+| **Test → Structure** | Apply a load to a checked CAD solid or one assembly component. Compare stress, deflection and the first positive buckling mode. |
 | **Replay** | Review construction stages. Choose **Studio** to return to the 3D view. |
 | **Home** | Return from Studio or Replay to the same project. |
 | **About → Open-source licenses** | Read the bundled license texts and contributor credits without a network connection. About also shows your installed version. |
 
 The same Xel mark identifies the plugin, calibration panel, design workspace, Studio and Replay. Narrow headers keep the mark visible and make room for the controls. Both [standard](xel-3d-studio/assets/xel.svg) and [dark background](xel-3d-studio/assets/xel-dark.svg) icons are included in the plugin. Existing projects keep their IDs and revision history.
+
+## Run a structural study
+
+In a fresh Windows chat with Xel selected, try either request.
+
+> Build the self-centering vise. Clamp the sole of the right jaw and push its pad lands outward with 100 N. Use the Run 9 example properties with X as the layer normal. Show stress, deflection and buckling.
+
+> Make the print-in-place car. Check both axles through a full turn. Fix the two upper axle seats and press down on the roof with 20 N. Use the Run 9 example properties with Z as the layer normal. Show the result and manufacturing ZIP.
+
+1. Choose **Test → Mechanism** to inspect motion, then **Structure** to select a study. The example cases load a single component of the saved STEP assembly. The motion slider does not change the study.
+2. Choose **Custom faces** for another checked solid. On assemblies, select a component. Pick a fixed plane, a loaded plane and a signed force direction. For example, fix the minimum X end, load the maximum X end and apply force toward negative Z for bending. These planes select the outermost mesh faces. Overlapping supports and loads are rejected.
+3. Enter total force in N, layer normal, in-plane modulus E in MPa, through-layer stiffness ratio, Poisson ratio and two stress thresholds in MPa. A material name is only a label. For a real comparison, enter properties measured on samples printed with the same settings.
+4. Choose **Run analysis**. Switch between **Stress**, **Deflection** and **Buckling**. Magnification changes only the display. The buckling plot shows a normalized deformation pattern. An unresolved positive mode has no plot. Open **Refinement and limitations** before comparing results.
+5. Choose **Download report** to keep the inputs, study ID, reaction, mesh changes, stresses, deflection, ideal load multiplier and warnings. Use the same project, revision and study ID to reopen a saved study. Change a parameter and rerun to create a new study.
+
+**Run 9 example properties** use a PETG label, E of 2,000 MPa, layer stiffness ratio of 0.70, Poisson ratio of 0.30, equivalent stress threshold of 25 MPa and layer tension threshold of 12 MPa. These are illustrative inputs. They are not measurements of your filament.
+
+### Print-in-place rover
+
+To create it from the panel, select **File → New design → Print-in-place car → Create**. The [rover](native/car.py) has a windowed chassis and two captive axles, each with a fixed pair of wheels. Xel checks rotation with swept cylinders, checks axial capture by interference in both directions and keeps all three shells in one print group. The nominal envelope is 84 × 41.6 × 25.78 mm.
+
+Use **Export → Manufacturing ZIP**. Keep the grouped `Plates/Print-in-place.3mf` or combined `STL/Rover.stl` roof down at 100%. Do not auto-arrange the shells. Check the 25.6 mm axle bridges in the slicer and keep supports and brim out of the 0.70 mm radial and 0.80 mm side gaps. The entire group must fit one plate. Verify free motion after cooling. This prototype has no physical print, durability or child safety qualification.
 
 ## Build and test a self-centering vise
 
@@ -83,7 +106,7 @@ Select Xel 3D Studio in a fresh local chat on Windows. Try this request.
 
 The intended bore is **8.4 mm**. Radial clearance applies on both sides. Ask for the same part with a wider flange to change a parameter while retaining the other requirements.
 
-1. On first use, Xel downloads **253 MB** of versioned engine files from GitHub, python.org and PyPI. Allow space for the downloads and about 869 MB of unpacked files during setup. It checks every archive against [the pinned sizes and hashes](native/engines.json), unpacks the engines in the user's local application data and tests startup. No system Python, CAD application, remote CAD service or additional AI subscription is required. The Windows host must allow the initial downloads and local processes. If setup is interrupted, retry it to reuse completed downloads.
+1. On first use, Xel downloads **290 MB** of versioned engine files from GitHub, python.org and PyPI. Allow space for the downloads and about 1 GB of unpacked files during setup. It checks every archive against [the pinned sizes and hashes](native/engines.json), unpacks the engines in the user's local application data and tests startup. No system Python, CAD application, remote CAD service or additional AI subscription is required. The Windows host must allow the initial downloads and local processes. If setup is interrupted, retry it to reuse completed downloads.
 2. GPT writes a parametric recipe and separate geometry requirements. Choose **ParCAD** for centered primitives and boolean operations or **CadQuery** for workplanes, sketches, patterns, features and finishing operations. Both can generate a part outside the built-in templates. The [worker](native/cad.py) accepts a restricted set of native operations. It does not execute arbitrary Python, JavaScript or shell commands supplied by the model.
 3. Xel exports one STEP solid, reopens it through both readers and checks solid count, validity and positive volume. The two volume measurements must agree within tolerance. Both use Open CASCADE, so this is a cross-check of two workflows using the same underlying geometry technology.
 4. Open **Design** and expand **Measured checks**. Change a named parameter and choose **Rebuild and check**. Overall dimensions are read-only to prevent stretching a hole. A failure keeps the last saved solid. A successful rebuild resets the section plan. Review any protected faces before replacing geometry. Earlier revisions remain available.
@@ -219,6 +242,8 @@ These layouts are controlled examples. The plugin records the material and load 
 
 ## Storage and recovery
 
+- Xel stores structural reports in `Designs/studies` and result fields in `Designs/assets` under the project store. Keep both when backing up. A report references the project ID, revision, STEP hash and field hash. An old study can be viewed on its original revision. Only the current revision accepts a new solve.
+
 - Xel stores the versioned engine cache under `%LOCALAPPDATA%\Xel 3D Studio\Engines`. Generated revisions retain the recipe, parameters, checks, trial history and a reference to the checked STEP. The engine cache is separate from project backups.
 
 - On Windows, project data normally lives under `%LOCALAPPDATA%\Xel 3D Studio\Projects`. If that environment variable is unavailable, the program uses the user configuration directory. Project names are labels. Paths use generated IDs, file hashes and revision numbers. Back up the entire Projects folder for protection against disk loss.
@@ -229,6 +254,46 @@ These layouts are controlled examples. The plugin records the material and load 
 - Each full-size design revision can have a local plate job. The plugin publishes checksummed checkpoints using hard links on the local filesystem. Use a project location supporting hard links, such as a local NTFS volume. Reopening verifies geometry identity and placements. A stale panel cannot replace a newer checkpoint. Keep the entire Designs directory when backing up mixed jobs.
 
 ## Verification
+
+### Run 9
+
+[Windows checks](https://github.com/ManethonSega/Xel-3D-Studio/actions/runs/52305799614) · [Tested revision](https://github.com/ManethonSega/Xel-3D-Studio/commit/7aff817c261ec03cc2a5aec9815ce6457a04c6f7) · [Acceptance tests](tests/structural_check.py) · [Solver](native/structure.py) · [Study storage](native/structure.go)
+
+All 29 Windows workflow steps passed. The private 0.12.0 plugin archive was downloaded after publication. Its executable matched the tested Windows binary byte for byte.
+
+These values come from the packaged Xel workflow using the Run 9 example properties and three successive meshes on each component. Stress is von Mises stress in MPa. The percentile uses one peak per element. Deflection is the maximum nodal displacement.
+
+| Component and load | Elements | Peak MPa | 95th percentile MPa | Deflection mm | Ideal buckling factor |
+|---|---|---:|---:|---:|---:|
+| Vise right jaw, 100 N outward | 563 → 1928 → 3470 | 1.096 | 0.7088 | 0.04032 | 799 |
+| Rover chassis, 20 N downward | 602 → 2030 → 3936 | 0.2077 | 0.133 | 0.003241 | 3357 |
+
+**Interpretation.** Neither factor is a usable load rating. Both examples reach an assumed stress threshold before ideal buckling. The vise model clamps the guide sole and omits the screw, pad and rail contacts. The rover model fixes the upper bearing lands and omits axle and wheel compliance. Real assembly strength remains inconclusive.
+
+- **Vise.** The final two meshes changed the peak stress by 2.6%, displacement by 6.1% and buckling factor by 5.0%. The motion test covered nine components, 36 pairs and 113 openings. Xel corrected the wheel relief and exported eleven meshes including the gauges.
+- **Rover.** Peak stress changed by **16.5%**, exceeding the 15% warning threshold. Treat the peak as unresolved. Displacement changed by 0.016%. Xel rejected a 0.05 mm gap, corrected it to 0.70 mm, verified both 360° sweeps and rejected a plate too small for the group. Strict 3MF import and STL checks confirmed a manifold print group and three grounded shells.
+- **Interface.** The tests switched between motion and all three result maps, magnified the deformation, changed the roof load to 40 N, checked the downloaded report and tested a 375 px layout. They used a simulated chat host with Edge on Windows and Chromium locally. The signed-in Desktop client and actual prints remain unverified.
+
+#### Reference checks
+
+All reference models use 10 N, E of 2,000 MPa, Poisson ratio 0.30 and stiffness ratio 1. The beam and column are 100 × 10 × 8 mm with one fixed end.
+
+| Check | Xel | Comparison |
+|---|---:|---|
+| Cantilever, load-weighted end deflection | 3.796 mm | 3.906 mm by beam theory |
+| Interior bending stress, X = 49.648 mm, Z = 7.577 mm | 4.275 MPa | 4.222 MPa at the same point |
+| Fixed-free column, ideal critical force | 215.99 N | 210.55 N by Euler theory |
+| 120 × 40 × 6 mm panel, maximum displacement | 3.678 mm intact | 4.431 mm with a 4 mm bonded band at 10% stiffness |
+
+With no seam stiffness Xel returns inconclusive. Additional local checks reproduced the intact panel at 100% seam stiffness and flagged column instability at 250 N. A separate CAD bar verified force scaling, layer orientation and stress warnings. On a 50 × 12 × 10 mm bar under 30 N axial compression, reversing both the ends and the load direction reproduced peak stress, 95th percentile stress, displacement and buckling factor. Tests also covered recovery after restart, stale revisions and a damaged field file.
+
+#### What the solver assumes
+
+Xel reopens the checked STEP, rasterizes one solid and solves small-strain elasticity with fully integrated eight-node bricks. Loads are distributed by face area. The layer axis scales the normal modulus by the specified ratio and transverse shear by its square root. The solver checks mesh connectivity, volume error, equilibrium and the first positive buckling eigenpair using the prestress geometric stiffness. The factor multiplies the applied force in that idealized linear model. A change over 15% relative to the final mesh or an unresolved mode triggers a warning. A smaller change alone does not establish convergence.
+
+Voxel meshes can miss thin walls, fillets and small holes. The analysis assumes a continuum, with no explicit infill, defects, contact, friction, preload, plasticity, fatigue or nonlinear collapse. A saved split plan is evaluated on the intact original only. The joined panel is a separate bonded-band benchmark. It cannot predict joint separation, thread stripping, latch or fastener capacity.
+
+Windows executable SHA-256 for 0.12.0 is `be38a468519e9bec5856cc1a703d23c9c3561e3836916def393aebecb632e670`.
 
 ### Version 0.11.0
 
@@ -366,7 +431,7 @@ Xel 3D Studio is one interactive plugin for **ChatGPT Desktop on Windows**. The 
 
 ## Product boundaries
 
-- One embedded workspace with **Design**, **Prepare** and **Export** tabs. Use the same Windows PC for CAD, analysis, fabrication planning and storage. All user-facing design and review controls stay inside ChatGPT Desktop.
+- One embedded workspace with **Design**, **Test**, **Prepare** and **Export** controls. Use the same Windows PC for CAD, analysis, fabrication planning and storage. All user-facing design and review controls stay inside ChatGPT Desktop.
 - **Zero mandatory additional AI subscription or API costs.** Use the existing ChatGPT allowance for conversation. No API key, metered AI backend, third-party CAD account, paid solver, hosting subscription or plan upgrade may be required. If the allowance runs out, preserve the project and wait.
 - Users enter usable build dimensions and choose printing materials without specifying a manufacturer. Support reusable local setups and project-specific changes.
 - Preserve the editable full-size design, including its intended dimensions and mating features. Printing on a smaller machine must never silently shrink it.
@@ -379,10 +444,11 @@ Xel 3D Studio is one interactive plugin for **ChatGPT Desktop on Windows**. The 
 | [ParCAD 0.0.95](https://github.com/ierehon1905/parcad/releases/tag/v0.0.95) | Local parametric modelling and STEP probing | Integrated CLI and geometry worker. No hosted model. |
 | [CadQuery 2.7.0](https://pypi.org/project/cadquery/2.7.0/) | Workplane modelling, STEP validation and geometric gauges | Integrated private Python runtime and pinned wheels. |
 | [Open3DBuilds](https://github.com/limin112/Open3DBuilds/tree/1086cc4c4dc6f7a3936d0eb2235c5d1f3f8c191e) | Studio and Canvas, selection, measurements, sketches, sections and replay | Integrated locally. Xel retains project storage, CAD checks, printer settings and plate exports. |
+| [scikit-fem 12.0.2](https://pypi.org/project/scikit-fem/12.0.2/) and [SciPy 1.17.0](https://pypi.org/project/scipy/1.17.0/) | Local finite elements, sparse factorization and eigenvalue analysis | Pinned wheels with upstream license files. No system solver installation. |
 | [CLI-CAD](https://github.com/andrewimm/cli-cad/tree/4189adae221d898b20d20b4332011723e11a311f) | Local load cases, static analysis, refinement and diagnostic plots | Adapt the calculations to run locally without requiring a separate installation. Add a separate buckling study. |
 | [Aircad plugin](https://github.com/aircadinc/aircad-plugin/tree/ac721455d457fcd2356e557904989e5336487701) | Draft review, repeatable commands and dimensioned drawings | Reimplement the needed operations locally. Its public connector does not include the hosted CAD engine. |
 
-ParCAD and CadQuery are runtime dependencies downloaded on first use with their upstream notices. Open3DBuilds interface components ship with the plugin. CLI-CAD and Aircad remain research references. [OpenAI’s plugin documentation](https://help.openai.com/en/articles/20001256-plugins-in-chatgpt) and the [interactive UI specification](https://developers.openai.com/apps-sdk/build/chatgpt-ui) inform Run 0. [Claude 3D Builds](https://support.claude.com/en/articles/19151300-get-started-with-claude-3d-builds) is the workflow benchmark.
+ParCAD, CadQuery, scikit-fem and SciPy are runtime dependencies downloaded on first use with their upstream notices. Open3DBuilds interface components ship with the plugin. CLI-CAD and Aircad remain research references. [OpenAI’s plugin documentation](https://help.openai.com/en/articles/20001256-plugins-in-chatgpt) and the [interactive UI specification](https://developers.openai.com/apps-sdk/build/chatgpt-ui) inform Run 0. [Claude 3D Builds](https://support.claude.com/en/articles/19151300-get-started-with-claude-3d-builds) is the workflow benchmark.
 
 ## Designing one part across many plates
 
@@ -492,7 +558,7 @@ Implemented in 0.10.0. The revised acceptance case is a self-centering parallel-
 
 ### Run 9. Evaluate strength and buckling
 
-Add static stress, displacement and buckling studies with explicit loads, supports, print direction and material assumptions. Assess joints and fasteners separately. Compare a beam, a column, an intact panel and its joined version. Mark strength inconclusive when connection behavior lacks a defensible model.
+Implemented in 0.12.0 for linear component screening. [Run 9 results and limitations](#run-9) cover the mandatory vise and print-in-place rover, reference cases, print direction and joint assumptions. Connection strength stays inconclusive without verified behavior.
 
 ### Later. Improve proposed designs and incorporate print feedback
 
