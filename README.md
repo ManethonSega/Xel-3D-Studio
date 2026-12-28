@@ -1,12 +1,39 @@
 # Xel 3D Studio
 
-**Run 5 · Version 0.7.0 · ChatGPT Desktop on Windows x64**
+**Run 6 · Version 0.8.0 · ChatGPT Desktop on Windows x64**
 
 Design at full size, check fit, split a model and arrange compatible pieces on multiple plates. CAD computation, files and project history stay on the PC. Xel requires **no additional AI subscription or API key**, CAD installation, external viewer or Xel cloud server. ChatGPT's ordinary plan limits still apply.
 
-## Start here
+## Design a functional part in chat
 
-Update the private **Xel 3D Studio** plugin in ChatGPT Desktop on Windows if offered. Start a fresh local chat with Xel selected. Ask it to create a **600 × 400 × 8 mm panel with four 8 mm holes, 20 mm inset, PLA, a rectangular 220 × 220 × 250 mm bed, a 5 mm margin per side and a 5 mm piece gap**. Keep the model flat. Check for **0.7.0** at the top of the panel. This public repository does not grant access to the private plugin.
+Select Xel 3D Studio in a fresh local chat on Windows. Try this request.
+
+> Make a 60 × 32 × 5 mm shaft guide with an 18 mm diameter boss rising 9.5 mm above the flange. Add four 4.4 mm mounting holes on a centered 40 × 18 mm pattern. An 8 mm shaft needs 0.2 mm radial clearance. Use ParCAD, check all five bores, correct the model if needed and show the checked STEP.
+
+The intended bore is **8.4 mm**. Radial clearance applies on both sides. Ask for the same part with a wider flange to change a parameter while retaining the other requirements.
+
+1. On first use, Xel downloads **253 MB** of versioned engine files from GitHub, python.org and PyPI. Allow space for the downloads and about 869 MB of unpacked files during setup. It checks every archive against [the pinned sizes and hashes](native/engines.json), unpacks the engines in the user's local application data and tests startup. No system Python, CAD application, remote CAD service or additional AI subscription is required. The Windows host must allow the initial downloads and local processes. If setup is interrupted, retry it to reuse completed downloads.
+2. GPT writes a parametric recipe and separate geometry requirements. Choose **ParCAD** for centered primitives and boolean operations or **CadQuery** for workplanes, sketches, patterns, features and finishing operations. Both can generate a part outside the built-in templates. The [worker](native/cad.py) accepts a restricted set of native operations. It does not execute arbitrary Python, JavaScript or shell commands supplied by the model.
+3. Xel exports one STEP solid, reopens it through both readers and checks solid count, validity and positive volume. The two volume measurements must agree within tolerance. Both use Open CASCADE, so this is a cross-check of two workflows using the same underlying geometry technology.
+4. Open **Design** and expand **Measured checks**. Change a named parameter and choose **Rebuild and check**. Overall dimensions are read-only to prevent stretching a hole. A failure keeps the last saved solid. A successful rebuild resets the section plan. Review any protected faces before replacing geometry. Earlier revisions remain available.
+5. Under **Export**, choose **Export checked STEP** for the exact saved solid. The STL and plate workflows use tessellated geometry. Review the split and recompute print placement after any geometry change.
+
+### What GPT can check and correct
+
+| Request | What Xel measures |
+|---|---|
+| Envelope or volume | Width, depth and height in mm or volume in mm³ |
+| Through bore | Diameter on an X, Y or Z axis at a specified center. A full-length cylindrical gauge checks for blockage. A surrounding ring checks material over a chosen axial interval. Specify the actual wall and span required, especially for a flange or counterbore. |
+| Keep space clear | Volume of material inside a specified rectangular region |
+| Require solid material | Volume missing from a specified rectangular region |
+
+The [CAD tool](native/cad.go) supports **preview** without saving, **build** to save a passing part, **inspect** to reopen a saved STEP and **correct** for up to five measured trials per call. Corrections can only adjust named parameters within specified bounds. Failed checks return actual values and reasons. GPT can revise the recipe and try again. An impossible requirement remains unresolved. [Examples and tool instructions](xel-3d-studio/skills/xel-plate/SKILL.md) cover the inputs.
+
+**Limits.** One connected solid, up to 48 parameters, 1 to 24 specified checks and an 8 MiB STEP limit. Measurements use the original CAD coordinates. A passing result covers the checks supplied. It cannot establish physical fit after printing, material strength, latch retention, motion or fatigue. Printer compensation, test coupons and physical measurements still matter.
+
+## Try the panel and printer workflow
+
+Update the private **Xel 3D Studio** plugin in ChatGPT Desktop on Windows if offered. Start a fresh local chat with Xel selected. Ask it to create a **600 × 400 × 8 mm panel with four 8 mm holes, 20 mm inset, PLA, a rectangular 220 × 220 × 250 mm bed, a 5 mm margin per side and a 5 mm piece gap**. Keep the model flat. Check for **0.8.0** at the top of the panel. This public repository does not grant access to the private plugin.
 
 | Tab | What to do |
 |---|---|
@@ -94,7 +121,7 @@ Use **File** then **Import model** in Design. The original source is retained lo
 
 | Input | Current support |
 |---|---|
-| STEP / STP | A bundled Open CASCADE reader generates display triangles and retains available face groups. The label distinguishes files declaring supported solid entities from surface sources. The source label alone cannot establish watertightness. Resizing operates on the derived geometry. Xel does not recover the original feature tree or export a modified STEP solid from Design. |
+| STEP / STP | A bundled Open CASCADE reader generates display triangles and retains available face groups. The label distinguishes files declaring supported solid entities from surface sources. The source label alone cannot establish watertightness. Resizing operates on the derived geometry. Imported files do not recover their original feature tree or gain parametric STEP editing. Use a generated CAD recipe for editable STEP export. |
 | STL / OBJ | Triangle meshes. Unitless coordinates are interpreted as mm. No external materials or textures are loaded. |
 | 3MF | Single model XML with core meshes, component instances, units and build transforms. No printer settings, multi-file assemblies or texture reconstruction. |
 | DXF / SVG | Extrusion of simple closed outlines. DXF supports straight closed polylines, connected lines and circles. Use plain SVG paths and shapes without linked resources. Verify drawing scale, especially SVG view boxes and unitless drawings. Default extrusion is 4 mm. |
@@ -121,6 +148,8 @@ These layouts are controlled examples. The plugin records the material and load 
 
 ## Storage and recovery
 
+- Xel stores the versioned engine cache under `%LOCALAPPDATA%\Xel 3D Studio\Engines`. Generated revisions retain the recipe, parameters, checks, trial history and a reference to the checked STEP. The engine cache is separate from project backups.
+
 - On Windows, project data normally lives under `%LOCALAPPDATA%\Xel 3D Studio\Projects`. If that environment variable is unavailable, the program uses the user configuration directory. Project names are labels. Paths use generated IDs, file hashes and revision numbers. Back up the entire Projects folder for protection against disk loss.
 - Full-size designs use the `Designs` subfolder. Each revision has a checksummed `model.json` containing dimensions, source references, commands and protection marks. Original models and rasterized views are shared by content hash in `Designs/assets`. Back up both the revision folders and the assets together. Views can contain personal photos.
 - Each completed calibration revision has a numbered directory with `manifest.json`, `commit.sha256`, `part.step` and, for the pair, `left.step` and `right.step`. The two section files use the same local shape. The manifest assigns distinct assembly positions, IDs and joint references. Print placement is independent of assembly position.
@@ -129,6 +158,24 @@ These layouts are controlled examples. The plugin records the material and load 
 - Each full-size design revision can have a local plate job. The plugin publishes checksummed checkpoints using hard links on the local filesystem. Use a project location supporting hard links, such as a local NTFS volume. Reopening verifies geometry identity and placements. A stale panel cannot replace a newer checkpoint. Keep the entire Designs directory when backing up mixed jobs.
 
 ## Verification
+
+### Run 6
+
+[Windows checks](https://github.com/ManethonSega/Xel-3D-Studio/actions/runs/52267788757) · [Tested code](https://github.com/ManethonSega/Xel-3D-Studio/commit/1ff204116dbca90a7ccbbae519d925ece2f410ca) · [Functional tests](tests/cad_check.py)
+
+| Test | Result |
+|---|---|
+| ParCAD shaft guide | Rebuilt an 8.0 mm bore to 8.4 mm. Checked all four 4.4 mm mounting holes and the 14.5 mm overall height. |
+| CadQuery angle bracket | Built fillets, two counterbores and a transverse hole. Corrected its radius from 3.0 to 3.3 mm for a 6.6 mm pin bore. Verified mounting clearance and required material. |
+| Failure cases | Rejected blind and broken-out holes, disconnected solids, unsupported code, stale edits, unchecked scaling and an unreachable target. Reopened and reinspected a restored revision after restart. |
+| Interactive panel | Rejected a failing draft, rebuilt a 64 mm wide guide and matched the downloaded STEP hash to the saved asset. |
+| Local print checks | Both corrected parts retained their overall dimensions in STL. Both 3MF plate files opened with strict lib3mf validation, consistent triangle orientation and closed edges. |
+| Local setup checks | Verified and unpacked 43 pinned archives. Rejected altered download bytes and a path outside the extraction folder. Reused an intact cached download. |
+| Additional local cases | Converged on two sleeve dimensions in five trials. Protected faces prevented replacement. Switching engines retained the requirements and preserved the earlier revision's split. Deliberate clearance and material violations each measured 8 mm³. |
+
+The Windows workflow exercised the packaged server and Edge in a simulated chat host. A separate local run exercised Chromium. These tests do not verify live GPT tool selection, permissions in a specific signed-in Desktop session or a physical print.
+
+Windows executable SHA-256 for 0.8.0 is `850fc20f4bb48c85acca8655339da2dba3e98bcac836cc518aff78ae63b0ca2b`.
 
 ### Run 5
 
@@ -184,9 +231,9 @@ The reference panel exceeded the usable rectangle by 390 mm in X and 190 mm in Y
 
 The Run 2 Windows executable matched its tested build. Its SHA-256 is `be6af86ddd2fae3e23a202719b6d31b2575d75849357ba8ef8da5052563a2128`.
 
-**Developer checks.** Use Go 1.26.4, Python 3.12 and Node.js with npm. Run `python native/build.py`, then `python tests/workflow.py`, `python tests/projects.py`, `python tests/loader.py`, `python tests/view.py`, `python tests/view.py --design`, `python tests/view.py --printer`, `python tests/view.py --sections` `python tests/view.py --interface`, `python tests/view.py --jobs`, `python tests/view.py --cases` and `python tests/geometry.py`. The UI tests use Playwright and lib3mf 2.5.0. The [Windows workflow](.github/workflows/run0.yml) installs test dependencies and packages the plugin. The [lockfile](editor/package-lock.json) pins build and viewer dependencies. The package includes Go and editor notices, the compressed STEP reader and Manifold 3.3.2 for section geometry. The runtime loads these components locally. To rebuild with another compatible reader, update the pinned occt-import-js package and lockfile, then rerun the build.
+**Developer checks.** Use Go 1.26.4, Python 3.12 and Node.js with npm. Run `python native/build.py`, then `python tests/workflow.py`, `python tests/cad_check.py`, `python tests/view.py --cad`, `python tests/projects.py`, `python tests/loader.py`, `python tests/view.py`, `python tests/view.py --design`, `python tests/view.py --printer`, `python tests/view.py --sections` `python tests/view.py --interface`, `python tests/view.py --jobs`, `python tests/view.py --cases` and `python tests/geometry.py`. The UI tests use Playwright and lib3mf 2.5.0. On Windows the CAD tests provision isolated engine copies. For Linux development only, install CadQuery 2.7.0 for the active Python and set `XEL_TEST_PARCAD` to the absolute path of the extracted ParCAD 0.0.95 CLI with its companion worker. The [Windows workflow](.github/workflows/run0.yml) installs test dependencies and packages the plugin. The [lockfile](editor/package-lock.json) pins build and viewer dependencies. The package includes Go and editor notices, the compressed STEP reader and Manifold 3.3.2 for section geometry. The runtime loads these components locally. To rebuild with another compatible reader, update the pinned occt-import-js package and lockfile, then rerun the build.
 
-The local server starts fixed calibration build and measurement roles with temporary working directories, restricted environment variables and a timeout. They run with the current user's OS permissions. The Design editor runs in the embedded panel. Inputs are parsed as data. File transfers use the local plugin, with no external CAD service or metered AI backend. Chat prompts, dimensions and view captions can be visible to ChatGPT.
+The CAD worker runs as the current user with a temporary working directory, a limited environment and a timeout. It is not an OS sandbox. The local server starts fixed calibration build and measurement roles with temporary working directories, restricted environment variables and a timeout. They run with the current user's OS permissions. The Design editor runs in the embedded panel. Inputs are parsed as data. File transfers use the local plugin, with no external CAD service or metered AI backend. Chat prompts, dimensions and view captions can be visible to ChatGPT.
 
 ### Earlier viewer issue
 
@@ -208,12 +255,13 @@ Xel 3D Studio is one interactive plugin for **ChatGPT Desktop on Windows**. The 
 
 | Source | Intended role | Boundary |
 |---|---|---|
-| [ParCAD](https://github.com/ierehon1905/parcad/tree/78908916b0c456e5ef3411b83eab1f5386228397) | Parametric solids, tagged features, tool integration and mechanical checks | Use the local kernel. Add the imported-solid editing path. |
+| [ParCAD 0.0.95](https://github.com/ierehon1905/parcad/releases/tag/v0.0.95) | Local parametric modelling and STEP probing | Integrated CLI and geometry worker. No hosted model. |
+| [CadQuery 2.7.0](https://pypi.org/project/cadquery/2.7.0/) | Workplane modelling, STEP validation and geometric gauges | Integrated private Python runtime and pinned wheels. |
 | [Open3DBuilds](https://github.com/limin112/Open3DBuilds/tree/1086cc4c4dc6f7a3936d0eb2235c5d1f3f8c191e) | Interactive controls, geometry readers, plate layout, templates and instructions | Adapt the controls to the embedded workspace. Extend packing to handle the sections of a finished part. |
 | [CLI-CAD](https://github.com/andrewimm/cli-cad/tree/4189adae221d898b20d20b4332011723e11a311f) | Local load cases, static analysis, refinement and diagnostic plots | Adapt the calculations to run locally without requiring a separate installation. Add a separate buckling study. |
 | [Aircad plugin](https://github.com/aircadinc/aircad-plugin/tree/ac721455d457fcd2356e557904989e5336487701) | Draft review, repeatable commands and dimensioned drawings | Reimplement the needed operations locally. Its public connector does not include the hosted CAD engine. |
 
-These are research references, not bundled dependencies. Review licenses and distribution requirements before incorporating source. [OpenAI’s plugin documentation](https://help.openai.com/en/articles/20001256-plugins-in-chatgpt) and the [interactive UI specification](https://developers.openai.com/apps-sdk/build/chatgpt-ui) inform Run 0. [Claude 3D Builds](https://support.claude.com/en/articles/19151300-get-started-with-claude-3d-builds) is the workflow benchmark.
+ParCAD and CadQuery are runtime dependencies downloaded on first use with their upstream notices. Open3DBuilds, CLI-CAD and Aircad remain research references. [OpenAI’s plugin documentation](https://help.openai.com/en/articles/20001256-plugins-in-chatgpt) and the [interactive UI specification](https://developers.openai.com/apps-sdk/build/chatgpt-ui) inform Run 0. [Claude 3D Builds](https://support.claude.com/en/articles/19151300-get-started-with-claude-3d-builds) is the workflow benchmark.
 
 ## Designing one part across many plates
 
@@ -259,10 +307,11 @@ The runs proceed in order. Each finishes with one integrated demonstration, a sh
 | 3 | Printer setup, materials and single-piece fit | 2 |
 | 4 | Part segmentation and joint design | 2, 3 |
 | 5 | Embedded interface, multi-plate planning and selective reprints | 3, 4 |
-| 6 | Mechanical verification, physics and structural studies | 2, 4, 5 |
-| 7 | Automatic improvement and physical feedback | 5, 6 |
-| 8 | Manufacturing package, drawings and assembly instructions | 5, 6, 7 |
-| 9 | Windows installation and full workflow qualification | 0 through 8 |
+| 6 | ParCAD and CadQuery design, inspection and correction | 2, 4, 5 |
+| 7 | Open3DBuilds workspace integration | 5, 6 |
+| 8 | Mechanical verification and motion | 6, 7 |
+| 9 | Stress, displacement and buckling | 6, 8 |
+| Later | Optimization, print feedback, drawings, packaging and physical qualification | 6 through 9 |
 
 ### Run 0. Prove the desktop workflow and cost boundary
 
@@ -308,25 +357,35 @@ Pack actual oriented footprints, including connector projections, supports, brim
 
 **Exit test.** Demonstrate both six-plate layouts and the two-plate repack. Interrupt and resume a job with more than ten plates. Verify every required instance occurs exactly once across the production manifest, including loose keys. Reprint a single section without duplicating production quantities. Reopen plates and run the multi-plate regression set.
 
-### Run 6. Verify assembly, motion and strength
+### Run 6. Generate and correct functional solids
 
-Test insertion, retention, release, tool access and cumulative tolerance. Separate kinematic clearance from interactive gravity, contact, pushes and jointed motion. Add static stress, displacement and buckling studies with explicit loads, supports, print direction and material assumptions. Assess joints and fasteners separately. Mark assembly strength inconclusive when connection behavior lacks a defensible model.
+Implemented in 0.8.0. [Run 6 tests and limits](#run-6). Generate parts with both upstream tools, inspect the resulting STEP, correct measured errors and preserve the last passing revision.
 
-**Exit test.** Reject a camera latch with no engagement even when its bracket passes a strength estimate. Demonstrate a moving hinge, a wheeled assembly, a beam and a column. Compare an intact panel with the proposed joined version. Never transfer an intact-part pass to the joined assembly.
+### Run 7. Integrate the Open3DBuilds workspace
 
-### Run 7. Improve proposed designs and incorporate print feedback
+Reuse compatible controls for inspection and editing inside the existing ChatGPT panel. Preserve local projects, parameters and printer workflows. Verify model selection, changes and export against the checked STEP.
+
+### Run 8. Verify assembly and motion
+
+Test insertion, retention, release, tool access and cumulative tolerance. Separate kinematic clearance from interactive gravity, contact, pushes and jointed motion. Reject a camera latch with no engagement. Demonstrate a moving hinge and a wheeled assembly.
+
+### Run 9. Evaluate strength and buckling
+
+Add static stress, displacement and buckling studies with explicit loads, supports, print direction and material assumptions. Assess joints and fasteners separately. Compare a beam, a column, an intact panel and its joined version. Mark strength inconclusive when connection behavior lacks a defensible model.
+
+### Later. Improve proposed designs and incorporate print feedback
 
 Search locally over permitted wall thicknesses, ribs, radii, joint options, orientations, seams and packing. Keep measured geometry, protected regions, chosen material, loads and locked cuts fixed. Show alternatives ranked by stated priorities. Recheck all dependent results. Associate failure photos and measured deviations with the exact printed revision.
 
 **Exit test.** Improve one failing bracket and repair a poor seam fit. Highlight which neighboring pieces must be reprinted and why. Demonstrate that an infeasible constraint set returns a clear explanation without silently relaxing a requirement.
 
-### Run 8. Deliver a reproducible build package
+### Later. Deliver a reproducible build package
 
 Export the editable project, full assembled STEP for solids, individual section files, numbered 3MF plates, printable STL files, a plate map, dimensioned drawings, hardware and material lists, and illustrated assembly steps. Include sequence, mating IDs, fastener access and orientation. Provide 1:1 paper templates and cut lists for suitable non-printed designs. Review what is included before sharing an editable copy or static review sheets.
 
 **Exit test.** Reopen the assembly and every plate in an independent CAD or slicer check. Trace each printed piece to its joint and assembly position. Verify a replacement package, a scale-marked sheet template and an archive that excludes original photos and deleted components.
 
-### Run 9. Qualify the complete Windows installation
+### Later. Qualify the complete Windows installation
 
 Package the local dependencies, licenses, notices, backup and recovery process. Verify the embedded controls, cancellation, resumption, revision recovery and cost boundary on a clean Windows installation. Audit worker network access with no paid credentials configured. Record actual memory, time and storage requirements. Keep digital checks distinct from physical results.
 
