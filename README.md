@@ -1,8 +1,33 @@
 # Xel 3D Studio
 
-**Run 6 · Version 0.8.0 · ChatGPT Desktop on Windows x64**
+**Run 7 · Version 0.9.0 · ChatGPT Desktop on Windows x64**
 
 Design at full size, check fit, split a model and arrange compatible pieces on multiple plates. CAD computation, files and project history stay on the PC. Xel requires **no additional AI subscription or API key**, CAD installation, external viewer or Xel cloud server. ChatGPT's ordinary plan limits still apply.
+
+## Open3DBuilds inside Xel
+
+Update **Xel 3D Studio** in the Windows app if prompted. Start a fresh local chat with Xel selected. Try this request.
+
+> Make a camera mount for a 60 × 35 × 46 mm camera with 4 mm walls and 6 mm pivot holes. Open the interactive Open3DBuilds Studio so I can measure the mount, explode the parts and mark a change.
+
+For a saved full-size design, select **Open3DBuilds** in Design or ask ChatGPT to open the project in Studio. The **Xel** button takes you back to the same project. The integrated panels use WebGL 2 inside the host. A static image cannot provide these controls.
+
+| Goal | In the panel |
+|---|---|
+| Inspect a feature | Drag to orbit, scroll to zoom, right-drag to pan and click an axis to align the view. Pick a body, hide others, show edges or turn on overall dimensions. |
+| Measure and section | Use the ruler and pick two surface points to read distance and XYZ differences. Use Section to choose an axis, move the plane and flip the visible side. These are mesh measurements. Use the checked CAD model for precision. |
+| Point out a change | Choose the pin and click the surface. Enter a note and an optional radius in mm. Choose **Save note**, then ask ChatGPT to review the pinned change. The new revision records the body, point, normal, radius and text. Saving a note alone does not start a new chat turn. |
+| Change dimensions | Enter the new parameter and choose **Apply and rebuild**. On a generated CAD part the worker exports and inspects a new STEP. Failed checks keep the previous revision. Rebuilding geometry resets its split plan. Earlier notes remain with their original geometry. |
+| Add or remove material | On a generated single CAD solid, select the pencil. Choose XY, XZ or YZ, draw a circle, rectangle or polygon, set the operation, offset and signed depth, then select **Add to change request** and **Apply and rebuild**. A disconnected result or an operation that misses the solid is rejected. |
+| See how the part was built | Select **Replay** to open the embedded Open3DBuilds Canvas. Scrub the timeline, change playback speed or choose a saved stage. Return with **Studio**. |
+| Inspect an assembly | Use Explode on a multi-body design. For a saved split, open **Prepare**, expand the sections panel and select **Inspect saved assembly**. The parts start at their assembly positions. |
+| Review or export | The revision button returns to Xel history. **Prepare** uses the saved printer and material settings. **Export** returns to Xel for the checked whole STEP, STL and 3MF plate workflow. |
+
+**Replay scope.** For a generated CAD part, Xel re-evaluates named intermediate solids from the saved recipe. Some stages are cutting tools. The replay keeps up to 12 intermediate meshes, capped at 1 MiB per mesh and about 4 MB of encoded data in total. The final CAD frame uses the saved STEP display mesh. A short recipe can yield just one frame. Other designs replay by body. This is a reconstruction after the build. It does not stream every kernel operation while GPT is working.
+
+**Test scope.** On a checked single CAD solid, the Open3DBuilds **Test** tab provides illustrative push and drop previews using cannon-es, a rigid bounding box and a uniform density assumption of 1.24 g/cm³. Peak horizontal travel and peak speed retain brief transients until the next trial or reset. A preview cannot establish stability, drop survival, joint motion or strength. Exact clearance and material checks are listed separately.
+
+**Integration.** Xel uses adapted [Studio](editor/open3d/studio.js), [Canvas](editor/open3d/replay.js) and [3D world](editor/open3d/world.js) code from [Open3DBuilds](https://github.com/limin112/Open3DBuilds/tree/1086cc4c4dc6f7a3936d0eb2235c5d1f3f8c191e). The [adapter](editor/open3d/bridge.js) connects the embedded controls to local Xel projects. No extra browser window, web server, model provider or account is required. The plugin includes the [license and attribution](editor/open3d/THIRD_PARTY_NOTICES.md).
 
 ## Design a functional part in chat
 
@@ -33,7 +58,7 @@ The [CAD tool](native/cad.go) supports **preview** without saving, **build** to 
 
 ## Try the panel and printer workflow
 
-Update the private **Xel 3D Studio** plugin in ChatGPT Desktop on Windows if offered. Start a fresh local chat with Xel selected. Ask it to create a **600 × 400 × 8 mm panel with four 8 mm holes, 20 mm inset, PLA, a rectangular 220 × 220 × 250 mm bed, a 5 mm margin per side and a 5 mm piece gap**. Keep the model flat. Check for **0.8.0** at the top of the panel. This public repository does not grant access to the private plugin.
+Update the private **Xel 3D Studio** plugin in ChatGPT Desktop on Windows if offered. Start a fresh local chat with Xel selected. Ask it to create a **600 × 400 × 8 mm panel with four 8 mm holes, 20 mm inset, PLA, a rectangular 220 × 220 × 250 mm bed, a 5 mm margin per side and a 5 mm piece gap**. Keep the model flat. Check for **0.9.0** at the top of the panel. This public repository does not grant access to the private plugin.
 
 | Tab | What to do |
 |---|---|
@@ -159,6 +184,24 @@ These layouts are controlled examples. The plugin records the material and load 
 
 ## Verification
 
+### Run 7
+
+[Windows workflow](https://github.com/ManethonSega/Xel-3D-Studio/actions/runs/52279767724) · [Tested revision](https://github.com/ManethonSega/Xel-3D-Studio/commit/f3f6cfe62fb665d2d637da0e432f28a82156b916) · [Interactive test](tests/open3d_check.py)
+
+| Scenario | Evidence |
+|---|---|
+| Shaft guide | Selected two points, sectioned the model and saved a 3.5 mm radius note. The pin preserved the original STEP hash and the exported change request matched the saved coordinates. |
+| Checked sketch | Rejected a 7 mm bore against its 8.4 mm target. A circular cut reduced the volume. Rebuilding the flange at 64 mm kept that sketch. The downloaded STEP matched the checked revision byte for byte. |
+| Canvas and test controls | Replayed the ParCAD guide, navigated to the first and final stages and returned to Studio. Retrieved four CadQuery intermediate meshes. Verified peak speed after Drop, peak travel after Push and clearing both on Reset. |
+| Bracket | Added a rectangular rib and removed a triangular prism. The measured net volume change was +248 mm³. Disconnected and incomplete sketches failed. |
+| Assembly and layout | Selected and isolated a camera mount body, exploded the assembly, checked the narrow layout at 375 pixels, changed a parameter and opened six saved panel sections. |
+| Additional local cases | Captured a PNG through the host, deleted a pin, recovered it on the earlier revision, verified read-only history and rejected malformed notes. Tested positive and negative cutting depth on XY, XZ and YZ against calculated cylinder volumes. |
+| Earlier workflows | Checked plugin discovery, project recovery, both CAD engines, the six import formats, printer settings, section cuts, the interface, multi-plate packing and reprints. |
+
+The tests run the packaged server and use simulated ChatGPT hosts in Edge on Windows and Chromium locally. This evidence does not establish tool routing, WebGL support or download permissions in the owner's signed-in Desktop session. No physical print or strength validation was performed.
+
+Windows executable SHA-256 for 0.9.0 is `21031a0d555fb1b17bbf68a096fb484a8c56212d5894e49966d31308f209eb25`.
+
 ### Run 6
 
 [Windows checks](https://github.com/ManethonSega/Xel-3D-Studio/actions/runs/52267788757) · [Tested code](https://github.com/ManethonSega/Xel-3D-Studio/commit/1ff204116dbca90a7ccbbae519d925ece2f410ca) · [Functional tests](tests/cad_check.py)
@@ -231,7 +274,7 @@ The reference panel exceeded the usable rectangle by 390 mm in X and 190 mm in Y
 
 The Run 2 Windows executable matched its tested build. Its SHA-256 is `be6af86ddd2fae3e23a202719b6d31b2575d75849357ba8ef8da5052563a2128`.
 
-**Developer checks.** Use Go 1.26.4, Python 3.12 and Node.js with npm. Run `python native/build.py`, then `python tests/workflow.py`, `python tests/cad_check.py`, `python tests/view.py --cad`, `python tests/projects.py`, `python tests/loader.py`, `python tests/view.py`, `python tests/view.py --design`, `python tests/view.py --printer`, `python tests/view.py --sections` `python tests/view.py --interface`, `python tests/view.py --jobs`, `python tests/view.py --cases` and `python tests/geometry.py`. The UI tests use Playwright and lib3mf 2.5.0. On Windows the CAD tests provision isolated engine copies. For Linux development only, install CadQuery 2.7.0 for the active Python and set `XEL_TEST_PARCAD` to the absolute path of the extracted ParCAD 0.0.95 CLI with its companion worker. The [Windows workflow](.github/workflows/run0.yml) installs test dependencies and packages the plugin. The [lockfile](editor/package-lock.json) pins build and viewer dependencies. The package includes Go and editor notices, the compressed STEP reader and Manifold 3.3.2 for section geometry. The runtime loads these components locally. To rebuild with another compatible reader, update the pinned occt-import-js package and lockfile, then rerun the build.
+**Developer checks.** Use Go 1.26.4, Python 3.12 and Node.js with npm. Run `python native/build.py`, then `python tests/workflow.py`, `python tests/cad_check.py`, `python tests/view.py --cad`, `python tests/view.py --studio`, `python tests/projects.py`, `python tests/loader.py`, `python tests/view.py`, `python tests/view.py --design`, `python tests/view.py --printer`, `python tests/view.py --sections` `python tests/view.py --interface`, `python tests/view.py --jobs`, `python tests/view.py --cases` and `python tests/geometry.py`. The UI tests use Playwright and lib3mf 2.5.0. On Windows the CAD tests provision isolated engine copies. For Linux development only, install CadQuery 2.7.0 for the active Python and set `XEL_TEST_PARCAD` to the absolute path of the extracted ParCAD 0.0.95 CLI with its companion worker. The [Windows workflow](.github/workflows/run0.yml) installs test dependencies and packages the plugin. The [lockfile](editor/package-lock.json) pins build and viewer dependencies. The package includes Go and editor notices, the compressed STEP reader and Manifold 3.3.2 for section geometry. The runtime loads these components locally. To rebuild with another compatible reader, update the pinned occt-import-js package and lockfile, then rerun the build.
 
 The CAD worker runs as the current user with a temporary working directory, a limited environment and a timeout. It is not an OS sandbox. The local server starts fixed calibration build and measurement roles with temporary working directories, restricted environment variables and a timeout. They run with the current user's OS permissions. The Design editor runs in the embedded panel. Inputs are parsed as data. File transfers use the local plugin, with no external CAD service or metered AI backend. Chat prompts, dimensions and view captions can be visible to ChatGPT.
 
@@ -257,11 +300,11 @@ Xel 3D Studio is one interactive plugin for **ChatGPT Desktop on Windows**. The 
 |---|---|---|
 | [ParCAD 0.0.95](https://github.com/ierehon1905/parcad/releases/tag/v0.0.95) | Local parametric modelling and STEP probing | Integrated CLI and geometry worker. No hosted model. |
 | [CadQuery 2.7.0](https://pypi.org/project/cadquery/2.7.0/) | Workplane modelling, STEP validation and geometric gauges | Integrated private Python runtime and pinned wheels. |
-| [Open3DBuilds](https://github.com/limin112/Open3DBuilds/tree/1086cc4c4dc6f7a3936d0eb2235c5d1f3f8c191e) | Interactive controls, geometry readers, plate layout, templates and instructions | Adapt the controls to the embedded workspace. Extend packing to handle the sections of a finished part. |
+| [Open3DBuilds](https://github.com/limin112/Open3DBuilds/tree/1086cc4c4dc6f7a3936d0eb2235c5d1f3f8c191e) | Studio and Canvas, selection, measurements, sketches, sections and replay | Integrated locally. Xel retains project storage, CAD checks, printer settings and plate exports. |
 | [CLI-CAD](https://github.com/andrewimm/cli-cad/tree/4189adae221d898b20d20b4332011723e11a311f) | Local load cases, static analysis, refinement and diagnostic plots | Adapt the calculations to run locally without requiring a separate installation. Add a separate buckling study. |
 | [Aircad plugin](https://github.com/aircadinc/aircad-plugin/tree/ac721455d457fcd2356e557904989e5336487701) | Draft review, repeatable commands and dimensioned drawings | Reimplement the needed operations locally. Its public connector does not include the hosted CAD engine. |
 
-ParCAD and CadQuery are runtime dependencies downloaded on first use with their upstream notices. Open3DBuilds, CLI-CAD and Aircad remain research references. [OpenAI’s plugin documentation](https://help.openai.com/en/articles/20001256-plugins-in-chatgpt) and the [interactive UI specification](https://developers.openai.com/apps-sdk/build/chatgpt-ui) inform Run 0. [Claude 3D Builds](https://support.claude.com/en/articles/19151300-get-started-with-claude-3d-builds) is the workflow benchmark.
+ParCAD and CadQuery are runtime dependencies downloaded on first use with their upstream notices. Open3DBuilds interface components ship with the plugin. CLI-CAD and Aircad remain research references. [OpenAI’s plugin documentation](https://help.openai.com/en/articles/20001256-plugins-in-chatgpt) and the [interactive UI specification](https://developers.openai.com/apps-sdk/build/chatgpt-ui) inform Run 0. [Claude 3D Builds](https://support.claude.com/en/articles/19151300-get-started-with-claude-3d-builds) is the workflow benchmark.
 
 ## Designing one part across many plates
 
@@ -363,7 +406,7 @@ Implemented in 0.8.0. [Run 6 tests and limits](#run-6). Generate parts with both
 
 ### Run 7. Integrate the Open3DBuilds workspace
 
-Reuse compatible controls for inspection and editing inside the existing ChatGPT panel. Preserve local projects, parameters and printer workflows. Verify model selection, changes and export against the checked STEP.
+Implemented in 0.9.0. [Run 7 tests and limits](#run-7). Studio and Canvas are embedded in the ChatGPT panel and share Xel projects, checked geometry, revisions and exports.
 
 ### Run 8. Verify assembly and motion
 
