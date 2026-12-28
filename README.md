@@ -1,8 +1,24 @@
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="xel-3d-studio/assets/xel-dark.svg">
+  <img src="xel-3d-studio/assets/xel.svg" width="72" height="72" alt="Xel">
+</picture>
+
 # Xel 3D Studio
 
-**Run 8 · Version 0.10.0 · ChatGPT Desktop on Windows x64**
+**Mechanical Design · Version 0.11.0 · ChatGPT Desktop on Windows x64**
 
 Design at full size, check fit, split a model and arrange compatible pieces on multiple plates. CAD computation, files and project history stay on the PC. Xel requires **no additional AI subscription or API key**, CAD installation, external viewer or Xel cloud server. ChatGPT's ordinary plan limits still apply.
+
+## Find your way around Xel
+
+| Control | What it does |
+|---|---|
+| **Design → Open Studio** | Inspect the current model in the interactive 3D workspace. |
+| **Replay** | Review construction stages. Choose **Studio** to return to the 3D view. |
+| **Home** | Return from Studio or Replay to the same project. |
+| **About → Open-source licenses** | Read the bundled license texts and contributor credits without a network connection. About also shows your installed version. |
+
+The same Xel mark identifies the plugin, calibration panel, design workspace, Studio and Replay. Narrow headers keep the mark visible and make room for the controls. Both [standard](xel-3d-studio/assets/xel.svg) and [dark background](xel-3d-studio/assets/xel-dark.svg) icons are included in the plugin. Existing projects keep their IDs and revision history.
 
 ## Build and test a self-centering vise
 
@@ -36,9 +52,9 @@ The [assembly tool](native/assembly.go) accepts `{"action":"correct","kind":"vis
 
 **Verification limits.** The mechanism tests check geometry and prescribed motion. They do not measure grip, backlash, wear, structural strength or print accuracy. The [Run 8 results](#run-8) distinguish the sampled sweep from the checks at the saved pose.
 
-## Open3DBuilds inside Xel
+## Mechanical Design in Xel 3D Studio
 
-For a saved full-size design, select **Open3DBuilds** in Design or ask ChatGPT to open the project in Studio. The **Xel** button takes you back to the same project. The integrated panels use WebGL 2 inside the host. A static image cannot provide these controls.
+For a saved full-size design, select **Open Studio** in Design or ask ChatGPT to open the project in Studio. The **Home** button takes you back to the same project. The integrated panels use WebGL 2 inside the host. A static image cannot provide these controls.
 
 | Goal | In the panel |
 |---|---|
@@ -47,15 +63,17 @@ For a saved full-size design, select **Open3DBuilds** in Design or ask ChatGPT t
 | Point out a change | Choose the pin and click the surface. Enter a note and an optional radius in mm. Choose **Save note**, then ask ChatGPT to review the pinned change. The new revision records the body, point, normal, radius and text. Saving a note alone does not start a new chat turn. |
 | Change dimensions | Enter the new parameter and choose **Apply and rebuild**. On a generated CAD part the worker exports and inspects a new STEP. Failed checks keep the previous revision. Rebuilding geometry resets its split plan. Earlier notes remain with their original geometry. |
 | Add or remove material | On a generated single CAD solid, select the pencil. Choose XY, XZ or YZ, draw a circle, rectangle or polygon, set the operation, offset and signed depth, then select **Add to change request** and **Apply and rebuild**. A disconnected result or an operation that misses the solid is rejected. |
-| See how the part was built | Select **Replay** to open the embedded Open3DBuilds Canvas. Scrub the timeline, change playback speed or choose a saved stage. Return with **Studio**. |
+| See how the part was built | Select **Replay** to review the design timeline. Scrub the timeline, change playback speed or choose a saved stage. Return with **Studio**. |
 | Inspect an assembly | Use Explode on a multi-body design. For a saved split, open **Prepare**, expand the sections panel and select **Inspect saved assembly**. The parts start at their assembly positions. |
 | Review or export | The revision button returns to Xel history. **Prepare** uses the saved printer and material settings. **Export** returns to Xel for the checked whole STEP, STL and 3MF plate workflow. |
 
 **Replay scope.** For a generated CAD part, Xel re-evaluates named intermediate solids from the saved recipe. Some stages are cutting tools. The replay keeps up to 12 intermediate meshes, capped at 1 MiB per mesh and about 4 MB of encoded data in total. The final CAD frame uses the saved STEP display mesh. A short recipe can yield just one frame. Other designs replay by body. This is a reconstruction after the build. It does not stream every kernel operation while GPT is working.
 
-**Test scope.** On a checked single CAD solid, the Open3DBuilds **Test** tab provides illustrative push and drop previews using cannon-es, a rigid bounding box and a uniform density assumption of 1.24 g/cm³. Peak horizontal travel and peak speed retain brief transients until the next trial or reset. A preview cannot establish stability, drop survival, joint motion or strength. Exact clearance and material checks are listed separately.
+**Test scope.** On a checked single CAD solid, the **Test** tab in Studio provides illustrative push and drop previews using cannon-es, a rigid bounding box and a uniform density assumption of 1.24 g/cm³. Peak horizontal travel and peak speed retain brief transients until the next trial or reset. A preview cannot establish stability, drop survival, joint motion or strength. Exact clearance and material checks are listed separately.
 
-**Integration.** Xel uses adapted [Studio](editor/open3d/studio.js), [Canvas](editor/open3d/replay.js) and [3D world](editor/open3d/world.js) code from [Open3DBuilds](https://github.com/limin112/Open3DBuilds/tree/1086cc4c4dc6f7a3936d0eb2235c5d1f3f8c191e). The [adapter](editor/open3d/bridge.js) connects the embedded controls to local Xel projects. No extra browser window, web server, model provider or account is required. The plugin includes the [license and attribution](editor/open3d/THIRD_PARTY_NOTICES.md).
+### Open-source attribution
+
+Xel uses adapted [Studio](editor/open3d/studio.js), [Canvas](editor/open3d/replay.js) and [3D world](editor/open3d/world.js) code from [Open3DBuilds](https://github.com/limin112/Open3DBuilds/tree/1086cc4c4dc6f7a3936d0eb2235c5d1f3f8c191e). The [adapter](editor/open3d/bridge.js) connects the embedded controls to local Xel projects. No extra browser window, web server, model provider or account is required. Copyright 2026 The Open3DBuilds contributors. Xel retains the [Apache 2.0 license](editor/open3d/LICENSE), [NOTICE](editor/open3d/NOTICE), [third-party credits](editor/open3d/THIRD_PARTY_NOTICES.md) and modification notices in the adapted files. The [build](editor/build.mjs) assembles the editor notices in `EDITOR-LICENSES.txt`. The plugin also includes [GO-LICENSE.txt](xel-3d-studio/GO-LICENSE.txt). Both texts are available under **About → Open-source licenses**.
 
 ## Design a functional part in chat
 
@@ -211,6 +229,16 @@ These layouts are controlled examples. The plugin records the material and load 
 - Each full-size design revision can have a local plate job. The plugin publishes checksummed checkpoints using hard links on the local filesystem. Use a project location supporting hard links, such as a local NTFS volume. Reopening verifies geometry identity and placements. A stale panel cannot replace a newer checkpoint. Keep the entire Designs directory when backing up mixed jobs.
 
 ## Verification
+
+### Version 0.11.0
+
+[Windows checks](https://github.com/ManethonSega/Xel-3D-Studio/actions/runs/52299902473) · [Tested revision](https://github.com/ManethonSega/Xel-3D-Studio/commit/be36fa977cce6554ee82db10e9320fb4e5ec8bbe) · [Interface tests](tests/branding.py)
+
+The packaged plugin passed the Windows workflow, including the mandatory nine-part vise, CAD inspection, project recovery, interactive editing and manufacturing exports. The new checks cover the logo and navigation at nine widths from 320 to 1,240 px, opening and dismissing About, offline license text and returning to the same project. The packaged editor notices match version 0.10.0 byte for byte.
+
+Host tests use a simulated ChatGPT panel in Edge on Windows and Chromium locally. The signed-in Desktop app and its icon cache require separate verification.
+
+Windows executable SHA-256 for 0.11.0 is `af9daa25a4db750277ae965a988f612a9c94efe4c282d1661d3f40590f01a772`.
 
 ### Run 8
 
@@ -456,7 +484,7 @@ Implemented in 0.8.0. [Run 6 tests and limits](#run-6). Generate parts with both
 
 ### Run 7. Integrate the Open3DBuilds workspace
 
-Implemented in 0.9.0. [Run 7 tests and limits](#run-7). Studio and Canvas are embedded in the ChatGPT panel and share Xel projects, checked geometry, revisions and exports.
+Implemented in 0.9.0. [Run 7 tests and limits](#run-7). Studio and Replay are embedded in the ChatGPT panel and share Xel projects, checked geometry, revisions and exports.
 
 ### Run 8. Verify assembly and motion
 
