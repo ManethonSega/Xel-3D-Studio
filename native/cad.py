@@ -1,5 +1,7 @@
 """Private, local CAD worker. Programs are data, never executed as Python or raw JS."""
 import ast
+import base64
+import struct
 import json
 import math
 import operator
@@ -56,7 +58,46 @@ def run_pc(*args):
     return p.stdout
 
 
-def build(engine, program, params):
+def snapshot(frames, label, work):
+    # A bounded, display-only replay. The final frame is always the stored STEP in Xel.
+    if len(frames) >= 12 or not isinstance(work, cq.Workplane) or not work.solids().size():
+        return
+    points = bytearray()
+    for solid in work.solids().vals():
+        verts, faces = solid.tessellate(.1, .25)
+        if len(points) + 36*len(faces) > 1024*1024:
+            return
+        for face in faces:
+            for index in face:
+                points.extend(struct.pack("<fff", *verts[index].toTuple()))
+    if points and sum(len(r["mesh"]) for r in frames)+len(points)*4/3 < 4000000:
+        frames.append(dict(label=label,mesh=base64.b64encode(points).decode("ascii")))
+
+
+def apply_sketch(obj, s):
+    require(s["plane"] in ("XY","XZ","YZ") and s["part"]=="P1" and s["op"] in ("cut","add"), "Select one CAD part and a sketch plane")
+    points = [tuple(number(x) for x in p) for p in s["points"]]
+    require(2 <= len(points) <= 128 and all(len(p)==2 for p in points), "Invalid sketch points")
+    wp = cq.Workplane(s["plane"]).workplane(offset=number(s["offset"]))
+    a,b = points[:2]
+    if s["kind"]=="polygon":
+        require(len(points)>=3, "Draw at least three points")
+        wp = wp.polyline(points).close()
+    else:
+        require(len(points)==2, "Draw exactly two points")
+        if s["kind"]=="circle":
+            wp = wp.center(*a).circle(math.dist(a,b))
+        else:
+            require(s["kind"]=="rect", "Invalid sketch profile")
+            wp = wp.center((a[0]+b[0])/2,(a[1]+b[1])/2).rect(abs(a[0]-b[0]),abs(a[1]-b[1]))
+    tool = wp.extrude(number(s["depth"]))
+    updated = obj.cut(tool) if s["op"]=="cut" else obj.union(tool)
+    require(updated.solids().size()==1 and updated.solids().val().isValid(), "Sketch must leave one valid solid")
+    require(abs(updated.solids().val().Volume()-obj.solids().val().Volume())>1e-6, "Sketch did not change the solid")
+    return updated
+
+
+def build(engine, program, params, sketches, frames=None):
     pc = engine == "parcad"
     require(pc or engine == "cadquery", "Choose parcad or cadquery")
     env = {name(k): number(v) for k, v in params.items()}
@@ -122,6 +163,13 @@ def build(engine, program, params):
             lines.append("const " + var + " = " + str(item) + ";")
             item = JSShape(var)
         env[key] = item
+        if frames is not None and key != "part" and len(frames)<12:
+            if pc and isinstance(item, JSShape):
+                Path("stage.js").write_text("\n".join(lines + ["return " + str(item) + ";"]), encoding="ascii")
+                run_pc("stage.js","--step","stage.step","--out","views","--size","128","--timeout","10")
+                snapshot(frames,key,cq.importers.importStep("stage.step"))
+            elif not pc:
+                snapshot(frames,key,item)
     obj = env.get("part")
     STEP.unlink(missing_ok=True)
     if pc:
@@ -130,6 +178,13 @@ def build(engine, program, params):
         run_pc("part.js", "--step", str(STEP), "--out", "views", "--size", "128", "--timeout", "20")
     else:
         require(isinstance(obj, cq.Workplane) and obj.solids().size() == 1, "Expected one solid named part")
+        cq.exporters.export(obj, str(STEP))
+    if sketches:
+        obj = cq.importers.importStep(str(STEP))
+        for i,s in enumerate(sketches):
+            if frames is not None:
+                snapshot(frames, "Base solid" if not i else "Sketch "+str(i), obj)
+            obj = apply_sketch(obj,s)
         cq.exporters.export(obj, str(STEP))
 
 
@@ -205,10 +260,15 @@ def check(solid, surfaces, report, c):
 
 def main(q):
     params, checks = q["parameters"], q["checks"]
+    sketches=q.get("sketches") or []
+    if q["action"]=="timeline":
+        frames=[]
+        build(q["engine"],q["program"],params,sketches,frames)
+        return dict(frames=frames)
     history, previous = [], {}
     for trial in range(5):
         if q["action"] != "inspect":
-            build(q["engine"], q["program"], params)
+            build(q["engine"], q["program"], params, sketches)
         solid, surfaces, report = measure()
         results = [check(solid, surfaces, report, c) for c in checks]
         history.append(dict(parameters=params.copy(), results=results))

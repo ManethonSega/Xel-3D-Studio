@@ -75,7 +75,7 @@ def check(codex, broken):
         assert found, "Xel is missing from the app-server tool list"
         tools=found["tools"]
         assert not found.get("toolsError"), found.get("toolsError")
-        assert {"show_plate","plate_job","plate_file","reopen_plate","save_revision","open_revision","project_list","design_model","design_asset"} <= set(tools)
+        assert {"show_plate","plate_job","plate_file","reopen_plate","save_revision","open_revision","project_list","design_model","design_asset","cad_part","cad_setup","open_studio"} <= set(tools)
         meta=tools["show_plate"]["_meta"]
         assert {e["type"] for e in meta["openai/ui"]["entrypoints"]}=={"global","thread"}
         assert any(r["uri"]==meta["ui"]["resourceUri"] and r["mimeType"]=="text/html;profile=mcp-app"

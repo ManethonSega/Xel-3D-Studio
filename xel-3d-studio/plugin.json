@@ -1,8 +1,8 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "xel-3d-studio",
-  "version": "0.8.0",
-  "description": "Design, inspect and correct parts with local ParCAD and CadQuery on Windows. Export STEP, STL and 3MF in ChatGPT. No AI API key needed.",
+  "version": "0.9.0",
+  "description": "Design with ParCAD and CadQuery, inspect and edit in Open3DBuilds, then export STEP, STL and 3MF inside ChatGPT on Windows. No AI API key needed.",
   "repository": "https://github.com/ManethonSega/Xel-3D-Studio",
   "extensions": {
     "com.openai": {

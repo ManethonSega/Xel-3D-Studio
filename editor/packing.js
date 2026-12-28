@@ -18,6 +18,7 @@ export async function download(m, name, bytes, ext) {
   check(caps.downloadFile, 'File downloads are unavailable in this host');
   const file = stem(m) + '-' + name + '-' + (await tag(bytes)) + '.' + ext;
   const mimeType = {
+    png: 'image/png',
     step: 'model/step',
     json: 'application/json',
     stl: 'model/stl',

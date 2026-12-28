@@ -328,7 +328,7 @@ export async function geometry(m) {
     }
     for (const face of g.userData.faces || [])
       if (face.first >= 0 && face.last < groups.length) groups.fill(face.first, face.first, face.last + 1);
-    return { xyz, groups, center: flat.boundingBox.getCenter(v()).toArray(), id: i };
+    return { xyz, groups, origin: mid.toArray(), center: flat.boundingBox.getCenter(v()).toArray(), id: i };
   });
 }
 // Always export the assembled model. View clipping and explosion are inspection only.

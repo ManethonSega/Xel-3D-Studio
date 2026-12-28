@@ -8,7 +8,7 @@ permissions:
 jobs:
   windows:
     runs-on: windows-latest
-    timeout-minutes: 24
+    timeout-minutes: 30
     env:
       PYTHONIOENCODING: utf-8
     steps:
@@ -42,6 +42,8 @@ jobs:
           python tests/view.py
       - name: Rebuild a checked part and verify exact STEP export in Edge
         run: python -u tests/view.py --cad
+      - name: Exercise embedded Open3DBuilds Studio and Canvas, pinned notes and CAD sketches
+        run: python -u tests/view.py --studio
       - name: Test full-size editing, revision parity and six geometry imports in Edge
         run: python tests/view.py --design
       - name: Verify printer space and material changes
@@ -61,5 +63,5 @@ jobs:
           python tests/geometry.py
       - uses: actions/upload-artifact@v4
         with:
-          name: Xel-3D-Studio-Run-6
+          name: Xel-3D-Studio-Run-7
           path: build/xel-3d-studio.zip

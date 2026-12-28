@@ -27,7 +27,16 @@ type reference struct {
 	Field   string   `json:"field,omitempty"`
 	Value   *float64 `json:"value,omitempty"`
 }
+type annotation struct {
+	Part   string    `json:"part"`
+	Point  []float64 `json:"point"`
+	Normal []float64 `json:"normal"`
+	Radius float64   `json:"radiusMm"`
+	Text   string    `json:"text"`
+}
 type model struct {
+	Pins []annotation `json:"pins,omitempty"`
+
 	CAD         *cadData        `json:"cad,omitempty"`
 	Split       *recipe         `json:"split,omitempty"`
 	Printer     *setup          `json:"printer,omitempty"`
@@ -61,7 +70,8 @@ func designSchema() M {
 		fields[k] = M{"type": "number", "minimum": 0, "maximum": 10000}
 	}
 	str := M{"type": "string"}
-	return M{"action": M{"type": "string", "enum": []string{"create", "open", "edit", "preview", "restore", "list", "setups", "fit"}},
+	vec := M{"type": "array", "items": M{"type": "number"}, "minItems": 3, "maxItems": 3}
+	return M{"pins": M{"type": "array", "maxItems": 64, "items": M{"type": "object", "properties": M{"point": vec, "normal": vec, "text": str, "part": str, "radiusMm": M{"type": "number"}}, "required": []string{"part", "point", "normal", "radiusMm", "text"}, "additionalProperties": false}}, "action": M{"type": "string", "enum": []string{"create", "open", "edit", "preview", "restore", "list", "setups", "fit"}},
 		"kind":  M{"type": "string", "enum": []string{"camera", "panel", "box", "profile", "solid", "mesh", "drawing", "surface"}},
 		"split": splitSchema(), "printer": setupSchema(), "setupId": str, "sizes": M{"type": "array", "items": M{"type": "array", "items": M{"type": "number"}, "minItems": 3, "maxItems": 3}},
 		"title": str, "project": str, "view": M{"type": "integer", "minimum": 1}, "measurement": M{"type": "number"}, "base": M{"type": "integer"}, "revision": M{"type": "integer"},
@@ -83,6 +93,19 @@ func unpack(x any, v any) error {
 	return d.Decode(v)
 }
 func (m model) validate(r *os.Root) error {
+	if len(m.Pins) > 64 {
+		return invalid
+	}
+	for _, p := range m.Pins {
+		if len(p.Point) != 3 || len(p.Normal) != 3 || len(p.Part) > 10 || !strings.HasPrefix(p.Part, "P") || strings.Trim(p.Part[1:], "0123456789") != "" || len(p.Part) < 2 || len(p.Text) > 3200 || strings.TrimSpace(p.Text) == "" || p.Radius < 0 || p.Radius > 10000 {
+			return invalid
+		}
+		for i, x := range p.Point {
+			if x < -1000000 || x > 1000000 || p.Normal[i] < -1 || p.Normal[i] > 1 {
+				return invalid
+			}
+		}
+	}
 	if m.CAD != nil {
 		var actual dims
 		if m.Kind != "solid" || m.Format != "step" || unpack(m.CAD.Report["dimensions"], &actual) != nil || len(actual) != 3 {
@@ -316,6 +339,7 @@ func modelWithCAD(a M, cad *cadData, asset string) (M, error) {
 	}
 	defer r.Close()
 	var q struct {
+		Pins                                                         []annotation
 		Split                                                        M
 		Printer                                                      M
 		SetupId                                                      string
@@ -400,6 +424,7 @@ func modelWithCAD(a M, cad *cadData, asset string) (M, error) {
 		}
 	}
 	if q.Action != "open" {
+		oldDims, _ := json.Marshal(m.Dimensions)
 		original, _ := json.Marshal([]any{m.Dimensions, m.Protected})
 		if cad != nil {
 			if m.Revision > 0 {
@@ -464,6 +489,16 @@ func modelWithCAD(a M, cad *cadData, asset string) (M, error) {
 				m.Invalidated = true
 			}
 			m.Printer = &s
+		}
+		newDims, _ := json.Marshal(m.Dimensions)
+		if cad != nil || !bytes.Equal(oldDims, newDims) {
+			m.Pins = nil
+		}
+		if q.Pins != nil {
+			if q.Action != "edit" || !bytes.Equal(oldDims, newDims) {
+				return nil, invalid
+			}
+			m.Pins = q.Pins
 		}
 		after, _ := json.Marshal([]any{m.Dimensions, m.Protected})
 		if e = m.setSplit(q.Split, !bytes.Equal(original, after)); e != nil {

@@ -1,3 +1,4 @@
+import { openStudio, closeStudio } from './open3d/bridge.js';
 import { planner } from './planner.js';
 import { plates } from './plates.js';
 import { download } from './packing.js';
@@ -124,6 +125,7 @@ function context() {
     kind: current.kind,
     dimensions: current.dimensions,
     parameters: current.cad?.parameters,
+    surfaceNotes: current.pins,
     protected: current.protected,
     selected: face,
     views: current.views.map((v, i) => [i + 1, v.caption, v.field, v.value]),
@@ -323,6 +325,7 @@ async function show(m, retain = false) {
     (parts.length === 1 ? ' body' : ' bodies') +
     (m.format ? ' · ' + m.format.toUpperCase() : '');
   showCAD(m);
+  el('inspectBuilds').hidden = !m.split;
   el('dims').replaceChildren();
   select('');
   for (const k of ['width', 'depth', 'height', 'wall', 'hole', 'pivot', 'clearance', 'inset']) {
@@ -513,9 +516,33 @@ panel.addEventListener('input', (e) => {
   if (e.target.closest('#splitLab') && id !== 'cutExplode') status('Split draft · Check sections and save');
 });
 
+async function enterStudio(mode = 'studio') {
+  guard();
+  const split = mode === 'sections' ? splitPanel.result() : null;
+  if (mode === 'sections') check(current.split && split, 'Check and save the split first.');
+  if (mode === 'timeline') status('Generating a local replay…');
+  await openStudio(current, parts, split, mode, {
+    open: enterStudio,
+    show,
+    edit: request,
+    leave(target) {
+      changeTab(target === 'history' ? 'design' : target);
+      if (target === 'history') {
+        el('historyDesign').open = true;
+        el('past').focus();
+      }
+      status('Saved locally · R' + current.revision);
+      if (target === 'design') el('openBuilds').focus({ preventScroll: true });
+    },
+  });
+}
+btn('openBuilds', () => enterStudio());
+btn('inspectBuilds', () => enterStudio('sections'));
 window.openDesign = task(async (m) => {
   guard();
+  closeStudio();
   await show(m);
+  if (m.studioMode) await enterStudio(m.studioMode);
 });
 el('plateMode').onclick = () => mode(false);
 btn('designMode', async () => {

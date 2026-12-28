@@ -19,6 +19,8 @@ import (
 var worker []byte
 
 type cadData struct {
+	Sketches []M `json:"sketches,omitempty"`
+
 	Engine     string `json:"engine"`
 	Program    string `json:"program"`
 	Parameters dims   `json:"parameters"`
@@ -35,7 +37,8 @@ func cadSchema() M {
 		"metric": M{"enum": []string{"width", "depth", "height", "volume", "bore", "empty", "stock"}, "type": "string"},
 		"target": n, "tolerance": n, "adjust": s, "min": n, "max": n, "gain": n,
 		"axis": M{"type": "string", "enum": []string{"x", "y", "z"}}, "center": vector(2), "wall": n, "span": vector(2), "corner": vector(3), "size": vector(3)}}
-	return M{"action": M{"type": "string", "enum": []string{"build", "preview", "correct", "inspect"}},
+	sketch := M{"type": "object", "additionalProperties": false, "required": []string{"part", "plane", "kind", "op", "points", "offset", "depth"}, "properties": M{"part": s, "plane": s, "kind": s, "op": s, "points": M{"type": "array", "items": vector(2), "maxItems": 128}, "offset": n, "depth": n}}
+	return M{"sketches": M{"type": "array", "maxItems": 24, "items": sketch}, "action": M{"type": "string", "enum": []string{"build", "preview", "correct", "inspect"}},
 		"project": s, "base": M{"type": "integer"}, "title": s, "engine": M{"type": "string", "enum": []string{"cadquery", "parcad"}},
 		"program":    M{"type": "string", "description": "One assignment per line, ending with part. Example: part = cq.Workplane('XY').box(w,30,6).faces('>Z').workplane().hole(d) or part = box(w,30,6).cut(cylinder(d/2,20))"},
 		"parameters": M{"type": "object", "additionalProperties": n}, "checks": M{"type": "array", "minItems": 1, "maxItems": 24, "items": check}}
@@ -59,7 +62,7 @@ func runCAD(eng engines, action string, c *cadData, source []byte) (M, []byte, e
 	if e = os.WriteFile(filepath.Join(dir, "worker.py"), worker, 0600); e != nil {
 		return nil, nil, e
 	}
-	payload, e := json.Marshal(M{"action": action, "engine": c.Engine, "program": c.Program, "parameters": c.Parameters, "checks": c.Checks})
+	payload, e := json.Marshal(M{"action": action, "engine": c.Engine, "program": c.Program, "parameters": c.Parameters, "checks": c.Checks, "sketches": c.Sketches})
 	if e != nil || len(payload) > 32000 {
 		return nil, nil, invalid
 	}
@@ -106,6 +109,7 @@ func cadCall(a M) (M, error) {
 	var q struct {
 		Action, Project, Title, Engine, Program string
 		Base                                    int
+		Sketches                                []M
 		Parameters                              dims
 		Checks                                  []M
 	}
@@ -136,7 +140,7 @@ func cadCall(a M) (M, error) {
 		}
 		c = *m.CAD
 		if q.Action == "inspect" {
-			if q.Program != "" || q.Engine != "" || q.Parameters != nil || q.Title != "" {
+			if q.Program != "" || q.Engine != "" || q.Parameters != nil || q.Title != "" || q.Sketches != nil {
 				return nil, invalid
 			}
 			source, e = readAsset(r, m.Asset)
@@ -164,6 +168,12 @@ func cadCall(a M) (M, error) {
 	}
 	for k, v := range q.Parameters {
 		c.Parameters[k] = v
+	}
+	if q.Sketches != nil {
+		c.Sketches = q.Sketches
+	}
+	if len(c.Sketches) > 24 {
+		return nil, invalid
 	}
 	if q.Checks != nil {
 		c.Checks = q.Checks
@@ -209,4 +219,36 @@ func cadCall(a M) (M, error) {
 	result["base"] = data["base"]
 	m["content"] = cadResult(result)["content"]
 	return m, nil
+}
+
+// Intermediate meshes stay in the app-only tool. No project or checked STEP changes.
+func timeline(a M) (M, error) {
+	var q struct {
+		Timeline string
+		Revision int
+	}
+	if unpack(a, &q) != nil || q.Revision < 1 {
+		return nil, invalid
+	}
+	r, e := designRoot()
+	if e != nil {
+		return nil, e
+	}
+	defer r.Close()
+	m, e := loadModel(r, q.Timeline, q.Revision)
+	if e != nil {
+		return nil, e
+	}
+	if m.CAD == nil {
+		return nil, invalid
+	}
+	eng, e := installed()
+	if e != nil {
+		return nil, e
+	}
+	result, _, e := runCAD(eng, "timeline", m.CAD, nil)
+	if e != nil {
+		return nil, e
+	}
+	return M{"_meta": result, "content": []M{{"type": "text", "text": "Local geometry replay"}}}, nil
 }

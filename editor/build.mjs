@@ -4,6 +4,7 @@ import { gzipSync } from 'node:zlib';
 const dir = 'node_modules/occt-import-js/dist/';
 const script = readFileSync(dir + 'occt-import-js.js', 'utf8').replaceAll('\r\n', '\n');
 await build({
+  loader: { '.html': 'text', '.css': 'text' },
   entryPoints: ['index.js'],
   bundle: true,
   external: ['module'],
@@ -14,14 +15,16 @@ await build({
   banner: { js: script },
   outfile: '../native/bundle.gen.js',
 });
-if (/<\/script/i.test(readFileSync('../native/bundle.gen.js', 'utf8')))
-  throw Error('Unsafe script boundary');
+if (/<\/script/i.test(readFileSync('../native/bundle.gen.js', 'utf8'))) throw Error('Unsafe script boundary');
 writeFileSync('../build/occt.wasm.gz', gzipSync(readFileSync(dir + 'occt-import-js.wasm'), { level: 9 }));
 writeFileSync(
   '../build/sections.wasm.gz',
   gzipSync(readFileSync('node_modules/manifold-3d/manifold.wasm'), { level: 9 }),
 );
 const notices = [
+  readFileSync('open3d/NOTICE', 'utf8'),
+  readFileSync('open3d/THIRD_PARTY_NOTICES.md', 'utf8'),
+  readFileSync('open3d/LICENSE', 'utf8'),
   'Manifold 3.3.2, Apache-2.0. https://github.com/elalish/manifold',
   'Local editor components. See editor/package-lock.json for exact dependency versions.',
   'occt-import-js 0.0.23 and Open CASCADE are distributed under their respective LGPL terms.',
@@ -32,6 +35,7 @@ const notices = [
 for (const file of [
   'manifold-3d/LICENSE',
   'three/LICENSE',
+  'cannon-es/LICENSE',
   'fflate/LICENSE',
   'dxf-parser/LICENSE',
   'loglevel/LICENSE-MIT',

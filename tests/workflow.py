@@ -81,13 +81,13 @@ class Server:
 
 def workflow(s):
     tools = s.request("tools/list", {})["tools"]
-    assert {t["name"] for t in tools} == {"show_plate","plate_job","plate_file","reopen_plate","open_revision","save_revision","project_list","design_model","design_asset","cad_part","cad_setup"}
+    assert {t["name"] for t in tools} == {"show_plate","plate_job","plate_file","reopen_plate","open_revision","save_revision","project_list","design_model","design_asset","cad_part","cad_setup","open_studio"}
     uri = next(t for t in tools if t["name"]=="show_plate")["_meta"]["ui"]["resourceUri"]
     entry = next(t for t in tools if t["name"]=="show_plate")["_meta"]["openai/ui"]
     assert {e["type"] for e in entry["entrypoints"]}=={"thread","global"}
     discover = s.request("server/discover",{})
     assert discover["resultType"]=="complete" and "2026-07-28" in discover["supportedVersions"]
-    assert discover["_meta"]["io.modelcontextprotocol/serverInfo"]["version"]=="0.8.0"
+    assert discover["_meta"]["io.modelcontextprotocol/serverInfo"]["version"]=="0.9.0"
     view = s.request("resources/read", {"uri":uri})["contents"][0]
     assert view["mimeType"] == "text/html;profile=mcp-app" and "ui/initialize" in view["text"]
     s.call("show_plate", bad=True, diameter=41)
