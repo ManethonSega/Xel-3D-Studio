@@ -5,7 +5,7 @@
 
 # Xel 3D Studio
 
-**Mechanical Design · Version 0.13.0 · ChatGPT Desktop on Windows x64**
+**Mechanical Design · Version 0.14.0 · ChatGPT Desktop on Windows x64**
 
 Design at full size, check fit, estimate component stress and deflection, reinforce a part, split a model and arrange compatible pieces on multiple plates. CAD computation, files and project history stay on the PC. Xel requires **no additional AI subscription or API key**, CAD installation, external viewer or Xel cloud server. ChatGPT's ordinary plan limits still apply.
 
@@ -14,6 +14,7 @@ Design at full size, check fit, estimate component stress and deflection, reinfo
 | Control | What it does |
 |---|---|
 | **Design → Open Studio** | Inspect the current model in the interactive 3D workspace. |
+| **[Test → DfAM](#reduce-supports-before-printing)** | Reshape a part for printing, compare support and filament, then download the checked plates. |
 | **Test → Structure** | Apply a load to a checked CAD solid or one assembly component. Compare stress, deflection and the first positive buckling mode. |
 | **Automatic reinforcement** | Compare permitted sizes against a saved study. Save the best qualifying change as a new revision. |
 | **Print feedback** | Attach an observation, measured deviation and optional image to the printed revision. |
@@ -22,6 +23,40 @@ Design at full size, check fit, estimate component stress and deflection, reinfo
 | **About → Open-source licenses** | Read the bundled license texts and contributor credits without a network connection. About also shows your installed version. |
 
 The same Xel mark identifies the plugin, calibration panel, design workspace, Studio and Replay. Narrow headers keep the mark visible and make room for the controls. Both [standard](xel-3d-studio/assets/xel.svg) and [dark background](xel-3d-studio/assets/xel-dark.svg) icons are included in the plugin. Existing projects keep their IDs and revision history.
+
+## Reduce supports before printing
+
+Open the latest revision of a speedster, a self-centering vise or a checked single CAD solid in **Studio → Test → DfAM**. DfAM means design for additive manufacturing. You can also ask Xel in chat.
+
+> Prepare my self-centering vise for printing. Compare support volume and total filament against the original. Keep both jaws synchronized, check the exported threads and show me any remaining bridge warnings.
+
+1. Choose a layer height, first-layer compensation and the longest unsupported bridge you have tested on your printer. Xel reads nozzle diameter and overhang angle from the printer profile. The 22 mm bridge default is an example, not a measured printer capability.
+2. On the vise or car, choose **Slice & save revision**. Xel rebuilds the geometry, checks the mechanism, then slices the previous and proposed plates with the same settings. If the comparison passes, the new revision opens with the results. The old one stays accessible.
+3. On a single solid, choose **Compare slices**. **Allow a bonded cut** adds two-piece alternatives to the comparison. The CAD revision stays intact. The optional cut produces flat faces that need adhesive. It does not design or qualify a structural joint.
+4. Choose **Manufacturing ZIP** in the DfAM panel. Review the STEP geometry, STL meshes, 3MF plates, `Report.json` and `Xel.ini`. The 3MFs contain geometry. The INI records comparison settings. Use a matching printer and material profile before manufacturing. No G-code leaves the trial and Xel sends nothing to a printer.
+
+![Xel compares support for the speedster and displays the bridge span, bearing checks and warnings](docs/screenshots/DfAM-car.png)
+
+![Xel compares vise support and displays measured flank angle and thread depth](docs/screenshots/DfAM-vise.png)
+
+### What changes in the design
+
+| Feature | How Xel uses it |
+|---|---|
+| 1. Horizontal holes | Choose teardrop or diamond roofs on the car. Both keep the circular clearance envelope. CadQuery recipes can cut either shape using `printHole`. |
+| 2. Chamfers and slopes | The car gains chamfered sides, sloped bumpers and a roof that lies flat on the plate. |
+| 3. Bridge limits | Xel changes the chassis and wheel widths while retaining overall width. It rejects car limits below 18 mm. `printArch` limits the flat top of an opening by adding sloped shoulders. |
+| 4. Printable threads | Xel adjusts the screw and both jaw profiles together. It checks engagement, clearance, opposite leads and flank angles on the exported mesh. Replace the three parts as a set. |
+| 5. Reinforcement | The car uses angled window braces and a centre pillar. A recipe can add a `printGusset` rib, with rise checked against the permitted angle. Use **Structure** to reassess changed parts under load. |
+| 6. Moving clearances | Both axle sweeps and axial retention are checked. The wheels stay grouped with the chassis. Xel checks generated support paths for intrusion into the bearings. |
+| 7. Elephant foot | The slicer compensates the first layer by the chosen amount. Changing this setting leaves the STEP dimensions intact. |
+| 8. Orientation | Xel scores eligible axis-aligned rotations for contact, overhangs, height, load direction and finish. The load axis discourages tension across layers. The finish face discourages bed contact. Threaded parts and the captive car have restricted orientations. |
+| 9. Splitting | For a single solid, Xel can compare bonded cuts halfway along X, Y and Z with whole-part orientations. It skips unsuitable cuts and never splits a captive mechanism. |
+| 10. Slicer verification | PrusaSlicer runs locally on the generated plates. Xel counts support and interface extrusion, compares total extruded filament with the slicer's own figure and flags long bridge moves. |
+
+This workflow covers the two named mechanisms and checked single solids. Xel does not infer the function of every surface on an arbitrary mesh. Orientation scores are preferences, not a layer-strength calculation. Use a rectangular bed with margin and spacing up to 5 mm, no exclusions, additional allowances or per-piece overrides, and an unmarked revision. Xel refuses unsupported setups to preserve the existing constraints.
+
+The first slice downloads the [portable Windows build of PrusaSlicer 2.8.1](https://github.com/prusa3d/PrusaSlicer/releases/tag/version_2.8.1) from Prusa Research, about 84 MB in addition to the CAD engines. Xel verifies the archive size and SHA-256, extracts the original distribution locally and runs its console program with an isolated profile. No separate installation, account, API key or extra AI subscription is required. See the [upstream source and license](https://github.com/prusa3d/PrusaSlicer/tree/version_2.8.1) and [Xel downloader](native/engines.go).
 
 ## Improve a design with Xel
 
@@ -63,7 +98,7 @@ In a fresh Windows chat with Xel selected, try either request.
 
 To create it from the panel, select **File → New design → Print-in-place car → Create**. New cars use the [toy speedster](native/car.py) with a rounded cabin, side windows, a short hood, raised lamps, a smiling grille and recessed wheel rims. Studio colours help distinguish details. The print group contains a chassis and two captive axles, each with a fixed pair of wheels. Xel checks each full rotation by swept volume and checks axial capture in both directions. The nominal envelope is **90.8 × 41.6 × 29.74 mm**. Existing classic cars keep their shape. The export retains the Rover filename.
 
-Use **Export → Manufacturing ZIP**. Keep the grouped `Plates/Print-in-place.3mf` or combined `STL/Rover.stl` roof down at 100%. Do not auto-arrange the shells. Check the 25.6 mm axle bridges in the slicer and keep supports and brim out of the 0.70 mm radial and 0.80 mm side gaps. The entire group must fit one plate. Verify free motion after cooling. This prototype has no physical print, durability or child safety qualification.
+Use **Export → Manufacturing ZIP**. Keep the grouped `Plates/Print-in-place.3mf` or combined `STL/Rover.stl` roof down at 100%. Do not auto-arrange the shells. Check the 25.6 mm axle bridges on the original (22 mm in the default DfAM revision) in the slicer and keep supports and brim out of the 0.70 mm radial and 0.80 mm side gaps. The entire group must fit one plate. Verify free motion after cooling. This prototype has no physical print, durability or child safety qualification.
 
 ## Build and test a self-centering vise
 
@@ -276,6 +311,35 @@ These layouts are controlled examples. The plugin records the material and load 
 - Each full-size design revision can have a local plate job. The plugin publishes checksummed checkpoints using hard links on the local filesystem. Use a project location supporting hard links, such as a local NTFS volume. Reopening verifies geometry identity and placements. A stale panel cannot replace a newer checkpoint. Keep the entire Designs directory when backing up mixed jobs.
 
 ## Verification
+
+### Run 11
+
+[Tested source](https://github.com/ManethonSega/Xel-3D-Studio/commit/d1451ce73cf88accea0db249fbe4c23be5bdb3dd) · [Windows workflow](https://github.com/ManethonSega/Xel-3D-Studio/actions/runs/52356990966) · [DfAM acceptance tests](tests/dfam_check.py) · [Slicing and orientation](native/dfam.py)
+
+Xel generated each reference design, built the alternative geometry and sliced the actual plates. These are results from the Windows run. Support volume counts extruded support and support interface material. Total filament includes the model.
+
+| Test | Support before → after, mm³ | Support saved | Total filament before → after, m |
+|---|---:|---:|---:|
+| Self-centering vise | 4,969.74 → 1,519.49 | 69.43% | 56.35 → 59.14 |
+| Print-in-place speedster | 3,969.89 → 984.24 | 75.21% | 13.78 → 13.58 |
+| Flanged column, optional bonded cut | 2,477.40 → 0 | 100% | 3.21 → 3.30 |
+
+**Less support can use more filament.** The vise used about 2.79 m more overall. Both mechanisms still need some support. The longest bridge moves were 52.46 mm on the vise and 49.51 mm on the car. A bridge extrusion can cross internal infill. Inspect those layers before printing, even though the redesigned axle span meets the 22 mm target.
+
+- **Vise.** Xel checked 36 component pairs, 113 jaw openings and 15,621,120 thread samples. The matching screw and jaw depth is 1.32 mm. Maximum screw flank angle measured from vertical was 34.607°. Minimum radial gap was 0.471 mm, with 3.30 mm end clearance. The plate includes two alignment gauges in addition to nine parts.
+- **Car.** Both axles turned through 360° in the swept-volume check. Radial and side clearances were 0.70 and 0.80 mm. There were zero generated support paths through the bearing regions. Xel rejected a 12 mm bridge limit without changing the saved design. In a separate local trial, diamond openings and a 20 mm bridge limit reduced support by 72.41%. The car stayed in one print group.
+- **Column.** Turning the whole part reduced support to 862.57 mm³. Permitting a bonded two-piece cut eliminated support in this profile. Xel kept the original solid at revision 1. The viewport below shows the source. The downloaded plate contains the two oriented halves.
+- **Feature sample.** A separate Xel recipe built a wall with a teardrop hole, diamond hole, 20 mm opening with a 6 mm flat bridge, and a sloped gusset. Additional local trials changed load and finish preferences on a block and rejected invalid layer, compensation, axis and span settings.
+
+![The source column and support comparison for the bonded alternative in the local test panel](docs/screenshots/DfAM-part.png)
+
+**Comparison settings.** PrusaSlicer 2.8.1, 220 × 220 × 250 mm rectangular volume, 0.4 mm nozzle, 1.75 mm filament, 0.2 mm layers, 0.15 mm elephant-foot compensation, 45° threshold, three perimeters and 15% infill. Both versions use automatic snug support. The car uses build-plate-only supports to avoid trapping material. Changing the slicer, printer or material settings can change the result.
+
+**Reproduction.** Follow the [Windows workflow](.github/workflows/run0.yml). After building, run `python tests/workflow.py` and `python -u tests/view.py --dfam` with Playwright, Edge and lib3mf 2.5.0. The suite drives Xel through a simulated chat host. It checks revision isolation, mechanism controls, narrow layout, download hashes, strict 3MF import, mesh orientation and closure. The workflow saves reports, comparison profiles, manufacturing files and screenshots as `Xel-DfAM-evidence`. On Linux the development harness uses `XEL_TEST_PARCAD`, `XEL_TEST_CHROMIUM` and `XEL_TEST_SLICER` for executable paths.
+
+Both Windows jobs passed all 41 workflow steps, including setup and packaging. An independent check reopened the exported STEP files, compared the combined volume with the individual solids and checked each 3MF mesh with lib3mf. The Windows tests cover the packaged worker and embedded UI in Edge. They do not establish behavior in a particular signed-in ChatGPT session. No part was physically printed, load-tested or qualified for child use. Repeat the structural study after changing geometry.
+
+Windows executable SHA-256 for 0.14.0 is `2cdf5a9f9fff30a6bed9bfddc0c5ba46e7fc1b2000edca2c83f594dc1fc93296`.
 
 ### Run 10
 
@@ -494,6 +558,7 @@ Xel 3D Studio is one interactive plugin for **ChatGPT Desktop on Windows**. The 
 | [CadQuery 2.7.0](https://pypi.org/project/cadquery/2.7.0/) | Workplane modelling, STEP validation and geometric gauges | Integrated private Python runtime and pinned wheels. |
 | [Open3DBuilds](https://github.com/limin112/Open3DBuilds/tree/1086cc4c4dc6f7a3936d0eb2235c5d1f3f8c191e) | Studio and Canvas, selection, measurements, sketches, sections and replay | Integrated locally. Xel retains project storage, CAD checks, printer settings and plate exports. |
 | [scikit-fem 12.0.2](https://pypi.org/project/scikit-fem/12.0.2/) and [SciPy 1.17.0](https://pypi.org/project/scipy/1.17.0/) | Local finite elements, sparse factorization and eigenvalue analysis | Pinned wheels with upstream license files. No system solver installation. |
+| [PrusaSlicer 2.8.1](https://github.com/prusa3d/PrusaSlicer/tree/version_2.8.1) | Verify support volumes, material use, bridges and bearing access on generated plates. | Unmodified local command-line slicer downloaded on first comparison. |
 | [CLI-CAD](https://github.com/andrewimm/cli-cad/tree/4189adae221d898b20d20b4332011723e11a311f) | Local load cases, static analysis, refinement and diagnostic plots | Adapt the calculations to run locally without requiring a separate installation. Add a separate buckling study. |
 | [Aircad plugin](https://github.com/aircadinc/aircad-plugin/tree/ac721455d457fcd2356e557904989e5336487701) | Draft review, repeatable commands and dimensioned drawings | Reimplement the needed operations locally. Its public connector does not include the hosted CAD engine. |
 
@@ -548,7 +613,8 @@ The runs proceed in order. Each finishes with one integrated demonstration, a sh
 | 8 | Mechanical verification and motion | 6, 7 |
 | 9 | Stress, displacement and buckling | 6, 8 |
 | 10 | Automatic reinforcement, joint fit, packing and print feedback | 6 through 9 |
-| Later | Drawings, packaging and physical qualification | 6 through 10 |
+| 11 | Print-aware geometry, orientation, support reduction and real slicer verification | 6 through 10 |
+| Later | Drawings, packaging and physical qualification | 6 through 11 |
 
 ### Run 0. Prove the desktop workflow and cost boundary
 
@@ -613,6 +679,10 @@ Implemented in 0.12.0 for linear component screening. [Run 9 results and limitat
 ### Run 10. Improve designs and incorporate print feedback
 
 Implemented in 0.13.0. [Run 10 verification](#run-10) covers the self-centering vise, print-in-place toy car, failing ribbed bracket, infeasible constraints, seam repair and print observations. Search is bounded by the mechanism templates or explicitly permitted CAD parameter values. It cannot infer arbitrary reinforcement geometry from a mesh or validate a physical print.
+
+### Run 11. Design for additive manufacturing
+
+Implemented in 0.14.0. [Run 11 verification](#run-11) compares support material and total filament for a self-centering vise, a print-in-place car and a flanged column.
 
 ### Later. Deliver a reproducible build package
 
