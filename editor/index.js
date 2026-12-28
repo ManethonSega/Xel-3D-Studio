@@ -577,9 +577,9 @@ btn('designMode', async () => {
 });
 btn('createModel', async () => {
   const kind = el('typePick').value;
-  if (kind === 'vise' || kind === 'car') {
+  if (['vise','car','iris','transmission'].includes(kind)) {
     guard();
-    const m = await buildMechanism(status, { kind });
+    const m = await buildMechanism(status, kind==='transmission'?{kind,ratio:4,direct:true,backstop:true,terminal:'drum'}:{kind});
     await show(m);
     return enterStudio();
   }

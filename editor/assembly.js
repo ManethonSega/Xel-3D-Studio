@@ -44,17 +44,23 @@ export function bindMechanism(report, assembly) {
     p.label = found.name;
     p.motion = assembly.motions[found.name] || {};
     p.volume = found.volume;
-    p.color =
+    p.color = assembly.colors?.[found.name] ?? (
       found.name.endsWith('Axle') ? '#304756' : found.name==='Chassis' ? '#e87936' : found.name === 'Wheel' || found.name.endsWith('Pad')
         ? '#f48932'
         : found.name === 'Screw'
           ? '#9caeb8'
           : found.name.endsWith('Jaw')
             ? '#248683'
-            : '#36566b';
+            : '#36566b');
   }
   report.mechanism = assembly;
   report.driver = assembly.driver;
+  if (assembly.iris || assembly.train) {
+    report.view = assembly.iris ? [0,-0.04,1] : [0.82,-1.34,1.58];
+    report.checks = [];
+    report.summary = assembly.iris ? 'Turn the outer ring to drive the leaves.' : 'Input, carrier and gear mesh';
+    return;
+  }
   report.notes = [assembly.limits];
   report.summary = assembly.printInPlace
     ? 'Two captive wheel pairs. Drag Wheel rotation or press Play. Print the complete car roof down.'

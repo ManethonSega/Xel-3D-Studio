@@ -14,7 +14,7 @@ import (
 	"time"
 )
 
-//go:embed assembly.py mechanics.py vise.py manufacture.py car.py dfam.py
+//go:embed assembly.py mechanics.py vise.py manufacture.py car.py dfam.py transmission.py gears.py linkage.py iris.py
 var assemblyFiles embed.FS
 
 func assemblySchema() M {
@@ -24,8 +24,9 @@ func assemblySchema() M {
 	props := M{"name": str, "project": str, "revision": M{"type": "integer", "minimum": 1}, "offset": vec(3), "rotation": vec(4), "insert": M{"type": "string", "enum": []string{"+X", "-X", "+Y", "-Y", "+Z", "-Z"}}}
 	return M{
 		"action":  M{"type": "string", "enum": []string{"build", "correct", "test", "prepare", "status", "open"}},
-		"kind":    M{"type": "string", "enum": []string{"vise", "custom", "car"}},
+		"kind":    M{"type": "string", "enum": []string{"vise", "custom", "car", "transmission", "iris"}},
 		"project": str, "base": M{"type": "integer", "minimum": 1}, "title": str, "job": str,
+		"ratio": num, "terminal": M{"type": "string", "enum": []string{"drum", "flange"}}, "direct": M{"type": "boolean"}, "backstop": M{"type": "boolean"}, "pull": num, "radius": num, "modulus": num, "allowable": num, "efficiency": num, "diameter": num, "backlash": num, "aperture": num, "blades": M{"type": "integer", "enum": []int{6, 8, 10}},
 		"components": M{"type": "array", "minItems": 2, "maxItems": 12, "items": M{"type": "object", "properties": props, "additionalProperties": false, "required": []string{"name", "project", "revision"}}},
 		"sequence":   M{"type": "array", "maxItems": 12, "items": str}, "bed": vec(3), "tolerance": num,
 		"layer": num, "bridgeLimit": num, "foot": num, "segment": M{"type": "boolean"},
@@ -134,6 +135,14 @@ func assembleVariant(args M, trial *variant) (M, error) {
 		} else {
 			spec, ok = m.Mechanism["spec"].(M)
 		}
+		if spec["kind"] == "iris" || spec["kind"] == "transmission" {
+			if prepare {
+				return nil, errors.New("Plates are already sliced. Rebuild with correct and your saved revision.")
+			}
+			if len(m.Pins) > 0 || m.Split != nil {
+				return nil, errors.New("Rebuild an unmarked revision")
+			}
+		}
 		if prepare || spec["process"] != nil {
 			if len(m.Pins) > 0 || m.Split != nil || len(m.Protected) > 0 {
 				return nil, errors.New("Use a full unmarked revision. Existing pins, cuts and protected regions are kept.")
@@ -144,6 +153,12 @@ func assembleVariant(args M, trial *variant) (M, error) {
 			}
 			if pr.Shape != "rectangle" || pr.Margin > 5 || pr.Spacing > 5 || len(pr.Exclude) > 0 || pr.Brim+pr.Raft+pr.Support > 0 || len(pr.Pieces) > 0 {
 				return nil, errors.New("Use a rectangular profile with up to 5 mm margin and spacing, no exclusions, individual overrides or extra print allowances")
+			}
+			if (spec["kind"] == "iris" || spec["kind"] == "transmission") && m.Printer != nil {
+				spec["process"].(M)["nozzle"] = pr.Nozzle
+				if pr.Overhang != nil {
+					spec["process"].(M)["overhang"] = *pr.Overhang
+				}
 			}
 			if prepare {
 				opts := M{"nozzle": pr.Nozzle, "layer": .2, "foot": .15, "overhang": 45, "bridgeLimit": 22, "hole": "teardrop", "finish": "none", "loadAxis": "none", "segment": false}
@@ -189,7 +204,22 @@ func assembleVariant(args M, trial *variant) (M, error) {
 		return nil, e
 	}
 	defer os.RemoveAll(dir)
-	if spec["kind"] == "custom" {
+	if spec["kind"] == "transmission" || spec["kind"] == "iris" {
+		if project == "" {
+			for _, k := range []string{"lead", "clearance", "maximum", "indexError", "sequence", "relief"} {
+				delete(spec, k)
+			}
+			spec["process"] = M{"nozzle": .4, "layer": .2, "foot": .15, "overhang": 45, "bridgeLimit": 22, "hole": "teardrop", "finish": "none", "loadAxis": "none", "segment": false}
+		}
+		if title == "" {
+			title = "Planetary transmission"
+			if spec["kind"] == "iris" {
+				title = "Mechanical iris"
+			} else if spec["terminal"] == "drum" {
+				title = "Planetary winch"
+			}
+		}
+	} else if spec["kind"] == "custom" {
 		var items []map[string]any
 		if unpack(spec["components"], &items) != nil || len(items) < 2 || len(items) > 12 {
 			return nil, invalid
@@ -266,7 +296,7 @@ func assembleVariant(args M, trial *variant) (M, error) {
 			if err = os.WriteFile(filepath.Join(dir, "input.step"), b, 0600); err != nil {
 				return nil, err
 			}
-		} else {
+		} else if spec["kind"] != "iris" && spec["kind"] != "transmission" {
 			var ids []string
 			if unpack(source.Mechanism["archive"], &ids) != nil {
 				return nil, invalid

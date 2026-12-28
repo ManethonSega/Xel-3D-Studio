@@ -18,7 +18,7 @@ import vise, car, dfam
 
 
 def validate(q):
-    require(q["kind"] in ("vise", "custom", "car"), "Select vise, car or custom")
+    require(q["kind"] in ("vise", "custom", "car", "transmission", "iris"), "Unknown mechanism")
 
     def valid(v, a, b):
         return type(v) in (float, int) and math.isfinite(v) and a <= v <= b
@@ -27,6 +27,27 @@ def validate(q):
         len(q["bed"]) == 3 and all(valid(v, 10, 5000) for v in q["bed"]), "Specify XYZ bed dimensions"
     )
     require(valid(q["tolerance"], 0, 1), "Specify a per-surface tolerance of 0 to 1 mm")
+    if q["kind"] in ("transmission", "iris"):
+        keys = {"kind", "process", "tolerance", "bed"}
+        keys.update(
+            {"aperture", "blades"}
+            if q["kind"] == "iris"
+            else {
+                "terminal",
+                "ratio",
+                "diameter",
+                "backlash",
+                "direct",
+                "backstop",
+                "pull",
+                "radius",
+                "modulus",
+                "allowable",
+                "efficiency",
+            }
+        )
+        require(set(q) <= keys, "Choose inputs for this mechanism only")
+        return
     if q["kind"] == "vise":
         require(not q.get("components"), "Use custom to assemble saved CAD parts")
         require(
@@ -120,7 +141,12 @@ def run(q, auto):
             "Keep verified mechanisms together. Only split a standalone checked CAD solid.",
         )
     is_vise = q["kind"] == "vise"
-    if q["kind"] == "car":
+    drive = q["kind"] in ("transmission", "iris")
+    if drive:
+        import iris, transmission
+
+        parts, report = (iris if q["kind"] == "iris" else transmission).design(q, auto)
+    elif q["kind"] == "car":
         parts, report = car.design(q, auto)
     elif is_vise:
         parts, spacer, q, trace = vise.design(q, auto)
@@ -144,7 +170,7 @@ def run(q, auto):
         if q["kind"] == "car":
             continue
         if process:
-            allowed = None
+            allowed = ["+Z", "-Z"] if drive else None
             if is_vise:
                 if name in ("RightJaw", "LeftJaw", "Screw"):
                     # Preserve jaw guide soles and orient threads axially.
@@ -152,6 +178,14 @@ def run(q, auto):
                 elif name == "Wheel":
                     allowed = ["-X", "+X"]
             best, options[name] = dfam.fit_candidates(t, q, allowed)
+            if drive:
+                # Keep the flat spur faces, leaf surfaces and spring plane horizontal.
+                # Minimise exposed area, then favour the broadest bed contact.
+                options[name].sort(
+                    key=lambda o: (o["overhangMM2"], -o["contactMM2"], o["up"] != report["orient"][name])
+                )
+                best = options[name][0]
+                report["orient"][name] = best["up"]
             output[name] = printable(name, dfam.orient(t, best), False)
         else:
             output[name] = printable(name, t, is_vise)
@@ -172,9 +206,19 @@ def run(q, auto):
         stepHash=hashlib.sha256(Path("Assembly.step").read_bytes()).hexdigest(),
         passed=True,
     )
-    if process:
+    if drive:
+        actual = dfam.sliced(q, sorted(Path("Plates").glob("*.3mf")))
+        report["fabrication"] = dict(
+            engine="PrusaSlicer 2.8.1", processHash=dfam.sha("Xel.ini"), orientations=options, **actual
+        )
+        report["fabrication"]["warnings"] = dfam.outcome(q, actual, actual)["warnings"]
+    elif process:
         report["dfam"] = dfam.mechanism(q, report, tri, options)
     note = "Geometric checks only. Verify fit, play and load on a physical prototype."
+    if drive:
+        note = "Nominal motion and slice checks. Verify fit after printing. No suspended loads or optical calibration."
+        if "train" in report:
+            note += " Seat on a level bench. Use light horizontal pulls only. Use cord as payload. Printed flexure, friction and strength need physical trials."
     report["limits"] = note
     Path("Report.json").write_text(json.dumps(report, indent=2, allow_nan=False), encoding="utf-8")
     manual = "Xel 3D Studio | Assembly guide\n\n" + "\n".join(

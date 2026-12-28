@@ -3,6 +3,7 @@ import { packageDownload } from './assembly.js';
 
 export function connectPrint(m, data, split) {
   const r = data.report;
+  if (!split && m.mechanism?.fabrication) {data.printPackage=()=>packageDownload(m);return;}
   if (split || (!m.cad && !['car', 'vise'].includes(m.mechanism?.spec.kind))) return;
   r.printKind = m.cad ? 'part' : m.mechanism.spec.kind;
   r.printResult = m.mechanism?.dfam;

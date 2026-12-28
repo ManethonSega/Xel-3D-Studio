@@ -1,3 +1,4 @@
+import {drivePanel,indicate,transmissionPose} from '../drives.js';
 import {printPanel} from '../dfam.js';
 /* Open3DBuilds, Apache-2.0. Modified for Xel. See NOTICE. */
 import { studyPanel } from '../structure.js';
@@ -84,6 +85,7 @@ export function studio(document, data, host) {
     find = (id) => parts.find((p) => p.id === id),
     physical = parts.filter((p) => p.process !== 'reference'),
     hasDrive = Boolean(r.driver.span);
+  const state={fast:false,release:false,cut:false,brake:false};
   const trialPaths = [{ driver: r.driver, interference: r.interference }, ...(r.scenes || [])];
   let pathIndex = 0,
     spin = null,
@@ -347,7 +349,8 @@ export function studio(document, data, host) {
     const m = moving(p);
     if (bed && plan.rows.get(p.id)?.plate === bed) return plan.rows.get(p.id).matrix.clone();
     const a = M();
-    if (m.axis) {
+    if(r.mechanism?.train) transmissionPose(r.mechanism,state,p.label,t,a);
+    else if (m.axis) {
       const pivot = V(...m.pivot);
       let angle, trans;
       if (m.frames) {
@@ -422,7 +425,7 @@ export function studio(document, data, host) {
   function updateScene(sectionChanged = true) {
     plate.visible = !!bed;
     for (const { mesh, lines, mat, p } of nodes.values()) {
-      mesh.visible = !fieldObject && (bed ? plan.rows.get(p.id)?.plate === bed : !hidden.has(p.id));
+      mesh.visible = (!state.brake || ['Frame','Pawl',r.mechanism?.train?.terminal].includes(p.label)) && !(state.cut && ["Crank","Thrust","Bezel","Keeper1","Keeper2"].includes(p.label)) && !fieldObject && (bed ? plan.rows.get(p.id)?.plate === bed : !hidden.has(p.id));
       const usePaint = !!mesh.geometry.getAttribute('color') && !settings.colors?.[p.id] && !bed;
       if (mat.vertexColors !== usePaint) {
         mat.vertexColors = usePaint;
@@ -436,6 +439,19 @@ export function studio(document, data, host) {
       lines.material.color.setHex(active ? 0x953917 : 0x183d39);
       lines.material.opacity = active ? 0.8 : 0.28;
       mesh.matrix.copy(transform(p));
+      if (p.label==='Pawl' && r.mechanism?.ratchet) {
+        // Keep the ends against the stops when moving the follower by hand.
+        const dx = mesh.matrix.elements[12];
+        for (const shape of [mesh.geometry,lines.geometry]){
+          const attr=shape.getAttribute('position');
+          const start=shape.userData.rest ??= attr.array.slice();
+          for(let k=0;k<attr.count;k++){
+            const t=Math.max(0,Math.min(1,(Math.abs(attr.getY(k))-4)/r.mechanism.ratchet.springLength));
+            attr.setX(k,start[k*3]-dx*(1.5*t*t-.5*t**3));
+          }
+          attr.needsUpdate=true;
+        }
+      }
       mesh.matrixWorldNeedsUpdate = true;
     }
     if (sectionChanged) updateSection();
@@ -666,6 +682,35 @@ export function studio(document, data, host) {
   }
   const ray = new T.Raycaster();
   let press;
+  if (r.mechanism?.iris) {
+    let drag;
+    const ring=[...nodes.values()].find(n=>n.p.label==='Control');
+    const locate=e=>{
+      const b=canvas.getBoundingClientRect();
+      ray.setFromCamera(new T.Vector2((e.clientX-b.left)/b.width*2-1,1-(e.clientY-b.top)/b.height*2),camera);
+    };
+    canvas.addEventListener('pointerdown',e=>{
+      if(e.button!==0||tab!=='try'||trial!=='drive'||section||exploded||!ring.mesh.visible)return;
+      locate(e);
+      const hit=ray.intersectObjects([...nodes.values()].map(n=>n.mesh).filter(m=>m.visible),false)[0];
+      if(hit?.object!==ring.mesh)return;
+      drag={id:e.pointerId,angle:Math.atan2(hit.point.y,hit.point.x),t:travel,plane:new T.Plane(V(0,0,1),-hit.point.z)};
+      e.stopImmediatePropagation();press=null;canvas.setPointerCapture(e.pointerId);
+      playing=false;renderContext();
+    },true);
+    canvas.addEventListener('pointermove',e=>{
+      if(drag?.id!==e.pointerId)return;
+      e.stopImmediatePropagation();locate(e);
+      const p=ray.ray.intersectPlane(drag.plane,V());
+      if(!p)return;
+      const d=Math.atan2(p.y,p.x)-drag.angle;
+      travel=Math.min(1,Math.max(0,drag.t+Math.atan2(Math.sin(d),Math.cos(d))*180/Math.PI/drive().span));
+      updateScene(false);track();
+    },true);
+    for(const ev of ['pointerup','pointercancel','lostpointercapture'])canvas.addEventListener(ev,e=>{
+      if(e.pointerId===drag?.id){e.stopImmediatePropagation();drag=null;}
+    },true);
+  }
   canvas.addEventListener('pointerdown', (e) => {
     press = [e.clientX, e.clientY, e.button];
   });
@@ -857,6 +902,7 @@ export function studio(document, data, host) {
     dirty = true;
   }
   function track() {
+    if(r.mechanism?.fabrication)indicate(r.mechanism,state,travel,$);
     if ($('travel')) $('travel').value = travel * drive().span;
     if ($('driveDetail') && r.mechanism?.poses) {
       const gap = travel * drive().span;
@@ -1062,6 +1108,7 @@ export function studio(document, data, host) {
       if (trial === 'stress' && r.analysis)
         body += studyPanel(r, plot, scale, { sub, btn, selectField, inputField, range, pair, items, esc });
       else if (trial==='dfam') body+=printPanel(r,{sub,btn,selectField,inputField,pair,items,esc});
+      else if (r.mechanism?.fabrication) body += drivePanel(r.mechanism,state,{sub,btn,pair,items})+assemblyPanel();
       else if (r.mechanism) body += checkPanel() + assemblyPanel();
       else
         body +=
@@ -1166,7 +1213,7 @@ export function studio(document, data, host) {
           playing ? L('暂停运动', 'Pause motion') : L('播放运动', 'Play motion'),
         ) +
         `<span>${esc(drive().label)}</span>` +
-        range('travel', travel * drive().span, drive().span, 0.5, 0, drive().label) +
+        range('travel', travel * drive().span, drive().span, r.mechanism?.iris?'any':0.5, 0, drive().label) +
         '<output id="angle"></output>' +
         btn('zero', 'reset', '', 'flat', L('行程归零', 'Restore saved position'));
       track();
@@ -1391,6 +1438,7 @@ export function studio(document, data, host) {
   }
   function resetState() {
     stopTrial();
+    state.cut=false;state.brake=false;state.fast=false;state.release=false;
     frameTravel = false;
     travel = r.driver.initial ?? 0;
     direction = 1;
@@ -1562,6 +1610,19 @@ export function studio(document, data, host) {
         flip = !flip;
         updateSection();
         return;
+      case 'mechanics': {
+        playing=false;
+        if(id==='cut'){state.cut=!state.cut;state.brake=false;}
+        if(id==='brake'){state.brake=!state.brake;state.cut=false;}
+        if(id==='release')state.release=!state.release;
+        if(id==='low'||id==='high'){ state.fast=id==='high';travel=0;direction=1;state.release=false;}
+        if(['open','shut','mid'].includes(id)){travel=id==='open'?1:id==='shut'?0:.5;direction=travel===1?-1:1;}
+        updateScene();
+        fit(state.cut||state.brake?[0,-.035,1]:r.view);
+        renderContext();
+        renderPanel();
+        return;
+      }
       case 'printZip':
         perform(()=>data.printPackage());
         return;
@@ -1754,7 +1815,7 @@ export function studio(document, data, host) {
         toggle.setAttribute('aria-label', L('播放运动', 'Play motion'));
         if (tab === 'try') renderPanel();
       }
-      travel = x / drive().span;
+      travel = Math.max(0,Math.min(1,x / drive().span));
       direction = travel === 1 ? -1 : 1;
       updateScene(false);
       track();
@@ -1847,6 +1908,7 @@ export function studio(document, data, host) {
   renderPanel();
   resize();
   if (r.studies.length) changeTab('try');
+  else if (r.mechanism?.fabrication) {trial='drive'; changeTab('try');}
   else if (r.printResult) { trial='dfam';changeTab('try'); }
   fit(r.view);
   const observer = new ResizeObserver(resize);
