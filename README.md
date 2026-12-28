@@ -5,7 +5,7 @@
 
 # Xel 3D Studio
 
-**Mechanical Design · Version 0.14.0 · ChatGPT Desktop on Windows x64**
+**Mechanical Design · Version 0.15.0 · ChatGPT Desktop on Windows x64**
 
 Design at full size, check fit, estimate component stress and deflection, reinforce a part, split a model and arrange compatible pieces on multiple plates. CAD computation, files and project history stay on the PC. Xel requires **no additional AI subscription or API key**, CAD installation, external viewer or Xel cloud server. ChatGPT's ordinary plan limits still apply.
 
@@ -14,6 +14,7 @@ Design at full size, check fit, estimate component stress and deflection, reinfo
 | Control | What it does |
 |---|---|
 | **Design → Open Studio** | Inspect the current model in the interactive 3D workspace. |
+| **[Test → Mechanism](#try-the-winch-and-camera-iris)** | Compare gear modes or turn an iris by dragging its outer ring. |
 | **[Test → DfAM](#reduce-supports-before-printing)** | Reshape a part for printing, compare support and filament, then download the checked plates. |
 | **Test → Structure** | Apply a load to a checked CAD solid or one assembly component. Compare stress, deflection and the first positive buckling mode. |
 | **Automatic reinforcement** | Compare permitted sizes against a saved study. Save the best qualifying change as a new revision. |
@@ -23,6 +24,45 @@ Design at full size, check fit, estimate component stress and deflection, reinfo
 | **About → Open-source licenses** | Read the bundled license texts and contributor credits without a network connection. About also shows your installed version. |
 
 The same Xel mark identifies the plugin, calibration panel, design workspace, Studio and Replay. Narrow headers keep the mark visible and make room for the controls. Both [standard](xel-3d-studio/assets/xel.svg) and [dark background](xel-3d-studio/assets/xel-dark.svg) icons are included in the plugin. Existing projects keep their IDs and revision history.
+
+## Try the winch and camera iris
+
+In the Windows plugin choose **Design → File → New design**. If the file panel is already open, go straight to **New design**. From the 3D view, use **Home** first. Select **Two-speed planetary winch** or **Ring-operated iris**, then **Create**. Xel opens **Test → Mechanism** for both. The first run downloads the local CAD and slicing engines. Version 0.15.0 adds Shapely to the pinned CAD environment, so an earlier installation may need to download the engine set again. No additional AI subscription, account or API key is required.
+
+### Two-speed planetary winch
+
+> Design a compact, printable manual winch for a tabletop pull. Give it a 4:1 reduction, 1:1 direct drive, reverse prevention and manual release. Choose the gears, check the assembly and prepare the print files. Use 12 N as an illustrative horizontal pull.
+
+![Xel winch assembly with four planets, a hand crank and a mode switch](docs/screenshots/Motion-winch.png)
+
+1. Press **Play** or drag **Crank**. One input turn gives a quarter turn of the drum in **Low** and a full turn in **Direct**.
+2. Choose **See gears** to hide the handle and collar. Changing modes in the preview returns the train to its aligned pose. The real mechanism uses two removable printed keys sharing the same ring socket. Stop and unload before swapping them. The short key joins the ring to the fixed post. The long key joins the ring to the carrier.
+3. Choose **See pawl** to inspect the printed spring arms and ratchet. **Release pawl** pulls the follower clear. Reengage before winding. Keep the spindle upright and secure the frame on a bench. The mechanism sits together under gravity.
+4. Choose **Manufacturing ZIP** in the test panel. Open the numbered 3MF plates at 100%, keep the given orientations and follow `Assembly.txt`. The output drum sits under the gear carrier. Clear support from the cord eye on plate 1. Supply line separately. All mechanism parts are printable, including the pins, keys and return spring.
+
+| Reduction, with the crank hidden | Direct drive, with the long pin engaged |
+|---|---|
+| ![Low gear with the ring fixed to the frame](docs/screenshots/Motion-gears.png) | ![Direct drive with the ring coupled to the output](docs/screenshots/Motion-direct.png) |
+
+Compare the [engaged pawl](docs/screenshots/Motion-ratchet.png) with the [released pawl](docs/screenshots/Motion-released.png). These two views come from the separate Chromium test. The other seven screenshots in this section come from the Windows run.
+
+**Bench prototype only.** The 12 N case is a design input. There is no verified working load. Keep the line horizontal, never suspend loads, and test the pawl, printed flexure and engagement by hand before applying any resistance.
+
+### Manual camera iris
+
+> Make a camera iris with eight blades and a 32 mm clear opening. I want to turn the outer ring by hand, inspect how each blade moves and verify both end positions.
+
+Drag the orange outer ring on the model, use the **Outer ring** slider, or select **Close**, **Midway** and **Open**. **See blades** hides the front bezel so the followers and overlapping leaves are visible. Midway is halfway through the ring travel. The displayed diameter comes from the projected opening area, so it will not change linearly with ring rotation.
+
+![Eight leaves driven by the slotted outer ring with the bezel hidden](docs/screenshots/Motion-blades.png)
+
+| Closed | Partly open | Fully open |
+|---|---|---|
+| ![Closed iris with no projected central opening](docs/screenshots/Motion-closed.png) | ![Manual control of the aperture](docs/screenshots/Motion-iris.png) | ![Open iris with 32 mm aperture](docs/screenshots/Motion-open.png) |
+
+Print the parts separately. Clear the keeper slots on plate 2. Start with the lowest pivot and fit the leaves counterclockwise in increasing height. Point the followers outward, seat each in a radial slot and align the bezel stop with the short curved slot. Slide both printed keepers through the tall posts. Turn the ring counterclockwise from the front to open and clockwise to close. Do not force the stops.
+
+This is a manual aperture demonstrator. Stacked 1.2 mm leaves simplify printing but add depth. A closed projection along the axis cannot establish an off-axis light seal. Check the physical clearances and stray light before considering a camera installation. There is no lens mount or f-stop calibration.
 
 ## Reduce supports before printing
 
@@ -312,6 +352,57 @@ These layouts are controlled examples. The plugin records the material and load 
 
 ## Verification
 
+### Run 12
+
+[Source tested](https://github.com/ManethonSega/Xel-3D-Studio/commit/1c612f8c28a57ffe0385de0a1397f8e61fc19a29) · [Windows workflow](https://github.com/ManethonSega/Xel-3D-Studio/actions/runs/52382459724) · [Acceptance tests](tests/drive_check.py) · [Gear synthesis](native/gears.py) · [Transmission](native/transmission.py) · [Iris](native/iris.py) · [Assembly checks](native/linkage.py)
+
+**What Xel chose.** The winch test supplied a drum output, 4:1 reduction, direct drive, reverse prevention and a 12 N pull. No tooth counts, gear sizes, geometry files or saved answers were input. Xel searched feasible integer gear sets and prioritized larger modules, planet count and a smaller ring. It chose one of 19 candidates. A second request for a 5:1 flange drive used the same code and changed the gear train and parts list.
+
+**What the developer supplied.** The component families, constraints, search rules, static models and verification routines are programmed. The selector uses interchangeable printed keys. The pawl uses two flexible return arms. The iris uses stacked leaves. During development the pawl tip needed a relief cut, the test needed to allow the spring arms to deflect and the load calculation needed the direct-drive reaction. Xel resizes and tests these designs within the implemented families. It does not invent an arbitrary machine architecture from prose.
+
+| Winch requirement | Evidence from the packaged Xel test |
+|---|---|
+| 1. Involute teeth | 20° pressure angle, module 1.75 mm, 18-tooth sun and four 18-tooth planets. The STEP flanks are splines fitted to involute samples. |
+| 2. Internal gear | 54 teeth, pitch radius 47.25 mm. The ring profile bounds the tooth space. |
+| 3. Backlash | Xel increased the initial 0.25 mm estimate to 0.421 mm for the assumed 0.10 mm per-surface tolerance. The sampled pitch clearance bracket was 0.351 to 0.491 mm. |
+| 4. Planet phasing | Four axes at 90° intervals and 31.5 mm centre distance. The sum of the sun and ring counts divided by four is 18. |
+| 5. Tooth engagement | Calculated external and internal contact ratios of 1.530 and 1.969. Xel performed 1,960 nominal and flank checks over 392 mesh positions spanning a repeating pitch. This is a geometric engagement test. |
+| 6. Ratio switching | One crank turn gave 0.25 output turns with the ring fixed and 1.00 with ring and carrier locked together. The test switched both ways. |
+| 7. Selector interlock | Both keys would occupy 11.94 mm² of the same socket cross section. The solver rejects both locked and neither locked as drive states. Swapping keys is an unloaded operation. |
+| 8. Pawl and release | A 20-tooth ratchet, reverse interference at the catch, forward follower sweep and 0.93 mm released clearance. The nominal release stroke is 3.45 mm. |
+| 9. Torque and root stress | At 16 mm winding radius the output demand was 192 N·mm. At assumed 80% efficiency the crank requires 60 N·mm in reduction or 240 N·mm in direct drive. The worst tooth-root estimate was 5.11 MPa. |
+| 10. Elastic response | Predicted spindle deflection 0.123 mm, projected bearing pressure 0.0625 MPa, local bearing compression 0.000139 mm, guide deflection 0.039 mm and base deflection 0.127 mm. |
+| 11. Automatic resizing | The solver increased gear face width from 6 to 12 mm, planet pin diameter from 4 to 8 mm, spindle diameter from 8 to 12 mm and base thickness from 4 to 7 mm. |
+| 12. Support minimization | Compared eligible face-up and face-down orientations for every part. Kept tooth faces and the spring plane parallel to the bed. Ranked overhang area and bed contact, then sliced the actual plates. |
+| 13. Assembly and removal | Tested the axial insertion sequence by section clearance. Reverse order provides the unloaded disassembly path. Check real tool and finger access on a print. |
+| 14. Manufacturing files | Reopened the assembly STEP with CadQuery and ParCAD. The test downloaded Xel's bundle and checked part files, hashes and closed oriented 3MF meshes with lib3mf. |
+| 15. Mechanism simulation | Drove both modes through 97 carrier angles each, checked engaged and released positions and exercised the interactive controls. The 67,558 section comparisons are discrete kinematic checks. |
+
+**Iris acceptance.** Xel generated eight 1.2 mm leaves with a nominal 0.38 mm axial gap. The stepped posts separate the leaf planes. The ring rotates 12.996° and drives 35° of leaf swing. Xel projected the blades along the optical axis and checked monotonic opening, return travel, both end stops, follower clearance and lateral keeper insertion. The 241 positions include the return stroke. The measured projected opening ranged from 0 to 804.21 mm². The browser test dragged the ring itself, operated the buttons and downloaded the matching plates. A six-leaf variant reached a 28 mm opening.
+
+**Windows manufacturing results.** All four used a 220 × 220 × 250 mm bed, 0.4 mm nozzle and 0.2 mm layer height. The 3MFs contain geometry only. Use your own slicer to generate printer commands. Use the supplied comparison settings as a reference and review supports and bridge paths with your printer profile.
+
+| Xel design | Printed parts | Plates | Total filament | Support volume |
+|---|---:|---:|---:|---:|
+| Two-speed winch | 14 | 3 | 60.09 m | 79.894 mm³ |
+| Eight-leaf iris | 13 | 3 | 45.16 m | 36.665 mm³ |
+| 5:1 flange drive | 11 | 4 | 75.51 m | 0.000 mm³ |
+| Six-leaf iris | 11 | 3 | 34.89 m | 34.072 mm³ |
+
+**Where supports remain.** On the primary plates, support paths were confined to the cord eye in Drum on winch plate 1 and the keeper slots in Body on iris plate 2. A separate local Xel test changed the saved printer overhang limit from 45° to 60° and rebuilt both projects. Winch support changed from 79.824 to 71.472 mm³. Iris support stayed at 36.665 mm³. Both primary downloads retain the original Windows settings. Keep the 45° profile unless the printer and material have demonstrated steeper overhangs. Neither primary build is support-free at these settings.
+
+**Interpretation.** The assumed elastic modulus is 1,800 MPa and the illustrative allowable stress is 8 MPa. The screening limit is 5.33 MPa after division by 1.5. The 5.28 MPa flexure estimate leaves little margin. Root strips, shafts, bearings, spring and frame use simplified elastic calculations. The separate Structure tool remains available for component studies. This run does not establish fatigue life, true load sharing, tooth wear, impact behavior, off-axis opacity or reliable operation after printing. The 0.27 mm nominal journal clearance and gear backlash need checking on the target printer. Stop if parts bind or the pawl does not return.
+
+**Reproduction.** Run the Windows build and package steps, then `python -u tests/view.py --drives` with Edge, Playwright and lib3mf 2.5.0. The suite calls Xel over its packaged interface and uses a simulated chat host. It checks impossible ratios, excessive loads, a small envelope, insufficient backlash and invalid leaf counts and openings. The Windows workflow publishes `Xel-Motion-evidence`. The plugin does not depend on these test files.
+
+**Independent checks on the Windows downloads.** Reopened all 49 individual STEP parts across the four builds, compared solid volumes with the four STEP assemblies and checked 13 plates with strict lib3mf. All 49 oriented STL meshes matched their plate triangles within 0.00001 mm. Each mesh had paired edges, positive volume and a bed contact plane, and the placed bounding boxes were disjoint. The exported winch profiles cleared 1,448 sampled mesh comparisons over a full output revolution. The eight exported leaf outlines reproduced the reported opening area within 0.00003 mm² across 121 positions. This measures consistency with the CAD model. It does not measure optical performance or manufacturing accuracy.
+
+**Bridge review.** PrusaSlicer classified individual extrusions up to 141.53 mm on the winch and 138.81 mm on the iris as bridge infill. Some run across sparse infill. An independent re-slice of the exported 3MFs with the supplied settings measured the longest interval between crossings of previous-layer extrusion centerlines, including the ends of each move. The largest intervals were 13.25 mm on the winch and 15.60 mm on the iris. This screen ignores bead width, sag and bonding. Inspect the cord eye and keeper slots, remove support residue and check motion by hand.
+
+**Release check.** All three Windows jobs passed, including the earlier printing and project recovery tests. Windows Edge ran the embedded interface in a simulated chat host. A signed-in ChatGPT Desktop session and physical prints remain unverified. The private 0.15.0 release was downloaded and compared with the tested package. Windows executable SHA-256 is `3c765aa89b909cf15d398e041a97964cb9c1d6a84ae70dc28b668962aa3c6521`.
+
+For the gear constraints see [Drivetrain Hub’s planetary gear geometry reference](https://www.drivetrainhub.com/notebooks/gears/geometry/Chapter%204%20-%20Planetary%20Gears.html).
+
 ### Run 11
 
 [Tested source](https://github.com/ManethonSega/Xel-3D-Studio/commit/d1451ce73cf88accea0db249fbe4c23be5bdb3dd) · [Windows workflow](https://github.com/ManethonSega/Xel-3D-Studio/actions/runs/52356990966) · [DfAM acceptance tests](tests/dfam_check.py) · [Slicing and orientation](native/dfam.py)
@@ -558,11 +649,12 @@ Xel 3D Studio is one interactive plugin for **ChatGPT Desktop on Windows**. The 
 | [CadQuery 2.7.0](https://pypi.org/project/cadquery/2.7.0/) | Workplane modelling, STEP validation and geometric gauges | Integrated private Python runtime and pinned wheels. |
 | [Open3DBuilds](https://github.com/limin112/Open3DBuilds/tree/1086cc4c4dc6f7a3936d0eb2235c5d1f3f8c191e) | Studio and Canvas, selection, measurements, sketches, sections and replay | Integrated locally. Xel retains project storage, CAD checks, printer settings and plate exports. |
 | [scikit-fem 12.0.2](https://pypi.org/project/scikit-fem/12.0.2/) and [SciPy 1.17.0](https://pypi.org/project/scipy/1.17.0/) | Local finite elements, sparse factorization and eigenvalue analysis | Pinned wheels with upstream license files. No system solver installation. |
+| [Shapely 2.1.2](https://pypi.org/project/shapely/2.1.2/) and [GEOS](https://libgeos.org/) | Test gear flanks, intersect moving sections and measure the iris aperture. | Pinned Windows wheel with upstream license notices. |
 | [PrusaSlicer 2.8.1](https://github.com/prusa3d/PrusaSlicer/tree/version_2.8.1) | Verify support volumes, material use, bridges and bearing access on generated plates. | Unmodified local command-line slicer downloaded on first comparison. |
 | [CLI-CAD](https://github.com/andrewimm/cli-cad/tree/4189adae221d898b20d20b4332011723e11a311f) | Local load cases, static analysis, refinement and diagnostic plots | Adapt the calculations to run locally without requiring a separate installation. Add a separate buckling study. |
 | [Aircad plugin](https://github.com/aircadinc/aircad-plugin/tree/ac721455d457fcd2356e557904989e5336487701) | Draft review, repeatable commands and dimensioned drawings | Reimplement the needed operations locally. Its public connector does not include the hosted CAD engine. |
 
-ParCAD, CadQuery, scikit-fem and SciPy are runtime dependencies downloaded on first use with their upstream notices. Open3DBuilds interface components ship with the plugin. CLI-CAD and Aircad remain research references. [OpenAI’s plugin documentation](https://help.openai.com/en/articles/20001256-plugins-in-chatgpt) and the [interactive UI specification](https://developers.openai.com/apps-sdk/build/chatgpt-ui) inform Run 0. [Claude 3D Builds](https://support.claude.com/en/articles/19151300-get-started-with-claude-3d-builds) is the workflow benchmark.
+ParCAD, CadQuery, Shapely, scikit-fem and SciPy are runtime dependencies downloaded on first use with their upstream notices. Open3DBuilds interface components ship with the plugin. CLI-CAD and Aircad remain research references. [OpenAI’s plugin documentation](https://help.openai.com/en/articles/20001256-plugins-in-chatgpt) and the [interactive UI specification](https://developers.openai.com/apps-sdk/build/chatgpt-ui) inform Run 0. [Claude 3D Builds](https://support.claude.com/en/articles/19151300-get-started-with-claude-3d-builds) is the workflow benchmark.
 
 ## Designing one part across many plates
 
@@ -614,7 +706,8 @@ The runs proceed in order. Each finishes with one integrated demonstration, a sh
 | 9 | Stress, displacement and buckling | 6, 8 |
 | 10 | Automatic reinforcement, joint fit, packing and print feedback | 6 through 9 |
 | 11 | Print-aware geometry, orientation, support reduction and real slicer verification | 6 through 10 |
-| Later | Drawings, packaging and physical qualification | 6 through 11 |
+| 12 | Planetary drives and ring-operated irises | 6 through 11 |
+| Later | Drawings, packaging and physical qualification | 6 through 12 |
 
 ### Run 0. Prove the desktop workflow and cost boundary
 
@@ -683,6 +776,10 @@ Implemented in 0.13.0. [Run 10 verification](#run-10) covers the self-centering 
 ### Run 11. Design for additive manufacturing
 
 Implemented in 0.14.0. [Run 11 verification](#run-11) compares support material and total filament for a self-centering vise, a print-in-place car and a flanged column.
+
+### Run 12. Design and test geared drives and manual apertures
+
+Implemented in 0.15.0. [Run 12 verification](#run-12) covers a two-speed planetary winch, a manual camera iris and two alternative builds. The tests request functions and dimensions. Xel selects a feasible train, sizes the components, checks movement and prepares the print plates.
 
 ### Later. Deliver a reproducible build package
 
