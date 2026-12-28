@@ -1,20 +1,51 @@
 # Xel 3D Studio
 
-**Run 1 · Version 0.3.0 · ChatGPT Desktop on Windows x64**
+**Run 2 · Version 0.4.0 · ChatGPT Desktop on Windows x64**
 
-Save and reopen local designs in the interactive viewer. Each saved revision contains the full STEP part, the printable sections, their placement and material, the selected load surface and the measured dimensions. The current model is an 80 × 50 × 6 mm plate with one centered hole or two equal holes. More general editing is planned for Run 2.
+Design at full size in one interactive panel. Ask ChatGPT to change a dimension, inspect the result by hand and go back to any saved version. The embedded editor can also use photos, sketches and imported geometry. Computation and project storage stay on the PC. Xel requires no additional AI subscription, API key, CAD installation, hosted service or external viewer. ChatGPT's ordinary plan limits still apply.
 
-## Try it in ChatGPT Desktop
+## Try the camera holder
 
-1. Open **Plugins** in the Windows app. Select the private **Xel 3D Studio** plugin, update if offered, then start a new local chat. This repository does not grant access to the private plugin.
-2. Select Xel with `@` and ask “Open a two-hole plate with 8 mm holes, PETG and the right hole as the load surface.” Or open Xel from the sidebar and use **Layout**, **Load surface** and **Material**. The orange ring identifies the bore wall assigned to the load. The dashed line marks the seam.
-3. Enter a project name. After the build finishes, select **Save revision**. Change the hole diameter to **12 mm**, select **Rebuild** and save again. Save before switching projects or closing the panel. Rebuilding alone leaves the change in memory.
-4. Close the panel, reopen Xel and choose **Open**. Pick the project, select **R1** and **Open revision**. Check the diameter, right-hand assignment and PETG. Choose **Restore as new** to create **R3**. R2 stays available.
-5. For STEP export choose **Full plate**, **Left section** or **Right section** and select **Download STEP**. Use **Reopen STEP** with the unchanged full plate file for the displayed revision. Section downloads are separate solids.
+1. In the Windows app, open **Plugins**, select your private **Xel 3D Studio** plugin, update if offered and start a fresh local chat. This source repository does not grant access to the private plugin.
+2. Select Xel with `@` and ask “Create a camera holder for a 64 × 38 × 48 mm camera. Use 4 mm walls, 0.5 mm clearance on each side, a pivot 25 mm above the floor and 6 mm holes.” These are example measurements. The assembled holder spans 73 × 38 × 52 mm. The base and both ears use the same thickness and bore diameter.
+3. Ask “Change the camera width to 68 mm in this design.” Click **Refresh** in a previously open panel. Change **Depth** to 42 mm by hand, choose **Preview**, then **Save changes**. Preview alone leaves the saved version unchanged.
+4. Choose **R1** under **Compare and restore**. Compare the earlier model and dimensions, then choose **Restore as new**. R4 should match R1 while R2 and R3 stay available.
+5. Drag to rotate and scroll to zoom. Click a face to select it. For an axis-aligned face, **Edit width**, **Edit depth** or **Edit height** focuses the corresponding overall dimension. Move **Explode** to inspect separate bodies. Choose a section plane and move its slider to see inside. **Export STL** always uses the assembled, unclipped saved design.
+
+If Xel opens on the calibration plate, choose **Design**. The first switch opens a saved camera example. Use **New design** to create a camera holder, panel or box. A chat request can also supply an ordered polygon for extrusion. Use **Open design** to return to a saved project. Save drafts before refreshing, switching projects or closing the panel.
+
+## Other design workflows
+
+| Goal | How to do it |
+|---|---|
+| Record a missing measurement | Expand **Numbered views, photos and sketches**. Capture the model or add a PNG, JPEG or WebP reference. Circle the feature, place numbered pins, describe it and choose **Need width** or another dimension. Save the view. Select its numbered entry and apply the measurement in mm, or give ChatGPT the view number and value. The reference stays attached to the revision. Photos alone do not supply a reliable scale. |
+| Turn a sketch into geometry | Draw a simple closed outline in one freehand stroke. Choose **Extrude last stroke** to start a new profile. Set its exact dimensions. Avoid self-intersections. |
+| Save a repeatable edit | Under **Reusable commands**, name and save a dimension set. Reapply it to the same design with **Apply and save**. Each operation creates a revision. Commands contain numbers and labels only. |
+| Protect features | Open a **Full-size panel**. The default is 600 × 400 × 8 mm with four 8 mm holes, each inset 20 mm. Select **hole-1**, **hole-4**, **edge-left** and **edge-back** under **Avoid cuts**. Save and reopen. Orange marks identify the selected regions. Face protection also records the picked surface or facet. These are constraints for later cut planning. No cuts are made in Run 2. |
+
+## Imports and limits
+
+Use **Import model** in Design. The original source is retained locally. Check units, bounds and holes before printing. Changing the overall dimensions of an import scales its geometry, including any holes. Unequal scaling can turn a circle into an ellipse.
+
+| Input | Current support |
+|---|---|
+| STEP / STP | A bundled Open CASCADE reader generates display triangles and retains available face groups. The label distinguishes files declaring supported solid entities from surface sources. The source label alone cannot establish watertightness. Resizing operates on the derived geometry. Xel does not recover the original feature tree or export a modified STEP solid from Design. |
+| STL / OBJ | Triangle meshes. Unitless coordinates are interpreted as mm. No external materials or textures are loaded. |
+| 3MF | Single model XML with core meshes, component instances, units and build transforms. No printer settings, multi-file assemblies or texture reconstruction. |
+| DXF / SVG | Extrusion of simple closed outlines. DXF supports straight closed polylines, connected lines and circles. Use plain SVG paths and shapes without linked resources. Verify drawing scale, especially SVG view boxes and unitless drawings. Default extrusion is 4 mm. |
+
+Model files are limited to 8 MiB and 250,000 triangles, with up to 1,024 bodies. The editor expects nonzero dimensions on all three axes for 3D inputs. Reference images up to 16 MiB are rasterized onto the markup canvas. A revision can contain 20 reference views and 50 saved dimension sets. The host can impose smaller transfer limits. Imported meshes are not automatically repaired. Printer fit, joint generation, strength analysis and physical testing are outside this run.
+
+## Calibration plates and STEP export
+
+1. Select Xel with `@` and ask “Open a two-hole plate with 8 mm holes, PETG and the right hole as the load surface.” Or open Xel from the sidebar and use **Layout**, **Load surface** and **Material**. The orange ring identifies the bore wall assigned to the load. The dashed line marks the seam.
+2. Enter a project name. After the build finishes, select **Save revision**. Change the hole diameter to **12 mm**, select **Rebuild** and save again. Save before switching projects or closing the panel. Rebuilding alone leaves the change in memory.
+3. Close the panel, reopen Xel and choose **Open**. Pick the project, select **R1** and **Open revision**. Check the diameter, right-hand assignment and PETG. Choose **Restore as new** to create **R3**. R2 stays available.
+4. For STEP export choose **Full plate**, **Left section** or **Right section** and select **Download STEP**. Use **Reopen STEP** with the unchanged full plate file for the displayed revision. Section downloads are separate solids.
 
 **Controls.** Drag up for a more edge-on view or down for a view from above. Drag horizontally to turn the plate. The arrow keys follow the same directions when the model has focus. **Top** and **Isometric** reset the view. While building, try **Pause**, **Resume** or **Cancel**. A static image cannot demonstrate these controls.
 
-## Scope of the first project format
+### Calibration layouts
 
 | Model | Editable dimensions | Saved manufacturing data |
 |---|---|---|
@@ -25,26 +56,30 @@ These layouts are controlled examples. The plugin records the material and load 
 
 ## Storage and recovery
 
-- On Windows, project data normally lives under `%LOCALAPPDATA%\Xel 3D Studio\Projects`. If that environment variable is unavailable, the program uses the user configuration directory. Project names are labels. Only generated IDs and revision numbers form paths. Back up the entire Projects folder for protection against disk loss.
-- Each completed revision has a numbered directory with `manifest.json`, `commit.sha256`, `part.step` and, for the pair, `left.step` and `right.step`. The two section files use the same local shape. The manifest assigns distinct assembly positions, IDs and joint references. Print placement is independent of assembly position.
+- On Windows, project data normally lives under `%LOCALAPPDATA%\Xel 3D Studio\Projects`. If that environment variable is unavailable, the program uses the user configuration directory. Project names are labels. Paths use generated IDs, file hashes and revision numbers. Back up the entire Projects folder for protection against disk loss.
+- Full-size designs use the `Designs` subfolder. Each revision has a checksummed `model.json` containing dimensions, source references, commands and protection marks. Original models and rasterized views are shared by content hash in `Designs/assets`. Back up both the revision folders and the assets together. Views can contain personal photos.
+- Each completed calibration revision has a numbered directory with `manifest.json`, `commit.sha256`, `part.step` and, for the pair, `left.step` and `right.step`. The two section files use the same local shape. The manifest assigns distinct assembly positions, IDs and joint references. Print placement is independent of assembly position.
 - Xel writes and flushes files in a staging directory and renames the entire directory to publish. Interrupted staging folders are ignored. If a revision fails validation, opening the latest design falls back to the newest intact revision. An explicit request for a damaged version fails. Restoring creates a new revision and preserves the existing history.
 - A draft carries the revision it started from. If a second session saves first, Xel refuses the stale save. Reopen the current revision before applying the intended change. A checksum detects accidental damage. This mechanism does not authenticate files or guarantee survival of a disk failure.
 
 ## Verification
 
-[Windows test results](https://github.com/ManethonSega/Xel-3D-Studio/actions/runs/52190336788) · [Windows source](native) · [Plugin files](xel-3d-studio) · [Tests](tests)
+[Windows test results](https://github.com/ManethonSega/Xel-3D-Studio/actions/runs/52213512840) · [Tested code](https://github.com/ManethonSega/Xel-3D-Studio/commit/f041198c5c3d0605498a06fbc62bb7e7c0dec030) · [Editor](editor) · [Tests](tests)
 
 | Check | Evidence |
 |---|---|
-| Geometry transfer | Separate build and measurement processes exchanged the part and its two printable derivatives. The reader checked the cylinder coordinates, edges, dimensions and named surface. An unnamed or ambiguous choice failed. |
-| Recovery | A test build exited immediately before publication. A fresh process read the previous version. A separate client’s stale update was refused. The test restored R1 as R3, damaged a section in R3, recovered R2 and saved R4. |
-| Independent geometry | Open CASCADE checked five single-hole dimensions and four paired diameters, including the endpoints. Each pair's two solids matched the full volume together. |
-| Interactive workflow | An automated panel test exercised all drag and arrow directions, ambiguous selection, material assignment, saves, restoration, section export and full STEP download and reopen in a simulated chat. |
-| Actual Windows chat | The user reported interactive movement before Run 1. Live confirmation of the vertical direction, file round trip, local persistence and restore under the existing account is still pending. The simulated host cannot confirm these. |
+| Shared editing history | Two separate plugin processes used the same design. A model-side request changed width. The interactive panel previewed and saved depth. Comparing versions showed both changes. Restoring R1 as R4 retained R3. Stale updates and invalid dimensions were rejected. |
+| Holder | The STL matched the 73 × 38 × 52 mm envelope. Each directed edge had one reverse edge. Volume matched the analytic design within 0.01%. Sectioning and exploding the view did not change the export. |
+| Panel and references | The full-size panel retained two protected holes and two edges. Tests exercised selection, named settings, photo markup, a numbered measurement, sketch extrusion and project switching. |
+| File exchange | Tested one example each of STEP, STL, OBJ, 3MF, DXF and SVG. Each was loaded, classified, resized, reopened and measured after STL export. Malformed examples were rejected without replacing the open design. These fixtures do not cover every file variant. |
+| Regression | Codex discovered nine tools. The calibration tests exercised movement, STEP round trips, interrupted saves, restoration and recovery. Independent Open CASCADE checks covered five single-hole and four paired-hole cases. |
+| Live Desktop | Edge ran the editor inside a simulated chat host. A tool request exercised the model side directly. This does not verify natural-language routing, panel rendering, file permissions or downloads in the owner's signed-in Windows ChatGPT session. No physical print was tested. |
 
-**Runtime and cost.** The private plugin bundles the Windows program and STEP templates. It has no network calls, AI key, paid backend, remote desktop connection or external viewer. ChatGPT's ordinary plan limits still apply. The program starts fixed build and measurement roles as separate processes with temporary working directories, restricted environment variables and a timeout. They run with the current user's OS permissions. They accept data through standard input and never run commands from project files.
+The Windows job passed. The Windows executable in the packaged plugin matches the tested build. Its SHA-256 is `be6af86ddd2fae3e23a202719b6d31b2575d75849357ba8ef8da5052563a2128`.
 
-**Developer checks.** Use the pinned Go 1.26.4 toolchain and Python 3.12. Run `python native/build.py`, `python tests/workflow.py`, then `python tests/projects.py`. The [Windows workflow](.github/workflows/run0.yml) also verifies Codex discovery, the interactive panel and independent CAD geometry. The application uses the Go standard library. The test dependencies are separate from the plugin.
+**Developer checks.** Use Go 1.26.4, Python 3.12 and Node.js with npm. Run `python native/build.py`, then `python tests/workflow.py`, `python tests/projects.py`, `python tests/loader.py`, `python tests/view.py`, `python tests/view.py --design` and `python tests/geometry.py`. The [Windows workflow](.github/workflows/run0.yml) installs test dependencies and packages the plugin. The [lockfile](editor/package-lock.json) pins build and viewer dependencies. The package includes Go and editor notices and the replaceable compressed STEP reader. To rebuild with another compatible reader, update the pinned occt-import-js package and lockfile, then rerun the build.
+
+The local server starts fixed calibration build and measurement roles with temporary working directories, restricted environment variables and a timeout. They run with the current user's OS permissions. The Design editor runs in the embedded panel. Inputs are parsed as data. File transfers use the local plugin, with no external CAD service or metered AI backend. Chat prompts, dimensions and view captions can be visible to ChatGPT.
 
 ### Earlier viewer issue
 
@@ -52,7 +87,7 @@ Version 0.2.0 used a startup path the [Codex plugin loader](https://github.com/o
 
 ## Product roadmap
 
-Xel 3D Studio is planned as one interactive plugin for **ChatGPT Desktop on Windows**. A user can describe a physical object, refine exact dimensions, test a mechanism, and prepare the design for fabrication. A single finished part can be designed from the beginning for printing in sections across as many build plates as the job requires.
+Xel 3D Studio is one interactive plugin for **ChatGPT Desktop on Windows**. The roadmap covers design, mechanical testing and preparation for fabrication. Later runs will plan how one finished part can be printed in sections across as many build plates as needed.
 
 ## Product boundaries
 
@@ -135,6 +170,8 @@ Define project storage, stable part and section IDs, joint relationships, materi
 **Exit test.** Transfer a part with two similar holes between workers. Verify its dimensions and load region, refuse ambiguous selections, interrupt an update, restore the last valid revision and discard a stale result.
 
 ### Run 2. Create and edit the full-size model
+
+Implemented in 0.4.0. [Verification and remaining live checks](#verification).
 
 Accept prompts, photos, sketches, STEP, STL, OBJ, 3MF, DXF and SVG. Distinguish imported solids from meshes. Collect missing dimensions using numbered reference views. Support hand sketches, typed dimensions, face selection, circled comments, reusable commands, section views, exploded inspection and revision comparison.
 
