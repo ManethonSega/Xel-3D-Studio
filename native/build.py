@@ -9,9 +9,12 @@ if subprocess.check_output(["go","env","GOVERSION"], text=True).strip() != "go1.
     raise RuntimeError("Use Go 1.26.4 to reproduce the pinned worker build")
 out = root / "build"
 out.mkdir(exist_ok=True)
+editor = root / "editor"
+subprocess.run(["npm.cmd" if os.name=="nt" else "npm","ci","--ignore-scripts","--no-audit","--no-fund"],cwd=editor,check=True)
+subprocess.run(["node","build.mjs"],cwd=editor,check=True)
 for target in (["windows"] if os.name == "nt" else ["windows", "linux"]):
     binary = out / ("xel.exe" if target=="windows" else "xel-test")
     subprocess.run(["go","build","-trimpath","-buildvcs=false","-ldflags=-s -w",
-                    "-o", str(binary),"native/main.go","native/preview.go","native/exchange.go","native/projects.go"],check=True,cwd=root,
+                    "-o", str(binary),"native/main.go","native/preview.go","native/exchange.go","native/projects.go","native/design.go"],check=True,cwd=root,
                    env={**os.environ,"GOOS":target,"GOARCH":"amd64","CGO_ENABLED":"0"})
     print(binary.name,hashlib.sha256(binary.read_bytes()).hexdigest())

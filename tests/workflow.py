@@ -11,7 +11,7 @@ import zipfile
 
 ROOT = Path(__file__).resolve().parents[1]
 OUT = ROOT / "build"
-FILES = ["plugin.json", "mcp.json", "workspace.html", "xel.exe", "plate.step.in", "GO-LICENSE.txt", "skills/xel-plate/SKILL.md"]
+FILES = ["occt.wasm.gz","EDITOR-LICENSES.txt","plugin.json", "mcp.json", "workspace.html", "xel.exe", "plate.step.in", "GO-LICENSE.txt", "skills/xel-plate/SKILL.md"]
 
 
 def package():
@@ -19,7 +19,7 @@ def package():
     path = OUT / "xel-3d-studio.zip"
     with zipfile.ZipFile(path, "w", zipfile.ZIP_DEFLATED) as z:
         for name in FILES:
-            z.write((OUT if name == "xel.exe" else ROOT / "xel-3d-studio") / name, name)
+            z.write((OUT if name in ("xel.exe","occt.wasm.gz","EDITOR-LICENSES.txt") else ROOT / "xel-3d-studio") / name, name)
     with zipfile.ZipFile(path) as z:
         assert not z.testzip() and sorted(z.namelist()) == sorted(FILES)
         assert json.loads(z.read("plugin.json"))["name"] == "xel-3d-studio"
@@ -81,13 +81,13 @@ class Server:
 
 def workflow(s):
     tools = s.request("tools/list", {})["tools"]
-    assert {t["name"] for t in tools} == {"show_plate","plate_job","plate_file","reopen_plate","open_revision","save_revision","project_list"}
+    assert {t["name"] for t in tools} == {"show_plate","plate_job","plate_file","reopen_plate","open_revision","save_revision","project_list","design_model","design_asset"}
     uri = next(t for t in tools if t["name"]=="show_plate")["_meta"]["ui"]["resourceUri"]
     entry = next(t for t in tools if t["name"]=="show_plate")["_meta"]["openai/ui"]
     assert {e["type"] for e in entry["entrypoints"]}=={"thread","global"}
     discover = s.request("server/discover",{})
     assert discover["resultType"]=="complete" and "2026-07-28" in discover["supportedVersions"]
-    assert discover["_meta"]["io.modelcontextprotocol/serverInfo"]["version"]=="0.3.0"
+    assert discover["_meta"]["io.modelcontextprotocol/serverInfo"]["version"]=="0.4.0"
     view = s.request("resources/read", {"uri":uri})["contents"][0]
     assert view["mimeType"] == "text/html;profile=mcp-app" and "ui/initialize" in view["text"]
     s.call("show_plate", bad=True, diameter=41)

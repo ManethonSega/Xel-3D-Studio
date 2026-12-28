@@ -1,0 +1,235 @@
+<style>
+  #designer {
+    font-size: 13px;
+  }
+  #designer .row {
+    gap: 6px;
+    margin: 8px 0;
+  }
+  #designer :is(button, input, select) {
+    min-height: 32px;
+    padding: 5px 9px;
+    min-width: 0;
+  }
+  #designer input[type='text'] {
+    flex: 1;
+    min-width: 110px;
+  }
+  #designer .bench {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 215px;
+    gap: 12px;
+  }
+  #designer aside {
+    background: #f3f7f8;
+    border-radius: 12px;
+    padding: 11px;
+  }
+  #designer .scene {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    min-height: 285px;
+  }
+  #designer .scene canvas {
+    height: clamp(280px, 44vw, 500px);
+  }
+  #designer .scene small {
+    position: absolute;
+    left: 11px;
+    top: 10px;
+    font-weight: 600;
+    pointer-events: none;
+  }
+  #designer #dims {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 6px;
+  }
+  #dims label {
+    font-size: 12px;
+    color: #365865;
+    display: block;
+  }
+  #dims input {
+    width: 100%;
+    margin-top: 3px;
+  }
+  #designer summary {
+    font-weight: 600;
+    cursor: pointer;
+    padding: 9px 0;
+  }
+  #designer details {
+    border-top: 1px solid #dfe7ea;
+  }
+  #designer input[type='checkbox'] {
+    width: 15px;
+    min-height: 14px;
+    accent-color: #b95313;
+    vertical-align: middle;
+  }
+  #designer #paper {
+    aspect-ratio: 1.75;
+    height: auto;
+    cursor: crosshair;
+    border: 1px solid #dfe7ea;
+    border-radius: 10px;
+  }
+  #designer #note {
+    color: #00665f;
+    margin: 6px 0;
+    overflow-wrap: anywhere;
+  }
+  #designer #note.error {
+    color: #ad3314;
+  }
+  #designer #old {
+    height: 240px;
+    background: #edf3f5;
+    border-radius: 10px;
+  }
+  #designer #changes {
+    white-space: pre-line;
+  }
+  #designer #pins {
+    display: flex;
+    gap: 7px;
+    flex-wrap: wrap;
+  }
+  #designer #pins label {
+    font-size: 12px;
+  }
+  #designer #designList {
+    max-width: 210px;
+  }
+  #designer[data-working] button {
+    pointer-events: none;
+    opacity: 0.7;
+  }
+  @media (max-width: 620px) {
+    #designer .bench {
+      grid-template-columns: 1fr;
+    }
+    #designer #dims {
+      grid-template-columns: repeat(auto-fit, minmax(78px, 1fr));
+    }
+  }
+</style>
+<section hidden id="designer">
+  <div class="row">
+    <select id="typePick" aria-label="New design">
+      <option value="camera">Camera holder</option>
+      <option value="panel">Full-size panel</option>
+      <option value="box">Box</option>
+    </select>
+    <button id="createModel">New design</button><button id="bring">Import model</button
+    ><input id="modelFile" type="file" accept=".step,.stp,.stl,.obj,.3mf,.dxf,.svg" hidden />
+    <button id="listModels">Open design</button><button id="refreshModel">Refresh</button>
+  </div>
+  <div class="row" id="catalog" hidden>
+    <select id="designList" aria-label="Saved designs"></select
+    ><button id="loadDesign">Open selected</button>
+  </div>
+  <div class="row">
+    <input type="text" aria-label="Design name" id="designName" maxlength="72" /><strong id="rev"></strong
+    ><button class="primary" id="publish">Save changes</button><button id="exportMesh">Export STL</button>
+  </div>
+  <div id="note" role="status"></div>
+  <div class="bench">
+    <div>
+      <div class="scene">
+        <canvas
+          id="solidView"
+          aria-label="Rotate with drag, zoom with wheel, click to select a face"
+        ></canvas
+        ><small id="modelTag"></small
+        ><span class="hint">Drag to orbit · Scroll to zoom · Click a face</span>
+      </div>
+      <div class="row">
+        <button id="homeView">Isometric</button><button id="planView">Top view</button
+        ><button id="sideView">Front</button>
+        <select id="sectionAxis" aria-label="Section plane">
+          <option value="-1">Section off</option>
+          <option value="0">Section X</option>
+          <option value="1">Section Y</option>
+          <option value="2">Section Z</option>
+        </select>
+        <input type="range" id="sectionAt" aria-label="Section position" value="50" hidden />
+        <label>Explode <input id="spread" aria-label="Explode parts" type="range" value="0" /></label>
+      </div>
+      <div class="row">
+        <span id="faceName">No face selected</span><button id="faceEdit" hidden>Edit dimension</button
+        ><button id="guardFace" disabled>Protect face</button>
+      </div>
+    </div>
+    <aside>
+      <strong>Dimensions · mm</strong>
+      <div id="dims"></div>
+      <small id="measureHelp"></small>
+      <div class="row">
+        <button id="previewModel">Preview</button><button id="resetDraft">Reset edits</button>
+      </div>
+      <div id="guards" hidden>
+        <strong>Avoid cuts</strong>
+        <div id="pins"></div>
+        <small>Holes 1 and 2 start at front left and front right. 3 and 4 are at the back.</small>
+      </div>
+    </aside>
+  </div>
+  <details id="historyDesign" open>
+    <summary>Compare and restore</summary>
+    <div class="row">
+      <select id="past" aria-label="Earlier revision"></select
+      ><button id="compare">Compare</button><button id="restore">Restore as new</button>
+    </div>
+    <div id="changes"></div>
+    <canvas id="old" hidden aria-label="Earlier revision"></canvas>
+  </details>
+  <details id="actions">
+    <summary>Reusable commands</summary>
+    <div class="row">
+      <input type="text" id="commandTitle" maxlength="72" placeholder="Name this dimension set" /><button
+        id="remember"
+      >
+        Save command</button
+      ><select id="presets" aria-label="Saved commands"></select
+      ><button id="applyPreset">Apply and save</button>
+    </div>
+  </details>
+  <details id="refs">
+    <summary>Numbered views, photos and sketches</summary>
+    <div class="row">
+      <button id="capture">Capture model</button><button id="photo">Add reference</button
+      ><input id="photoFile" type="file" accept="image/png,image/jpeg,image/webp" hidden /><button
+        id="blank"
+      >
+        Blank sketch
+      </button>
+      <select id="pen" aria-label="Markup tool">
+        <option value="ink">Freehand</option>
+        <option value="circle">Circle</option>
+        <option value="pin">Numbered pin</option></select
+      ><button id="erase">Undo stroke</button>
+    </div>
+    <canvas id="paper" width="1050" height="600" aria-label="Reference sketch"></canvas>
+    <div class="row">
+      <input type="text" id="caption" maxlength="72" placeholder="Comment or missing measurement" /><select
+        id="missing"
+        aria-label="Missing dimension"
+      ></select
+      ><button id="attach">Save view</button><button id="trace">Extrude last stroke</button>
+    </div>
+    <small
+      >Sketch one closed outline to create a new profile. Set its exact width, depth and height after
+      tracing.</small
+    >
+    <div class="row" id="gallery"></div>
+    <div class="row" id="answer" hidden>
+      <label id="question" for="measurement"></label
+      ><input id="measurement" type="number" step="any" min="0" placeholder="mm" /><button id="answerView">
+        Apply measurement
+      </button>
+    </div>
+  </details>
+</section>

@@ -20,9 +20,9 @@ import (
 
 type M = map[string]any
 
-const uri = "ui://xel-3d-studio/plate-v30.html"
+const uri = "ui://xel-3d-studio/plate-v40.html"
 const mime = "text/html;profile=mcp-app"
-const version = "0.3.0"
+const version = "0.4.0"
 
 var template, view string
 var size = []int{80, 50, 6}
@@ -85,6 +85,8 @@ func tools() []M {
 	display := M{"ui": M{"resourceUri": uri}, "openai/outputTemplate": uri, "openai/widgetAccessible": true, "openai/ui": M{"entrypoints": []M{{"type": "global"}, {"type": "thread"}}}}
 	openUI := M{"ui": M{"resourceUri": uri}, "openai/outputTemplate": uri, "openai/widgetAccessible": true}
 	return []M{
+		tool("design_model", "Full-size design", "Create a camera holder, panel, box or extruded polygon profile. Dimensions are mm. Open before editing. Edit or restore with project and current base. Remember and apply named dimension sets. Panel protection IDs are hole-1 to hole-4 and edge-left/right/front/back. Use the panel picker for imports.", designSchema(), []string{"action"}, openUI, false),
+		tool("design_asset", "Design files", "Transfer local model and reference bytes to the design panel.", M{"asset": M{"type": "string"}, "blob": M{"type": "string"}, "offset": M{"type": "integer"}}, []string{}, app, false),
 		tool("show_plate", "Xel 3D Studio", "Open a new interactive plate. A pair requires a left or right load region and a diameter up to 32 mm. Pass previous to retain the project when editing.", M{
 			"diameter": M{"type": "number", "minimum": 2, "maximum": 40, "default": 8},
 			"layout":   M{"type": "string", "enum": []string{"single", "pair"}},
@@ -182,6 +184,12 @@ func call(p M) (M, error) {
 	id, _ := args["job_id"].(string)
 	j := jobs[id]
 	meta := M{}
+	if name == "design_model" {
+		return modelCall(args)
+	}
+	if name == "design_asset" {
+		return assetCall(args)
+	}
 	if name == "project_list" || name == "save_revision" || name == "open_revision" {
 		return projectCall(name, args)
 	}
@@ -326,7 +334,7 @@ func dispatch(m string, p M) (M, int) {
 }
 func serve() {
 	in := bufio.NewScanner(os.Stdin)
-	in.Buffer(nil, 1<<20)
+	in.Buffer(nil, 16<<20)
 	out := json.NewEncoder(os.Stdout)
 	for in.Scan() {
 		var q struct {
@@ -380,6 +388,8 @@ func run() error {
 		return work(os.Args[2])
 	}
 	if len(os.Args) == 1 {
+		view = strings.Replace(view, "<!--designer-->", editorHTML, 1)
+		view = strings.Replace(view, "</body>", "<script>"+editorJS+"</script></body>", 1)
 		serve()
 		return nil
 	}

@@ -1,5 +1,7 @@
 """Simulate MCP Apps host messages in a sandboxed iframe, never the Desktop client."""
 import base64
+import sys
+import design
 import math
 import tempfile
 import os
@@ -10,10 +12,11 @@ from workflow import OUT, ROOT, Server
 storage=tempfile.TemporaryDirectory(prefix="Xel panel test ")
 os.environ["LOCALAPPDATA"]=storage.name
 server=Server()
-initial=server.call("show_plate")
+design_test="--design" in sys.argv
+initial=design.start(server) if design_test else server.call("show_plate")
 uri=next(t["_meta"]["ui"]["resourceUri"] for t in server.request("tools/list",{})["tools"] if t["name"]=="show_plate")
 view=server.request("resources/read",{"uri":uri})["contents"][0]["text"]
-saved = OUT / "saved.step"
+saved = OUT / ("design.stl" if design_test else "saved.step")
 
 
 def host(request):
@@ -56,6 +59,16 @@ def check():
           frame.srcdoc=html;
         }""", [view, initial])
         ui=page.frame_locator("iframe")
+        if design_test:
+            try:
+                design.exercise(page,ui,initial,server,saved)
+                assert not errors,errors
+            except Exception:
+                print(errors,ui.locator("body").inner_text()[:1000])
+                raise
+            finally:
+                browser.close()
+            return
         ui.locator("#pause").click()
         ui.get_by_text("Resume", exact=True).wait_for(timeout=5000)
         ui.locator("#pause").click()
@@ -115,7 +128,7 @@ def check():
         ui.locator("#libraryBtn").click()
         ui.locator("#revisions").select_option("1")
         ui.locator("#open").click()
-        ui.get_by_text("Restore as new",exact=True).wait_for(timeout=5000)
+        ui.locator("#commit",has_text="Restore as new").wait_for(timeout=5000)
         assert ui.locator("#dia").input_value()=="12" and ui.locator("#load").input_value()=="right"
         assert ui.locator("#material").input_value()=="PETG"
         ui.locator("#commit").click()
