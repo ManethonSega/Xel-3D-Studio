@@ -69,15 +69,31 @@ def step_file(parts):
     )
     reopened = cq.importers.importStep("Assembly.step").solids().vals()
     require(len(reopened) == len(parts) and all(t.isValid() for t in reopened), "Invalid STEP assembly")
-    probe = subprocess.run(
-        [sys.argv[1], "--probe-step", "Assembly.step"], capture_output=True, timeout=60, check=True
-    )
+    # Retry only a failed reader process. A geometric disagreement or a
+    # malformed result always fails immediately. Never substitute the other reader.
+    for attempt in (1, 2):
+        try:
+            probe = subprocess.run(
+                [sys.argv[1], "--probe-step", "Assembly.step", "--timeout", "90"],
+                capture_output=True,
+                timeout=100,
+            )
+            if probe.returncode == 0:
+                break
+            failure = (
+                "exit " + str(probe.returncode) + " " + probe.stderr.decode(errors="replace").strip()[-160:]
+            )
+        except subprocess.TimeoutExpired:
+            failure = "timeout"
+    else:
+        raise ValueError("ParCAD could not inspect the assembly after two attempts. " + failure)
     parsed = json.loads(probe.stdout)["solids"]
     volumes = sorted(s.Volume() for s in parts.values())
     for check in [sorted(s.Volume() for s in reopened), sorted(x["volume_mm3"] for x in parsed)]:
         require(
             len(check) == len(volumes) and np.allclose(volumes, check, rtol=1.0e-5), "STEP readers disagree"
         )
+    return attempt
 
 
 def run(q, auto):
@@ -107,7 +123,7 @@ def run(q, auto):
         for k in ["GaugeA", "GaugeB"]:
             output[k] = printable(k, mesh_of(spacer), True)
     layout = plates(output, q["bed"])
-    step_file(parts)
+    report["probeAttempts"] = step_file(parts)
     bounds = np.array([[t.min((0, 1)), t.max((0, 1))] for t in tri.values()])
     dims = bounds[:, 1].max(0) - bounds[:, 0].min(0)
     report.update(
