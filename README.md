@@ -1,18 +1,46 @@
 # Xel 3D Studio
 
-**Run 4 · Version 0.6.0 · ChatGPT Desktop on Windows x64**
+**Run 5 · Version 0.7.0 · ChatGPT Desktop on Windows x64**
 
-Design at full size in one interactive panel. Ask ChatGPT to change a dimension, inspect the result by hand and go back to any saved version. The embedded editor can also use photos, sketches and imported geometry. Computation and project storage stay on the PC. Xel requires no additional AI subscription, API key, CAD installation, hosted service or external viewer. ChatGPT's ordinary plan limits still apply.
+Design at full size, check fit, split a model and arrange compatible pieces on multiple plates. CAD computation, files and project history stay on the PC. Xel requires **no additional AI subscription or API key**, CAD installation, external viewer or Xel cloud server. ChatGPT's ordinary plan limits still apply.
+
+## Start here
+
+Update the private **Xel 3D Studio** plugin in ChatGPT Desktop on Windows if offered. Start a fresh local chat with Xel selected. Ask it to create a **600 × 400 × 8 mm panel with four 8 mm holes, 20 mm inset, PLA, a rectangular 220 × 220 × 250 mm bed, a 5 mm margin per side and a 5 mm piece gap**. Keep the model flat. Check for **0.7.0** at the top of the panel. This public repository does not grant access to the private plugin.
+
+| Tab | What to do |
+|---|---|
+| **Design** | Choose **File** to create, open, import or refresh. Enter dimensions, select a face or protect a feature. **Preview** updates geometry and the whole-model fit check without creating a revision. |
+| **Prepare** | Set the printer and default material, inspect usable space and check the whole part. For an oversized model choose **Suggest a split**. Inspect the sections and choose **Save plan**. |
+| **Export** | Choose a quantity, optionally add compatible saved designs and select **Arrange plates**. Review each plate and download one 3MF, all plates as a ZIP, the manifest or one replacement piece. The separate STL controls export in assembly coordinates. |
+
+The [Fusion workspace](https://help.autodesk.com/cloudhelp/ENU/Fusion-GetStarted/files/GS-THE-FUSION-INTERFACE.htm) inspired selection and model navigation. [OrcaSlicer](https://github.com/OrcaSlicer/OrcaSlicer/wiki/prepare_auto_arrange) inspired the plate workflow. Neither application is required.
+
+**Navigation.** Drag to orbit. Use Pan, Shift plus drag or the middle mouse button to reposition the view. Scroll to zoom. The cube selects top, front and right views. Fit recentres the view. With the canvas focused, use the arrows to orbit, Shift plus arrows to pan, plus and minus to zoom and Home to fit. Select a face with the pointer or the face list. The list initially shows up to 1,000 entries. Picking another face adds it to the list. In a narrow panel the controls move below the model.
+
+**What gets saved.** Save changes includes pending design and printer edits plus a checked, feasible split. An unchecked split stays in the panel as an unsaved draft. Check and save it before leaving. Refresh and project switches refuse to discard pending model, printer or split edits. Use **Reset edits** in Design to discard them deliberately. Attach sketches and photos using **Save view** before closing. A printer preset is a separate reusable copy. Chat changes use the same local revision history. Refresh after a chat edit and resolve any local draft first.
+
+## Arrange plates and reprint
+
+1. Save the checked plan, then open **Export**. Copies applies to the complete design including separate keys. For other parts, choose **Add saved parts**, list designs, select a design and add its quantity. Extra parts use their own saved geometry, split and material on the current bed. Nozzle, raft, brim and support settings must match. Different material families or grades go on separate plates.
+2. Choose **Arrange plates**. Use **One piece per plate** for separate jobs. The plate selector and arrows move through the results. Click a footprint or use the piece list. **Show assembly** returns to the original positions. **Show plates** returns to the print layout.
+3. Under **Position and lock**, enter a plate number, X and Y in mm from the upper left of the bed to the reserved footprint, and an allowed orientation. Choose **Apply position**. Placement checks include the gap, margins, exclusions, material, height and other pieces. A lock keeps the piece, position, orientation and plate number when arranging that job again. Other compatible pieces may still share the plate. Unlock and apply before moving. A new design revision has its own job.
+4. Choose **Pause** during arrangement or reopen the revision after an interruption. **Resume** uses its last saved checkpoint. An incomplete job cannot export a production manifest or plate. If a placement fails, **Review split** returns to Prepare. Review printer settings and locked cuts before trying again.
+5. Use **Plate 3MF** for the selected plate or **All plates ZIP** for every numbered 3MF and a JSON manifest. Each production instance occurs once, including separate keys. **Reprint** exports one selected instance at its stored orientation and position without increasing the order quantity. To repeat an older job, use **Design**, **Compare and restore**, then **Open for reprint**. Parts from different revisions may be incompatible.
+
+**Coordinates and limits.** Xel projects oriented solid meshes including joint projections. It tries a finite set of translations near boundaries, neighboring parts, exclusions and the bed centre. It does not guarantee the minimum plate count or find every possible placement. Whole-model and split checks still use conservative bounding envelopes. Orthogonal rotations preserve handedness. Brim and support reserve space around a projected outline. Raft adds to the height check. The model stays at its original scale. The 3MF contains geometry placed on the bed with positive Y upwards and Z starting at zero. The provisional manifest records placement, process settings, orientation checks and geometry identifiers. It does not contain sliced toolpaths. In the slicer, confirm the bed origin, material, support, brim, raft and plate positions before printing. Some slicers recenter imports. Large jobs can reach local memory, checkpoint or host download limits.
+
+**Worked example.** With the panel above, a locked 3 × 2 grid produces six 200 × 200 mm pieces on six plates. A 6 × 2 grid produces twelve 100 × 200 mm pieces on six plates, two per plate including a 5 mm gap. With the original 3 × 2 grid and a 420 × 420 mm bed, four pieces occupy 405 × 405 mm on the first plate and two fit on the second.
 
 ## Split a full-size part
 
 In ChatGPT Desktop on Windows, update the private plugin if offered. Start a new local chat, select Xel and ask “Create a 600 × 400 × 8 mm panel with four 8 mm holes inset 20 mm. Set a 220 × 220 × 250 mm rectangular bed with a 5 mm margin. Keep it flat and split it into a locked 3 × 2 × 1 grid with straight seams.”
 
-1. In **Design**, save the dimensions, protected features and **Printer & material** settings. Open **Sections & joints**. The whole panel should exceed the 210 mm usable width by 390 mm and depth by 190 mm. A successful section check leaves that whole-part warning intact.
+1. Save the dimensions and protected features in **Design**. In **Prepare**, save the **Printer & material** settings. Open **Sections & joints**. The whole panel should exceed the 210 mm usable width by 390 mm and depth by 190 mm. A successful section check leaves that whole-part warning intact.
 2. Select **Automatic**, **Locked grid**, **Target count** or **Manual planes**. Choose **Generate planes** to edit the proposal, or **Check sections** to evaluate it directly. The example produces six 200 × 200 × 8 mm pieces with seven shared seams. The original model keeps its full size.
-3. For unequal cuts, unlock a plane, drag its slider or type its position. Distances start at the minimum model corner. Give planes unique names. Generation retains locks. **Reset plan** resets the draft. **Remove saved plan** records a new revision without the plan.
-4. Choose a joint. Leave the seam field empty for every interface, enter an ID such as `J1` for one pair, or enter a plane name for all its interfaces. Recheck after each change. The ledger reports the final sizes including projections, material assignments, orientations and fit. The lower viewer shows an exploded assembly. Select a piece to isolate it.
-5. Check the assembly order and reassembly report. **Save plan** records the actual plane positions, joint settings and protected regions in a revision. The editor rebuilds the plan when reopened. **Section STL** exports one selected piece or loose key in assembly coordinates. **Export STL** in Design still exports the original whole part. These files are not packed build plates.
+3. For unequal cuts, open **Advanced cuts and joints**, unlock a plane, drag its slider or type its position. Distances start at the minimum model corner. Give planes unique names. Generation retains locks. **Reset plan** resets the draft. **Remove saved plan** records a new revision without the plan.
+4. Choose a joint. Leave the seam field empty for every interface, enter an ID such as `J1` for one pair, or enter a plane name for all its interfaces. Recheck after each change. The ledger reports the final sizes including projections, material assignments, orientations and fit. The model shows an exploded assembly. Pick a piece in the model or list to highlight it. Choose **Isolate** for a single-piece view. Select a material and choose **Apply material** to save an override.
+5. Check the assembly order and reassembly report. **Save plan** records the actual plane positions, joint settings and protected regions in a revision. The editor rebuilds the plan when reopened. The selected STL button names the piece or loose key. It uses assembly coordinates. In Export, the full-model STL includes the whole part. Section filenames include the project, revision, grid, joint style, piece and a digest of the exported mesh.
 
 ### Joint controls
 
@@ -28,16 +56,16 @@ Clearance applies per side. The planner checks joint wall reserve, pocket contai
 
 **Protection.** Mark holes, edges or faces in Design. Under **Keep cuts away from features**, enter additional boxes for critical areas, one per line. For example, `Load path=185 100 0 215 150 8` protects X from 185 to 215, Y from 100 to 150 and Z from 0 to 8. Automatic planes can move around protected intervals. A conflicting locked plane is refused. Recheck saved regions after dimension edits. Remove or revise invalid locks before shrinking a part.
 
-**Practical limits.** The local Manifold kernel cuts closed, consistently oriented triangulated solids using axis-aligned planes. STEP inputs use the display mesh. A cut producing disconnected pieces in one cell is rejected. Automatic proposals are heuristics. They account for bed size, orientation and allowances, then check actual sections against exclusions. A blocked proposal can require manual adjustments. Target count describes grid cells and empty cells can reduce the output count. The planner checks selected insertion conflicts and reports assembly order. It does not simulate every motion or certify that a physical joint will fit. Dense plans can exhaust the interactive geometry budget. An unfinished plan cannot be exported. Run 5 covers packing, plate counts, reprints and per-plate 3MF.
+**Practical limits.** The local Manifold kernel cuts closed, consistently oriented triangulated solids using axis-aligned planes. STEP inputs use the display mesh. A cut producing disconnected pieces in one cell is rejected. Automatic proposals are heuristics. They account for bed size, orientation and allowances, then check actual sections against exclusions. A blocked proposal can require manual adjustments. Target count describes grid cells and empty cells can reduce the output count. The planner checks selected insertion conflicts and reports assembly order. It does not simulate every motion or certify that a physical joint will fit. Dense plans can exhaust the interactive geometry budget. An unfinished plan cannot be exported. Arrange saved, checked sections in Export.
 
 ## Check a printer and material
 
-Open **Design**, choose a model, then expand **Printer & material**. No printer brand or account is required. The initial 220 × 220 × 250 mm rectangular example has 5 mm of free space on each XY edge. Replace it with your actual usable dimensions. If your dimensions already exclude margins, enter zero for the edge margin.
+Choose a model, open **Prepare**, then expand **Printer & material**. No printer brand or account is required. The initial 220 × 220 × 250 mm rectangular example has 5 mm of free space on each XY edge. Replace it with your actual usable dimensions. If your dimensions already exclude margins, enter zero for the edge margin.
 
-1. For a circular bed, enter the diameter in X and height in Z. Enter excluded rectangles as **X Y width depth**, measured from the top left of the bed frame in mm. Separate rectangles with semicolons. The nozzle is used for wall screening. The gap between pieces is stored for packing.
+1. Under **Advanced printer settings**, configure reservations and exclusions. For a circular bed, enter the diameter in X and height in Z. Enter excluded rectangles as **X Y width depth**, measured from the top left of the bed frame in mm. Separate rectangles with semicolons. The nozzle is used for wall screening. The gap between pieces is stored for packing.
 2. Choose **As designed**, **Flat** or **All six axis orders**. The first locks XYZ. Flat also tests YXZ. The last choice allows an edge to face down. Brim and support reservations add space on both XY sides. A raft consumes Z height.
 3. Choose or type a material family, optional grade and any known density, shrink or overhang limit. Change the family before entering properties. Unspecified values remain unknown. A per-piece override such as `S1=PETG; S2=PLA` is separate from the default stock. Use `whole` for the intact part. A different material does not inherit the default grade's properties.
-4. Choose **Check whole part** for a preview. **Save to design** stores a revision. **Save reusable setup** creates a named local copy. **List setups** and **Load settings** copy it into a draft. Saving a project change leaves the reusable setup untouched.
+4. Choose **Check whole part** for a preview. **Save changes** stores a revision. Under **Printer presets**, **Save reusable setup** creates a named local copy. **List setups** and **Load settings** copy it into a draft. Saving a project change leaves the reusable setup untouched.
 
 **What the result means.** The check tries orthogonal bounding boxes and translated placements around exclusion zones. For a circular bed every envelope corner must fit. An irregular body or a diagonal placement might fit even when the box fails. The map shows the first passing option or the first rejected orientation. The screen samples inward wall spans and flags downward triangles above the entered overhang angle. The two-nozzle wall warning and the 45° fallback angle are screening assumptions. They do not certify printability. The support reservation is an input, not a generated support toolpath. Material properties are recorded without rescaling geometry. A setup change invalidates prior study keys. No strength result is inferred.
 
@@ -45,11 +73,11 @@ Open **Design**, choose a model, then expand **Printer & material**. No printer 
 
 1. In the Windows app, open **Plugins**, select your private **Xel 3D Studio** plugin, update if offered and start a fresh local chat. This source repository does not grant access to the private plugin.
 2. Select Xel with `@` and ask “Create a camera holder for a 64 × 38 × 48 mm camera. Use 4 mm walls, 0.5 mm clearance on each side, a pivot 25 mm above the floor and 6 mm holes.” These are example measurements. The assembled holder spans 73 × 38 × 52 mm. The base and both ears use the same thickness and bore diameter.
-3. Ask “Change the camera width to 68 mm in this design.” Click **Refresh** in a previously open panel. Change **Depth** to 42 mm by hand, choose **Preview**, then **Save changes**. Preview alone leaves the saved version unchanged.
+3. Ask “Change the camera width to 68 mm in this design.” Choose **File** then **Refresh** in a previously open panel. Change **Depth** to 42 mm by hand, choose **Preview**, then **Save changes**. Preview alone leaves the saved version unchanged.
 4. Choose **R1** under **Compare and restore**. Compare the earlier model and dimensions, then choose **Restore as new**. R4 should match R1 while R2 and R3 stay available.
-5. Drag to rotate and scroll to zoom. Click a face to select it. For an axis-aligned face, **Edit width**, **Edit depth** or **Edit height** focuses the corresponding overall dimension. Move **Explode** to inspect separate bodies. Choose a section plane and move its slider to see inside. **Export STL** always uses the assembled, unclipped saved design.
+5. Drag to rotate and scroll to zoom. Click a face to select it. For an axis-aligned face, **Edit width**, **Edit depth** or **Edit height** focuses the corresponding overall dimension. Move **Explode** to inspect separate bodies. Choose a section plane and move its slider to see inside. The full STL in **Export** always uses the assembled, unclipped saved design.
 
-If Xel opens on the calibration plate, choose **Design**. The first switch opens a saved camera example. Use **New design** to create a camera holder, panel or box. A chat request can also supply an ordered polygon for extrusion. Use **Open design** to return to a saved project. Save drafts before refreshing, switching projects or closing the panel.
+If Xel opens on the calibration plate, choose **Design**. Entering Design creates no files. Choose **File** then **New design** to create a camera holder, panel or box. A chat request can also supply an ordered polygon for extrusion. Use **File** then **Open design** to return to a saved project. Save drafts before refreshing, switching projects or closing the panel.
 
 ## Other design workflows
 
@@ -62,7 +90,7 @@ If Xel opens on the calibration plate, choose **Design**. The first switch opens
 
 ## Imports and limits
 
-Use **Import model** in Design. The original source is retained locally. Check units, bounds and holes before printing. Changing the overall dimensions of an import scales its geometry, including any holes. Unequal scaling can turn a circle into an ellipse.
+Use **File** then **Import model** in Design. The original source is retained locally. Check units, bounds and holes before printing. Changing the overall dimensions of an import scales its geometry, including any holes. Unequal scaling can turn a circle into an ellipse.
 
 | Input | Current support |
 |---|---|
@@ -89,7 +117,7 @@ Model files are limited to 8 MiB and 250,000 triangles, with up to 1,024 bodies.
 | One hole | Diameter from 2 to 40 mm | One section on one plate. The load region is the centered cylindrical wall. |
 | Two holes | Shared diameter from 2 to 32 mm, centers at X = −20 and +20 mm | Two 40 × 50 × 6 mm sections joined at X = 0. Each has a separate plate, stable identity, material and print transform. Left and right refer to model coordinates. |
 
-These layouts are controlled examples. The plugin records the material and load location without calculating strength, verifying printer fit or optimizing cuts. Use Design for adjustable printer settings.
+These layouts are controlled examples. The plugin records the material and load location without calculating strength, verifying printer fit or optimizing cuts. Open a design and select Prepare for adjustable printer settings.
 
 ## Storage and recovery
 
@@ -98,8 +126,27 @@ These layouts are controlled examples. The plugin records the material and load 
 - Each completed calibration revision has a numbered directory with `manifest.json`, `commit.sha256`, `part.step` and, for the pair, `left.step` and `right.step`. The two section files use the same local shape. The manifest assigns distinct assembly positions, IDs and joint references. Print placement is independent of assembly position.
 - Xel writes and flushes files in a staging directory and renames the entire directory to publish. Interrupted staging folders are ignored. If a revision fails validation, opening the latest design falls back to the newest intact revision. An explicit request for a damaged version fails. Restoring creates a new revision and preserves the existing history.
 - A draft carries the revision it started from. If a second session saves first, Xel refuses the stale save. Reopen the current revision before applying the intended change. A checksum detects accidental damage. This mechanism does not authenticate files or guarantee survival of a disk failure.
+- Each full-size design revision can have a local plate job. The plugin publishes checksummed checkpoints using hard links on the local filesystem. Use a project location supporting hard links, such as a local NTFS volume. Reopening verifies geometry identity and placements. A stale panel cannot replace a newer checkpoint. Keep the entire Designs directory when backing up mixed jobs.
 
 ## Verification
+
+### Run 5
+
+[Windows checks](https://github.com/ManethonSega/Xel-3D-Studio/actions/runs/52261227030) · [Tested code](https://github.com/ManethonSega/Xel-3D-Studio/commit/ae96bfe0048045448b1ffb8c9d543d559562e1e9) · [Interface tests](tests/interface.py) · [Plate tests](tests/jobs.py) · [Mixed cases](tests/packing_cases.py)
+
+The Windows x64 workflow passed using Edge in a simulated chat host. All 11 local test groups passed, including Chromium, Codex discovery and nine independent Open CASCADE checks. A separate local restart test confirmed that another client could read the checkpoint and that stale writes were refused. The packaged Windows executable matched the tested Windows build. SHA-256 `14a4daa71c8f6751a331ceed80946daefbf9f826da76aa5a5086b85d056578be`.
+
+| Test | Result |
+|---|---|
+| Interface | Checked all three tabs at 320, 375, 480, 740 and 1,100 px. Tested keyboard orbit, pan, view controls, face list, direct section picking, isolation, material changes and six explicit labels. Switching from calibration to Design created no example. |
+| Drafts | A preview changing 180 × 180 to 600 × 400 mm replaced the old fit. Save retained the 160 mm bed edit. Refresh kept a draft width. A zero nozzle value focused the field with an inline error. Two different S1 meshes received distinct filenames. |
+| Layouts | Both six-plate examples, the two-plate repack, manual movement, locked plate 9, an irregular footprint around an excluded region, circular bounds, height rejection, Z splitting, loose connectors and material separation were exercised. |
+| Recovery | Paused, reopened, resumed and rechecked a 24-plate job. Checked unique IDs, earlier-revision access and replacement export with unchanged production count. |
+| Exchange | Read exported 3MF files with lib3mf in strict mode and separately checked XML, mesh edges, placement bounds and manifest membership. Verified prior STEP, import, editing, printer and assembly workflows. |
+
+The tests use simulated chat hosts. They do not establish live rendering or download permissions in the owner's signed-in Windows ChatGPT session, screen-reader behavior, slicer-specific behavior or physical print quality. There is no new AI service, API key or separate runtime installation.
+
+### Run 4 regression evidence
 
 [Run 4 Windows tests](https://github.com/ManethonSega/Xel-3D-Studio/actions/runs/52220784428) · [Tested revision](https://github.com/ManethonSega/Xel-3D-Studio/commit/8947ff3c7c2494bd6d6bc092563b292828d87ca4) · [Geometry implementation](editor/sections.js) · [Section tests](tests/split_check.py)
 
@@ -137,7 +184,7 @@ The reference panel exceeded the usable rectangle by 390 mm in X and 190 mm in Y
 
 The Run 2 Windows executable matched its tested build. Its SHA-256 is `be6af86ddd2fae3e23a202719b6d31b2575d75849357ba8ef8da5052563a2128`.
 
-**Developer checks.** Use Go 1.26.4, Python 3.12 and Node.js with npm. Run `python native/build.py`, then `python tests/workflow.py`, `python tests/projects.py`, `python tests/loader.py`, `python tests/view.py`, `python tests/view.py --design`, `python tests/view.py --printer`, `python tests/view.py --sections` and `python tests/geometry.py`. The [Windows workflow](.github/workflows/run0.yml) installs test dependencies and packages the plugin. The [lockfile](editor/package-lock.json) pins build and viewer dependencies. The package includes Go and editor notices, the compressed STEP reader and Manifold 3.3.2 for section geometry. The runtime loads these components locally. To rebuild with another compatible reader, update the pinned occt-import-js package and lockfile, then rerun the build.
+**Developer checks.** Use Go 1.26.4, Python 3.12 and Node.js with npm. Run `python native/build.py`, then `python tests/workflow.py`, `python tests/projects.py`, `python tests/loader.py`, `python tests/view.py`, `python tests/view.py --design`, `python tests/view.py --printer`, `python tests/view.py --sections` `python tests/view.py --interface`, `python tests/view.py --jobs`, `python tests/view.py --cases` and `python tests/geometry.py`. The UI tests use Playwright and lib3mf 2.5.0. The [Windows workflow](.github/workflows/run0.yml) installs test dependencies and packages the plugin. The [lockfile](editor/package-lock.json) pins build and viewer dependencies. The package includes Go and editor notices, the compressed STEP reader and Manifold 3.3.2 for section geometry. The runtime loads these components locally. To rebuild with another compatible reader, update the pinned occt-import-js package and lockfile, then rerun the build.
 
 The local server starts fixed calibration build and measurement roles with temporary working directories, restricted environment variables and a timeout. They run with the current user's OS permissions. The Design editor runs in the embedded panel. Inputs are parsed as data. File transfers use the local plugin, with no external CAD service or metered AI backend. Chat prompts, dimensions and view captions can be visible to ChatGPT.
 
@@ -147,11 +194,11 @@ Version 0.2.0 used a startup path the [Codex plugin loader](https://github.com/o
 
 ## Product roadmap
 
-Xel 3D Studio is one interactive plugin for **ChatGPT Desktop on Windows**. The roadmap covers design, mechanical testing and preparation for fabrication. The editor can split a finished part. Later runs will arrange those sections across as many plates as needed.
+Xel 3D Studio is one interactive plugin for **ChatGPT Desktop on Windows**. The roadmap covers design, mechanical testing and preparation for fabrication. The editor can split a finished part. It can now arrange those sections across multiple plates.
 
 ## Product boundaries
 
-- One embedded workspace with **Design**, **Test** and **Build** views. Use the same Windows PC for CAD, analysis, fabrication planning and storage. All user-facing design and review controls stay inside ChatGPT Desktop.
+- One embedded workspace with **Design**, **Prepare** and **Export** tabs. Use the same Windows PC for CAD, analysis, fabrication planning and storage. All user-facing design and review controls stay inside ChatGPT Desktop.
 - **Zero mandatory additional AI subscription or API costs.** Use the existing ChatGPT allowance for conversation. No API key, metered AI backend, third-party CAD account, paid solver, hosting subscription or plan upgrade may be required. If the allowance runs out, preserve the project and wait.
 - Users enter usable build dimensions and choose printing materials without specifying a manufacturer. Support reusable local setups and project-specific changes.
 - Preserve the editable full-size design, including its intended dimensions and mating features. Printing on a smaller machine must never silently shrink it.
@@ -211,7 +258,7 @@ The runs proceed in order. Each finishes with one integrated demonstration, a sh
 | 2 | Parametric design and direct editing | 1 |
 | 3 | Printer setup, materials and single-piece fit | 2 |
 | 4 | Part segmentation and joint design | 2, 3 |
-| 5 | Multi-plate planning and selective reprints | 3, 4 |
+| 5 | Embedded interface, multi-plate planning and selective reprints | 3, 4 |
 | 6 | Mechanical verification, physics and structural studies | 2, 4, 5 |
 | 7 | Automatic improvement and physical feedback | 5, 6 |
 | 8 | Manufacturing package, drawings and assembly instructions | 5, 6, 7 |
@@ -253,7 +300,9 @@ Create both automatic and user-controlled section plans. Preserve the original g
 
 **Exit test.** Produce both reference grids, then split a tall part along Z. Move one seam around a protected feature, add a keyed interface and detect the overlong connector case. Verify that nominal outer dimensions and critical feature positions survive reassembly. Compare intended gaps and added joint geometry separately from unintended voids or interference.
 
-### Run 5. Pack, revise and reprint across many plates
+### Run 5. Redesign the editor, pack, revise and reprint across many plates
+
+Implemented in 0.7.0. [Run 5 checks and limits](#run-5).
 
 Pack actual oriented footprints, including connector projections, supports, brims, separation, keep-out zones and height limits. Respect material and process compatibility. Support locked placements, mixed parts, quantities, independent plate numbering and manual rearrangement. If packing fails, return the affected sections to Run 4’s split planner without changing locked constraints. Produce a provisional plate manifest and per-plate 3MF files.
 
