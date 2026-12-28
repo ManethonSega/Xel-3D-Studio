@@ -1,8 +1,8 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "xel-3d-studio",
-  "version": "0.12.0",
-  "description": "Design CAD parts and moving assemblies, screen stress, deformation and buckling, and export STEP, STL and 3MF in ChatGPT on Windows. No AI API key needed.",
+  "version": "0.13.0",
+  "description": "Design moving assemblies, test stress and buckling, reinforce parts automatically and export STEP, STL and 3MF in ChatGPT on Windows. No AI API key needed.",
   "repository": "https://github.com/ManethonSega/Xel-3D-Studio",
   "extensions": {
     "com.openai": {

@@ -77,7 +77,8 @@ func assemblyCall(args M) (M, error) {
 	}
 }
 
-func assemble(args M) (M, error) {
+func assemble(args M) (M, error) { return assembleVariant(args, nil) }
+func assembleVariant(args M, trial *variant) (M, error) {
 	eng, e := installed()
 	if e != nil {
 		return nil, e
@@ -185,17 +186,23 @@ func assemble(args M) (M, error) {
 			}
 			delete(spec, k)
 		}
+		if project == "" {
+			spec["style"] = "speedster"
+		}
 		if project == "" && args["clearance"] == nil {
 			spec["clearance"] = .7
 		}
 		if title == "" {
-			title = "Pip · captive-wheel rover"
+			title = "Pip · toy speedster"
 		}
 	} else if title == "" {
 		title = "Self-centering vise"
 	}
 	if !titleOK(title) {
 		return nil, invalid
+	}
+	if trial != nil {
+		spec["reinforcement"] = trial.value
 	}
 	payload, e := json.Marshal(M{"spec": spec, "correct": action == "correct"})
 	if e != nil || len(payload) > 16384 {
@@ -246,22 +253,15 @@ func assemble(args M) (M, error) {
 	if e != nil || len(archive) > 64<<20 || len(archive) == 0 {
 		return nil, errors.New("Manufacturing bundle exceeds 64 MiB")
 	}
-	store := func(b []byte) error { _, err := assetCall(M{"blob": base64.StdEncoding.EncodeToString(b)}); return err }
-	if e = store(step); e != nil {
+	if trial != nil {
+		trial.step = step
+		trial.archive = archive
+		trial.mechanism = report
+		return nil, nil
+	}
+	if e = storeAssembly(report, step, archive); e != nil {
 		return nil, e
 	}
-	report["archiveHash"] = digest(archive)
-	var chunks []string
-	for len(archive) > 0 {
-		i := min(maxFile, len(archive))
-		if e = store(archive[:i]); e != nil {
-			return nil, e
-		}
-		chunks = append(chunks, digest(archive[:i]))
-		archive = archive[i:]
-	}
-	report["archive"] = chunks
-	report["saved"] = true
 	req := M{"action": "create", "kind": "solid", "format": "step", "asset": digest(step), "title": title, "dimensions": report["dimensions"]}
 	if project != "" {
 		req = M{"action": "edit", "project": project, "base": base, "title": title, "dimensions": report["dimensions"]}
@@ -276,4 +276,24 @@ func assemble(args M) (M, error) {
 	data["passed"] = true
 	result["content"] = cadResult(M{"project": data["project"], "revision": data["revision"], "report": report})["content"]
 	return result, nil
+}
+func storeAssembly(report M, step, archive []byte) error {
+	var e error
+	store := func(b []byte) error { _, err := assetCall(M{"blob": base64.StdEncoding.EncodeToString(b)}); return err }
+	if e = store(step); e != nil {
+		return e
+	}
+	report["archiveHash"] = digest(archive)
+	var chunks []string
+	for len(archive) > 0 {
+		i := min(maxFile, len(archive))
+		if e = store(archive[:i]); e != nil {
+			return e
+		}
+		chunks = append(chunks, digest(archive[:i]))
+		archive = archive[i:]
+	}
+	report["archive"] = chunks
+	report["saved"] = true
+	return nil
 }

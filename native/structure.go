@@ -152,6 +152,9 @@ func analyze(a M) (M, error) {
 			target = "RightJaw"
 		} else if kind == "roof" && spec["kind"] == "car" {
 			target = "Chassis"
+			if spec["style"] == "speedster" {
+				q["axleHeight"] = 15
+			}
 		} else if kind != "solid" {
 			return nil, invalid
 		}
@@ -176,6 +179,31 @@ func analyze(a M) (M, error) {
 	} else if !bench && (kind != "solid" || a["component"] != nil) {
 		return nil, invalid
 	}
+	var step []byte
+	if !bench {
+		step, e = readAsset(r, m.Asset)
+		if e != nil {
+			return nil, e
+		}
+	}
+	report, e := solveStudy(q, step)
+	if e != nil {
+		return nil, e
+	}
+	if report["status"] != "screening" || bench {
+		return cadResult(report), nil
+	}
+	_, h, e := latest(r, project)
+	if e != nil || m.Revision != h {
+		return nil, stale
+	}
+	if e = persistStudy(r, m, report); e != nil {
+		return nil, e
+	}
+	return showStudy(m, report)
+}
+
+func solveStudy(q M, b []byte) (M, error) {
 	payload, e := json.Marshal(q)
 	if e != nil || len(payload) > 4096 {
 		return nil, invalid
@@ -189,11 +217,7 @@ func analyze(a M) (M, error) {
 		return nil, e
 	}
 	defer os.RemoveAll(dir)
-	if !bench {
-		b, e := readAsset(r, m.Asset)
-		if e != nil {
-			return nil, e
-		}
+	if b != nil {
 		if e = os.WriteFile(filepath.Join(dir, "input.step"), b, 0600); e != nil {
 			return nil, e
 		}
@@ -224,19 +248,24 @@ func analyze(a M) (M, error) {
 	if json.Unmarshal(lines[len(lines)-1], &report) != nil {
 		return nil, errors.New("Invalid analysis output")
 	}
-	if report["status"] != "screening" || bench {
-		return cadResult(report), nil
-	}
-	_, h, e := latest(r, project)
-	if e != nil || m.Revision != h {
-		return nil, stale
+	if report["status"] != "screening" || b == nil {
+		return report, nil
 	}
 	field, e := os.ReadFile(filepath.Join(dir, "field.json"))
 	if e != nil || len(field) > maxFile || !json.Valid(field) {
 		return nil, invalid
 	}
+	report["raw"] = field
+	return report, nil
+}
+
+func persistStudy(r *os.Root, m model, report M) error {
+	field := report["raw"].([]byte)
+	delete(report, "raw")
+	project := m.Project
+	var e error
 	if _, e = assetCall(M{"blob": base64.StdEncoding.EncodeToString(field)}); e != nil {
-		return nil, e
+		return e
 	}
 	report["field"] = digest(field)
 	report["project"] = project
@@ -244,23 +273,23 @@ func analyze(a M) (M, error) {
 	report["stepHash"] = m.Asset
 	b, e := json.Marshal(report)
 	if e != nil {
-		return nil, e
+		return e
 	}
 	id := digest(b)
 	path := "studies/" + id
 	if e = r.MkdirAll("studies", 0700); e != nil {
-		return nil, e
+		return e
 	}
 	if prior, e := readBounded(r, path); e != nil || digest(prior) != id {
 		tmp := "studies/." + token()
 		defer r.Remove(tmp)
 		if e = durable(r, tmp, b); e != nil {
-			return nil, e
+			return e
 		}
 		if e = r.Rename(tmp, path); e != nil {
-			return nil, e
+			return e
 		}
 	}
 	report["id"] = id
-	return showStudy(m, report)
+	return nil
 }

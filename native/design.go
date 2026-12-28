@@ -35,8 +35,9 @@ type annotation struct {
 	Text   string    `json:"text"`
 }
 type model struct {
-	Mechanism M            `json:"mechanism,omitempty"`
-	Pins      []annotation `json:"pins,omitempty"`
+	Improvement M            `json:"improvement,omitempty"`
+	Mechanism   M            `json:"mechanism,omitempty"`
+	Pins        []annotation `json:"pins,omitempty"`
 
 	CAD         *cadData        `json:"cad,omitempty"`
 	Split       *recipe         `json:"split,omitempty"`
@@ -344,7 +345,7 @@ func latest(r *os.Root, id string) (model, int, error) {
 	return model{}, 0, errors.New("No intact design found")
 }
 func modelCall(a M) (M, error) { return modelWithCAD(a, nil, "", nil) }
-func modelWithCAD(a M, cad *cadData, asset string, mechanism M) (M, error) {
+func modelWithCAD(a M, cad *cadData, asset string, mechanism M, improvements ...M) (M, error) {
 	r, e := designRoot()
 	if e != nil {
 		return nil, e
@@ -436,6 +437,12 @@ func modelWithCAD(a M, cad *cadData, asset string, mechanism M) (M, error) {
 		}
 	}
 	if q.Action != "open" {
+		if q.Action != "restore" {
+			m.Improvement = nil
+		}
+		if len(improvements) == 1 {
+			m.Improvement = improvements[0]
+		}
 		oldDims, _ := json.Marshal(m.Dimensions)
 		original, _ := json.Marshal([]any{m.Dimensions, m.Protected})
 		if mechanism != nil {
@@ -451,7 +458,9 @@ func modelWithCAD(a M, cad *cadData, asset string, mechanism M) (M, error) {
 			}
 			s := standard()
 			s.X, s.Y, s.Z = bed[0], bed[1], bed[2]
-			m.Printer = &s
+			if len(improvements) == 0 || m.Printer == nil {
+				m.Printer = &s
+			}
 		}
 		if cad != nil {
 			if m.Revision > 0 {

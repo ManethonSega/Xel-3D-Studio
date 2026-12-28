@@ -288,6 +288,42 @@ export function studio(document, data, host) {
       metalness: p.metallic,
       side: T.DoubleSide,
     });
+    if (r.mechanism?.spec.style === 'speedster') {
+      // Colour moulded features using their original assembly coordinates.
+      const pos = smooth.getAttribute('position'),
+        shade = new Float32Array(pos.count * 3);
+      for (let i = 0; i < pos.count; i += 3) {
+        const avg = (fn) => (pos[fn](i) + pos[fn](i + 1) + pos[fn](i + 2)) / 3;
+        const x = avg('getX'),
+          y = Math.abs(avg('getY')),
+          z = avg('getZ');
+        const radius = Math.hypot(Math.abs(x) - 27, z - 15);
+        const lamp = x > 44.001 && z > 9.6 && Math.hypot(y - 6.6, z - 12.6) < 2.78;
+        const windshield = x > 13 && x < 25 && y < 10.1 && Math.abs(z - (20 + (25 - x) * 0.8226)) < 0.04;
+        const paint =
+          p.label === 'Chassis'
+            ? lamp
+              ? '#fff5bf'
+              : Math.abs(x) > 42.1 && z < 8.5
+                ? '#ffc449'
+                : x > 42.5 && x < 43.95 && y < 4.5 && z > 8.3 && z < 11.4
+                  ? '#5c3223'
+                  : windshield
+                    ? '#214554'
+                    : '#ff6238'
+            : y <= 12.81
+              ? '#223342'
+              : radius < 4.25
+                ? '#ffc43c'
+                : radius < 10.85
+                  ? '#ffeed0'
+                  : '#223342';
+        const c = new T.Color(paint);
+        for (let j = 0; j < 3; j++) c.toArray(shade, (i + j) * 3);
+      }
+      smooth.setAttribute('color', new T.BufferAttribute(shade, 3));
+      mat.vertexColors = true;
+    }
     if (p.process === 'reference') {
       mat.transparent = true;
       mat.opacity = 0.3;
@@ -385,7 +421,12 @@ export function studio(document, data, host) {
     plate.visible = !!bed;
     for (const { mesh, lines, mat, p } of nodes.values()) {
       mesh.visible = !fieldObject && (bed ? plan.rows.get(p.id)?.plate === bed : !hidden.has(p.id));
-      mat.color.set((bed && plan.rows.get(p.id)?.color) || colorOf(p));
+      const usePaint = !!mesh.geometry.getAttribute('color') && !settings.colors?.[p.id] && !bed;
+      if (mat.vertexColors !== usePaint) {
+        mat.vertexColors = usePaint;
+        mat.needsUpdate = true;
+      }
+      mat.color.set(usePaint ? '#ffffff' : (bed && plan.rows.get(p.id)?.color) || colorOf(p));
       const active = selected === p.id || group.includes(p.id);
       mat.emissive.setHex(active ? 0x753211 : 0);
       mat.emissiveIntensity = active ? 0.56 : 0;
@@ -710,7 +751,7 @@ export function studio(document, data, host) {
       faces = ints(data.faces),
       disp = floats(plot === 'mode' ? data.mode : data.disp),
       values = floats(plot === 'mode' ? data.amplitude : data[plot]);
-    const upper=plot==='mode'?1:plot==='travel'?def.displacement:def.peak;
+    const upper = plot === 'mode' ? 1 : plot === 'travel' ? def.displacement : def.peak;
     const positions = new Float32Array(faces.length * 3),
       colors = new Float32Array(faces.length * 3);
     const heat = ['#214e9b', '#2287c3', '#1ead9e', '#f7ca55', '#e34c31'].map((c) => new T.Color(c));
@@ -736,7 +777,7 @@ export function studio(document, data, host) {
     fieldExtras = [arrow];
     fieldLabels = [
       [start, L('载荷', 'Load')],
-      ...(def.supportCenters || [data.fixedCenter]).map(point => [V(...point), L('固支', 'Fixed')]),
+      ...(def.supportCenters || [data.fixedCenter]).map((point) => [V(...point), L('固支', 'Fixed')]),
     ];
     updateField();
   }
@@ -918,7 +959,10 @@ export function studio(document, data, host) {
     const corrections = (a.corrections || []).map((c) => c.reason + ' · ' + c.before + ' → ' + c.after);
     return (
       (a.poses ? sub('Synchronized travel', '<p id="driveDetail"></p>') : '') +
-      sub(a.printInPlace ? 'Print in place' : 'Assembly order', '<ol>' + a.sequence.map((s) => '<li>' + esc(s) + '</li>').join('') + '</ol>') +
+      sub(
+        a.printInPlace ? 'Print in place' : 'Assembly order',
+        '<ol>' + a.sequence.map((s) => '<li>' + esc(s) + '</li>').join('') + '</ol>',
+      ) +
       sub(
         'Joints',
         items(
@@ -1001,15 +1045,29 @@ export function studio(document, data, host) {
     }
     if (tab === 'try') {
       const choices = [
-        ...(r.mechanism ? [['drive','Mechanism']] : []),
-        ...(r.rigid ? [['rigid','Rigid body']] : []),
-        ...(r.analysis ? [['stress','Structure']] : []),
+        ...(r.mechanism ? [['drive', 'Mechanism']] : []),
+        ...(r.rigid ? [['rigid', 'Rigid body']] : []),
+        ...(r.analysis ? [['stress', 'Structure']] : []),
       ];
-      body = choices.length ? '<div class="block"><div class="switch feaPlots">'+choices.map(([key,name])=>btn('trial:'+key,'',name,trial===key?'on':'flat')).join('')+'</div></div>' : '';
-      if(trial==='stress' && r.analysis)
-        body += studyPanel(r,plot,scale,{sub,btn,selectField,inputField,range,pair,items,esc});
-      else if(r.mechanism) body+=checkPanel()+assemblyPanel();
-      else body+=sub('Test bench',r.rigid?'<p>Illustration using uniform density of 1.24 g/cm³ and rigid bounding boxes. No strength result.</p>'+rigidPanel():'<p>For structural analysis open a checked CAD solid or assembly.</p>')+checkPanel();
+      body = choices.length
+        ? '<div class="block"><div class="switch feaPlots">' +
+          choices
+            .map(([key, name]) => btn('trial:' + key, '', name, trial === key ? 'on' : 'flat'))
+            .join('') +
+          '</div></div>'
+        : '';
+      if (trial === 'stress' && r.analysis)
+        body += studyPanel(r, plot, scale, { sub, btn, selectField, inputField, range, pair, items, esc });
+      else if (r.mechanism) body += checkPanel() + assemblyPanel();
+      else
+        body +=
+          sub(
+            'Test bench',
+            r.rigid
+              ? '<p>Illustration using uniform density of 1.24 g/cm³ and rigid bounding boxes. No strength result.</p>' +
+                  rigidPanel()
+              : '<p>For structural analysis open a checked CAD solid or assembly.</p>',
+          ) + checkPanel();
       if (r.notes.length) body += sub(L('设计条件', 'Design conditions'), items(r.notes));
     }
 
@@ -1500,25 +1558,67 @@ export function studio(document, data, host) {
         flip = !flip;
         updateSection();
         return;
+      case 'optimize': {
+        if (changed()) return toast('Rebuild pending edits first');
+        const q = {
+          action: id,
+          priority: $('optPriority').value,
+          maxAddedPercent: $('optBudget').valueAsNumber,
+          minGainPercent: $('optGain').valueAsNumber,
+        };
+        if (!$('optBudget').reportValidity() || !$('optGain').reportValidity()) return;
+        if ($('optVariable')) {
+          q.parameter = $('optVariable').value;
+          q.values = $('optValues').value.trim().split(/[, ]+/).filter(Boolean).map(Number);
+          if (!q.values.length || q.values.length > 5 || !q.values.every(Number.isFinite))
+            return toast('Enter one to five permitted numbers');
+        }
+        perform(async () => {
+          const progress = (message) => {
+            $('optProgress').textContent = message;
+          };
+          progress('Checking the saved study…');
+          try {
+            const next = await data.improve(q, progress);
+            if (next.saved) {
+              await host.improved(next);
+              return;
+            }
+            if (next.improvement) {
+              r.improvement = next.improvement;
+              renderPanel();
+              panel.parentElement.scrollTop = 0;
+            }
+            toast(next.reason || 'Comparison only. Original kept', 9000);
+            progress(next.reason || 'Comparison only. Original kept');
+          } catch (e) {
+            if ($('optProgress')) progress(e.message);
+            throw e;
+          }
+        });
+        return;
+      }
       case 'studyFile':
         perform(data.exportStudy);
         return;
       case 'plot':
-        plot=id; scale=plot==='mode'?3:1;
+        plot = id;
+        scale = plot === 'mode' ? 3 : 1;
         changeTab('try');
         return;
       case 'solve': {
-        if(changed()) return toast('Rebuild pending edits before solving');
-        const q={};
-        for(const node of $('feaForm').querySelectorAll('input,select')){
-          if(node.closest('[hidden]')) continue;
-          if(!node.reportValidity()) return;
-          q[node.id.slice(4)]=node.type==='number'?node.valueAsNumber:node.value;
+        if (changed()) return toast('Rebuild pending edits before solving');
+        const q = {};
+        for (const node of $('feaForm').querySelectorAll('input,select')) {
+          if (node.closest('[hidden]')) continue;
+          if (!node.reportValidity()) return;
+          q[node.id.slice(4)] = node.type === 'number' ? node.valueAsNumber : node.value;
         }
-        perform(async()=>{
-          toast('Refining mesh and checking stability…',180000);
+        perform(async () => {
+          toast('Refining mesh and checking stability…', 180000);
           await data.solve(q);
-          plot='stress';scale=1;
+          plot = 'stress';
+          scale = 1;
           changeTab('try');
           toast('Component study saved');
         });
@@ -1648,8 +1748,8 @@ export function studio(document, data, host) {
     if (k === 'skOffset') sketch.offset = x;
     if (k === 'skDepth') sketch.depth = x;
     if (k === 'mag' && fieldGeom) {
-      scale=x;
-      $('magValue').textContent='×'+scale;
+      scale = x;
+      $('magValue').textContent = '×' + scale;
       updateField();
     }
   });

@@ -45,7 +45,7 @@ def spindle(lead):
     return horizontal(t.union(t.mirror("XY")).union(shaft).union(shaft.mirror("XY")).union(stem))
 
 
-def carriage(lead, clearance):
+def carriage(lead, clearance, web=0):
     body = box(24, 53.2, 50.65, (29, 0, 31.675)).edges("|X").fillet(1.6)
     feet = box(24, 69.3, 8.3, (29, 0, 10.5)).edges("|X").fillet(1.2)
     slot = (
@@ -62,7 +62,20 @@ def carriage(lead, clearance):
         .rotate((0, 0, 0), (0, 0, 1), 360 * ((12 / lead) % 1))
         .translate((0, 0, 12))
     )
-    return body.union(feet).cut(slot).cut(tool)
+    jaw = body.union(feet).cut(slot).cut(tool)
+    if web:
+        # Front webs stay inside the pad silhouette, away from the lead screw,
+        # rails, gauge blocks and keys. Preserve the bottom bearing surface.
+        require(0 < web <= 4.5, "Pad relief must remain clear")
+        for y in (-25, 11.6):
+            rib = (
+                cq.Workplane("XZ", origin=(0, y, 0))
+                .polyline([(18, 8), (17 - web, 8), (17 - web, 29), (17, 35), (18, 35)])
+                .close()
+                .extrude(-13.4)
+            )
+            jaw = jaw.union(rib)
+    return jaw
 
 
 def pad():
@@ -156,7 +169,11 @@ def design(q, fix):
         adjust("clearance", max(0.48, tol + 0.15), "Insufficient thread allowance", q["clearance"] - tol)
     screw = spindle(lead).val().Solids()[0]
     solids = {"Bed": base, "Screw": screw, "Wheel": wheel}
-    for key, src in [("Jaw", carriage(lead, params["clearance"])), ("Pad", pad()), ("Stop", gate())]:
+    for key, src in [
+        ("Jaw", carriage(lead, params["clearance"], params.get("reinforcement", 0))),
+        ("Pad", pad()),
+        ("Stop", gate()),
+    ]:
         solids["Right" + key] = src.val().Solids()[0]
         solids["Left" + key] = src.mirror("YZ").val().Solids()[0]
     spacer = box(19, 10, 14, (0, 0, 7)).edges("|Z").fillet(1).val()

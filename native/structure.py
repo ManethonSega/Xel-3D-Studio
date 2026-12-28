@@ -87,12 +87,15 @@ def regions(mesh, spacing, case, q):
 
     if case == "jaw":
         fixed = side("-Z")
-        load = side("-X") & (z >= 36) & (abs(y) > 6)
+        load = (abs(x - 17) < 1e-5) & (abs(normal[:, 0]) > 0) & (z >= 36) & (abs(y) > 6)
         direction = "+X"
         support = "Guide sole clamped. Screw, pad and rail contact omitted"
         patch = "Pad lands above Z 36 mm, outward"
     elif case == "roof":
-        fixed = (np.hypot(abs(x) - 27, z - 13) < 5.5) & (z > 13) & (abs(y) < 11) & (abs(normal[:, 2]) > 0)
+        axle = q.get("axleHeight", 13)
+        fixed = (
+            (np.hypot(abs(x) - 27, z - axle) < 5.5) & (z > axle) & (abs(y) < 11) & (abs(normal[:, 2]) > 0)
+        )
         check(np.any(fixed & (x < 0)) and np.any(fixed & (x > 0)), "Missing axle seats")
         load = side("+Z") & (abs(x) < 10)
         direction = "-Z"
@@ -132,6 +135,13 @@ def regions(mesh, spacing, case, q):
 
 
 def solve(bounds, n, case, q, view=False):
+    if case == "jaw":
+        lo = bounds[0].copy()
+        h = 24 / n[0]
+        extra = max(0, math.ceil((17 - lo[0] - 1e-5) / h))
+        lo[0] = 17 - extra * h
+        bounds = (lo, bounds[1], bounds[2], bounds[3])
+        n[0] += extra
     mesh, h, err = grid(bounds, n)
     out, clamped, F, faces = regions(mesh, h, case, q)
     base = Basis(mesh, ElementVector(ElementHex1()), intorder=2)
@@ -289,6 +299,9 @@ def study(q):
     else:
         bounds = shape(q)
         lengths = bounds[1] - bounds[0]
+        if case == "jaw":
+            # Use the same bore and pad grid for all web sizes.
+            lengths[0] = 24
         sizes = []
         targets = (820, 2600, 5200) if case in ("jaw", "roof") else (820, 2600)
         for target in targets:
@@ -298,6 +311,8 @@ def study(q):
                 "Aspect ratio exceeds the local mesh limit",
             )
             sizes.append(count)
+    if case == "roof" and q.get("axleHeight") == 15:
+        sizes = ([33, 9, 9], [48, 12, 12], [50, 14, 13])
     if case in ("jaw", "roof"):
         q.update(
             fixed="sole" if case == "jaw" else "two upper axle seats",

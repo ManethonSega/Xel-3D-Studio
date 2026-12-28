@@ -738,6 +738,15 @@
             </div>
           </aside>
 
+          <details id="printObservations">
+            <summary>Print feedback</summary>
+            <p id="feedbackRevision"></p>
+            <label>Feature or failure <input id="feedbackNote" maxlength="72" placeholder="J1 socket too tight"></label>
+            <label>Measured minus nominal (mm) <input id="feedbackDelta" type="number" step="any"></label>
+            <label>Optional photo <input type="file" id="feedbackPhoto" accept="image/png,image/jpeg,image/webp"></label>
+            <div class="row"><button id="recordFeedback">Save observation</button><button id="listFeedback">Show observations</button></div>
+            <div id="observations"></div>
+          </details>
           <details id="historyDesign" open>
             <summary>Compare and restore</summary>
             <div class="row">

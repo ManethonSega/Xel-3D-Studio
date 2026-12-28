@@ -4,6 +4,21 @@ import { download } from './packing.js';
 export async function connectStudy(m, data, split) {
   if (split || (!m.cad && !m.mechanism)) return;
   data.report.analysis = true;
+  data.report.improvement =
+    m.revision === m.improvement?.sourceRevision + 1 &&
+    (!m.structural || m.structural.id === m.improvement?.study)
+      ? m.improvement
+      : null;
+  data.report.parameters = Object.keys(m.cad?.parameters || {});
+  data.improve = async (q, progress) => {
+    let v = (await call('improve', { ...q, project: m.project, base: m.base, study: m.structural.id }))
+      .structuredContent;
+    while (v.ready === false) {
+      progress(v.progress);
+      v = (await call('improve', { action: 'status', job: v.job })).structuredContent;
+    }
+    return v;
+  };
   async function load(a) {
     check(
       a.project === m.project && a.revision === m.revision && a.stepHash === m.asset,
@@ -16,6 +31,17 @@ export async function connectStudy(m, data, split) {
     data.report.studyResult = a;
     m.structural = a;
   }
+  if (!m.structural && m.improvement?.study && m.revision === m.improvement.sourceRevision + 1) {
+    const restored = (
+      await call('structural', {
+        action: 'open',
+        project: m.project,
+        base: m.revision,
+        study: m.improvement.study,
+      })
+    ).structuredContent;
+    if (restored.structural) m.structural = restored.structural;
+  }
   if (m.structural) await load(m.structural);
   data.solve = async (q) => {
     let v = (await call('structural', { action: 'solve', project: m.project, base: m.revision, ...q }))
@@ -24,9 +50,17 @@ export async function connectStudy(m, data, split) {
       v = (await call('structural', { action: 'status', job: v.job })).structuredContent;
     check(v.structural, v.reason || 'Study did not produce a field');
     await load(v.structural);
+    delete data.report.improvement;
   };
   data.exportStudy = () =>
-    download(m, 'analysis', new TextEncoder().encode(JSON.stringify(m.structural, null, 2)), 'json');
+    download(
+      m,
+      'analysis',
+      new TextEncoder().encode(
+        JSON.stringify({ ...m.structural, improvement: data.report.improvement }, null, 2),
+      ),
+      'json',
+    );
 }
 
 export function studyPanel(r, plot, scale, { sub, btn, selectField, inputField, range, pair, items, esc }) {
@@ -123,6 +157,77 @@ export function studyPanel(r, plot, scale, { sub, btn, selectField, inputField, 
         items(result.connections.map((j) => j.item + ' · ' + j.reason)) +
         '</details>' +
         btn('studyFile', 'down', 'Download report', 'small'),
+    );
+  }
+  if (result && r.improvement) {
+    const t = r.improvement;
+    body =
+      sub(
+        t.winner && t.study
+          ? 'Reinforcement · R' + t.sourceRevision + ' → R' + (t.sourceRevision + 1)
+          : 'Candidate comparison',
+        '<div id="improvementReport">' +
+          esc(t.parameter) +
+          ' · ' +
+          esc(t.priority) +
+          (t.winner
+            ? pair('Selected', t.winner.value + ' mm') +
+              pair('Added volume', t.winner.addedPercent.toFixed(1) + '%') +
+              pair(
+                'Deflection (mm)',
+                t.before.displacement.toPrecision(3) + ' → ' + t.winner.displacement.toPrecision(3),
+              ) +
+              pair('Peak (MPa)', t.before.peak.toPrecision(3) + ' → ' + t.winner.peak.toPrecision(3)) +
+              pair(
+                'Layer (MPa)',
+                t.before.layerTension.toPrecision(3) + ' → ' + t.winner.layerTension.toPrecision(3),
+              ) +
+              (t.winner.tradeoff ? '<p class="feaWarn">' + esc(t.winner.tradeoff) + '</p>' : '') +
+              '<p><b>Reprint</b> ' +
+              esc(t.reprint.join(', ')) +
+              '</p><p>' +
+              esc(t.reason) +
+              '</p>'
+            : '<p>No feasible change. Original kept.</p>') +
+          '<details><summary>Ranked candidates</summary>' +
+          items(
+            t.candidates.map(
+              (c) =>
+                c.value +
+                ' mm · ' +
+                (c.feasible
+                  ? c.gainPercent.toFixed(1) + '% gain, ' + c.addedPercent.toFixed(1) + '% volume'
+                  : c.reason),
+            ),
+          ) +
+          '</details></div>',
+      ) + body;
+  }
+  if (result && r.editable && (['jaw', 'roof'].includes(a.case) || (!kind && r.parameters.length))) {
+    body += sub(
+      'Automatic reinforcement',
+      '<p>Uses the saved study above. Rerun analysis first to change loads or material.</p>' +
+        selectField(
+          'optPriority',
+          'Priority',
+          [
+            ['stiffness', 'Least deflection'],
+            ['stress', 'Lowest peak stress'],
+            ['material', 'Least added volume'],
+            ['buckling', 'Highest buckling factor'],
+          ],
+          'stiffness',
+        ) +
+        inputField('optBudget', 'Max extra volume', 10, '%', 0, 500) +
+        inputField('optGain', 'Minimum gain', 3, '%', 0, 10000) +
+        (kind
+          ? ''
+          : '<p>Select a rib, wall or radius in mm. List up to five permitted sizes.</p>' +
+            selectField('optVariable', 'Parameter', opts(r.parameters), r.parameters[0]) +
+            '<label>Allowed values <input id="optValues" placeholder="4, 6, 8"></label>') +
+        '<p id="optProgress" role="status">Checks geometry and both meshes before saving a new revision.</p>' +
+        btn('optimize:search', '', 'Compare', 'small') +
+        btn('optimize:apply', '', 'Reinforce & save', 'solid'),
     );
   }
   if (!r.editable) return body + '<p>Restore this revision to run another study.</p>';

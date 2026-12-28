@@ -44,10 +44,12 @@ jobs:
         run: python -u tests/view.py --branding
       - name: Mandatory Xel vise acceptance, motion and manufacturing exports
         run: python -u tests/view.py --assembly
-      - name: Mandatory vise and print-in-place rover structural studies in Xel
+      - name: Reinforce vise and toy car in Xel, check motion, maps and manufacturing files
         run: python -u tests/view.py --structure
       - name: Beam, column, paired panels, load scaling and study recovery
         run: python -u tests/structural_check.py
+      - name: Optimize a failing bracket, compare budgets and verify revision recovery
+        run: python -u tests/improve_check.py
       - name: Mechanical correction, rejected assemblies, generic mates and recovery
         run: python -u tests/assembly_check.py
       - name: Rebuild a checked part and verify exact STEP export in Edge
@@ -58,7 +60,7 @@ jobs:
         run: python tests/view.py --design
       - name: Verify printer space and material changes
         run: python tests/view.py --printer
-      - name: Test full size cuts, matching interfaces and section STL exports
+      - name: Repair a seam, retain printed observations, test cuts and section STL exports
         run: python tests/view.py --sections
       - name: Check interface, save behavior, keyboard and narrow views
         run: python tests/view.py --interface
@@ -73,5 +75,5 @@ jobs:
           python tests/geometry.py
       - uses: actions/upload-artifact@v4
         with:
-          name: Xel-3D-Studio-0.12.0
+          name: Xel-3D-Studio-0.13.0
           path: build/xel-3d-studio.zip

@@ -1,5 +1,5 @@
 import { baseRecipe, plan, kernel, build } from './sections.js';
-import { download } from './packing.js';
+import { download, packing, sources } from './packing.js';
 import { viewport } from './viewport.js';
 import { check, stl } from './geometry.js';
 import { fmt, readPrinter, requireField } from './print.js';
@@ -80,6 +80,7 @@ export function planner({ btn, request, edit, get, notify }) {
     '<div class="row"><select id="split-style" aria-label="Joint"><option value="straight">Straight seam</option><option value="keyed">Integral key</option><option value="pin">Round pin</option><option value="loose">Separate key</option><option value="bolt">Through bolt</option></select>' +
     '<label for="split-seam">Seam</label><input id="split-seam" type="text" placeholder="All seams, or enter J1 or a plane name"><label><input type="checkbox" id="split-reverse"> Reverse insertion</label></div>' +
     '<div class="row" id="jointFields"><label>Reach <input type="number" id="split-length" step="any"></label><label>Key thickness / Ø <input type="number" id="split-width" step="any"></label><label>Clearance per side <input type="number" id="split-gap" step="any"></label><label id="lateBox"><input id="split-late" type="checkbox"> Insert key last</label></div>' +
+    '<details id="repairJoint"><summary>Improve fit and packing</summary><p>Measure clearance per side. Enter negative values for interference. Leave measured blank to correct reach only.</p><div class="row"><label>Measured mm <input type="number" step="any" id="measuredGap"></label><label>Target mm <input type="number" value="0.2" min="0" step="any" id="desiredGap"></label></div><label>Shortest permitted reach (mm) <input id="minimumReach" type="number" value="6" step="any" min="0.01"></label><label><input id="allowLoose" type="checkbox">Allow a separate key</label><button id="repairSeam">Find a fitting joint</button><p role="status" id="repairResult"></p></details>' +
     '<div class="row"><label>Min. wall / protection <input id="split-wall" type="number" step="any"></label></div></details><div class="row"><button id="buildSplit" class="primary">Check sections</button><button id="inspectBuilds" hidden>Inspect saved assembly</button><button id="commitSplit" disabled>Save plan</button><button id="forgetSplit">Remove saved plan</button></div>' +
     '<div id="splitState" role="status"></div><div id="splitOutput" hidden><div class="scene"><canvas id="cutView" aria-label="Section assembly preview"></canvas></div>' +
     '<div class="row"><label>Explode <input id="cutExplode" type="range" value="35"></label><button id="cutHome">Reset view</button><select id="partPick" aria-label="Piece"></select><button id="singlePiece">Isolate</button><button id="downloadPiece">Section STL</button></div>' +
@@ -132,6 +133,8 @@ export function planner({ btn, request, edit, get, notify }) {
     lastKey = 0,
     isolated = false;
   function clear(message = 'Changes pending · Check sections again') {
+    el('repairResult').textContent = '';
+    for (const node of el('pieceList').children) node.style.outline = '';
     el('splitState').className = message.startsWith('Plan blocked') ? 'blocked' : '';
     lastKey++;
     result = null;
@@ -369,6 +372,83 @@ export function planner({ btn, request, edit, get, notify }) {
     return calculate(form());
   }
   btn('buildSplit', evaluate);
+  btn('repairSeam', async () => {
+    const { m, parts } = safe(),
+      p = form();
+    check(['keyed', 'pin', 'loose'].includes(p.style), 'Select a keyed, pin or separate key joint first');
+    const min = number('minimumReach');
+    check(min > 0 && min <= p.length, 'Minimum reach must be positive and no longer than the current reach');
+    const gap =
+      el('measuredGap').value === ''
+        ? p.gap
+        : +(p.gap + number('desiredGap') - number('measuredGap')).toFixed(5);
+    check(gap >= 0 && number('desiredGap') >= 0, 'Required clearance would be negative. Original kept.');
+    const K = await kernel(),
+      cuts = plan(m, parts, p).cuts;
+    const valid = [],
+      reasons = [];
+    const styles = [p.style];
+    if (el('allowLoose').checked && p.style === 'keyed') styles.push('loose');
+    for (const style of styles) {
+      for (const length of new Set([p.length, (min + p.length) / 2, min])) {
+        try {
+          const trial = { ...p, mode: 'manual', cuts, style, length, gap };
+          const r = build(K, m, parts, trial);
+          check(!r.traps.length, r.traps.join(' '));
+          const rows = [],
+            items = new Map();
+          for (const a of sources(K, { ...m, split: trial }, parts, r)) {
+            items.set(a.name, {
+              ...a,
+              key: a.name,
+              family: JSON.stringify([a.material, a.grade, a.process]),
+            });
+          }
+          const engine = packing(K, m.printer, items, false);
+          for (const id of items.keys()) rows.push(engine.place(id, rows));
+          engine.verify(rows);
+          valid.push({ trial, plates: new Set(rows.map((v) => v.plate)).size });
+        } catch (e) {
+          reasons.push(e.message);
+        }
+      }
+    }
+    check(
+      valid.length,
+      'No feasible joint. Locked planes kept. ' + (reasons[0] || 'Check clearance and reach.'),
+    );
+    valid.sort((a, b) => a.plates - b.plates || b.trial.length - a.trial.length);
+    const { trial, plates } = valid[0];
+    fill(trial);
+    pending = true;
+    await calculate(trial);
+    const changed = new Set();
+    for (const j of result.seams.filter((j) => j.style !== 'straight')) {
+      if (p.style !== trial.style || p.length !== trial.length) changed.add(j.a);
+      if (gap !== p.gap || p.style !== trial.style || p.length !== trial.length) changed.add(j.b);
+      if (j.style === 'loose') {
+        changed.add(j.a);
+        if (p.style !== trial.style || p.length !== trial.length) changed.add('K' + j.id.slice(1));
+      }
+    }
+    for (const node of el('pieceList').children)
+      if (changed.has(node.textContent)) node.style.outline = '2px solid #cb681c';
+    el('repairResult').textContent =
+      valid.length +
+      ' feasible · ' +
+      plates +
+      ' plates · ' +
+      trial.style +
+      ' · ' +
+      trial.length +
+      ' mm reach · ' +
+      gap +
+      ' mm clearance per side. ' +
+      (changed.size
+        ? 'Reprint ' + [...changed].join(', ') + ' for the changed joint or socket.'
+        : 'No joint change needed.') +
+      ' Review before saving.';
+  });
   btn('suggest', () => {
     wrap.open = true;
     return evaluate();
@@ -408,6 +488,10 @@ export function planner({ btn, request, edit, get, notify }) {
     checked: () => (result && !risk.length ? recipe : null),
     invalidate: () => clear(),
     async update(m, retain = false) {
+      if (!retain) {
+        el('measuredGap').value = '';
+        el('allowLoose').checked = false;
+      }
       const keep = retain && pending;
       if (!keep) pending = false;
       clear('');

@@ -1,4 +1,4 @@
-"""Run 9 acceptance. Only Xel creates the CAD, mesh, motion, corrections and result fields."""
+"""Run 9 and 10 acceptance. Only Xel creates the CAD, mesh, motion, corrections and result fields."""
 
 import json, tempfile, os, math, zipfile, io, base64, hashlib, struct
 from assembly_check import Server, asset, invoke, setup, start as vise, OUT
@@ -223,6 +223,140 @@ def exercise(page, ui, initial, server, saved):
         mode = snap(label + "-mode")
         assert stress != travel and mode != travel and mode != stress
 
+    def improve_case(case, baseline):
+        source = baseline["project"]
+        old = baseline["stepHash"]
+        server.call("improve", action="apply", project=source, base=42, study=baseline["id"], bad=True)
+        reject = server.call(
+            "improve", action="apply", project=source, base=1, study=baseline["id"], maxAddedPercent=0
+        )["structuredContent"]
+        assert reject["saved"] == False
+        act("trial:stress")
+        loc("#optPriority").select_option("stiffness")
+        act("optimize:apply")
+        for _ in range(135):
+            page.wait_for_timeout(5000)
+            if loc("#improvementReport").count():
+                break
+            if loc("#optProgress").count():
+                message = loc("#optProgress").inner_text()
+                print("Search", case, message, flush=True)
+                if not message.startswith(("Checking", "Checks")):
+                    raise AssertionError(message)
+        expect(loc("#improvementReport")).to_contain_text("Reprint", timeout=30000)
+        expect(loc("#feaSource")).to_contain_text("R2")
+        snap(case + "-comparison")
+        model = server.call("design_model", action="open", project=source)["structuredContent"]
+        im = model["improvement"]
+        assert im["sourceHash"] == old and im["sourceRevision"] == 1 and model["revision"] == 2
+        assert model["asset"] != old and im["winner"]["stepHash"] == model["asset"]
+        assert (
+            im["winner"]["displacement"] < im["before"]["displacement"] * 0.95
+            and im["winner"]["coarseGainPercent"] > 0
+        )
+        assert (
+            im["winner"]["peak"] < im["before"]["peak"] and im["winner"]["factor"] > im["before"]["factor"]
+        )
+        assert len(im["candidates"]) == 2 and im["candidates"][0] == im["winner"]
+        assert (
+            server.call("design_model", action="open", project=source, revision=1)["structuredContent"][
+                "asset"
+            ]
+            == old
+        )
+        a = server.call("structural", action="open", project=source, base=2, study=im["study"])[
+            "structuredContent"
+        ]["structural"]
+        assert a["stepHash"] == model["asset"]
+        for k in [
+            "newtons",
+            "E",
+            "nu",
+            "layers",
+            "ratio",
+            "allowable",
+            "layerLimit",
+            "material",
+            "case",
+            "fixed",
+            "loaded",
+            "direction",
+        ]:
+            assert a["assumptions"][k] == baseline["assumptions"][k]
+        for k in ("loadArea", "fixedArea"):
+            assert abs(a["fine"][k] - baseline["fine"][k]) < 0.001
+        mech = model["mechanism"]
+        assert (
+            mech["passed"]
+            and len(mech["plates"]) == 1
+            and mech["spec"]["reinforcement"] == im["winner"]["value"]
+        )
+        if case == "jaw":
+            assert (
+                len(mech["pairs"]) == 36
+                and mech["poses"] == 113
+                and mech["radialMin"] > 0.35
+                and len(im["reprint"]) == 2
+            )
+        else:
+            assert (
+                mech["rotation"] == 360
+                and mech["printInPlace"]
+                and len(im["reprint"]) == 3
+                and mech["spec"]["style"] == "speedster"
+            )
+        data = b"".join(asset(server, k) for k in mech["archive"])
+        assert hashlib.sha256(data).hexdigest() == mech["archiveHash"]
+        with zipfile.ZipFile(io.BytesIO(data)) as z:
+            assert (
+                z.testzip() is None
+                and hashlib.sha256(z.read("Assembly.step")).hexdigest() == model["asset"]
+            )
+            for name in z.namelist():
+                if name.endswith(".3mf"):
+                    m = lib3mf.get_wrapper().CreateModel()
+                    reader = m.QueryReader("3mf")
+                    reader.SetStrictModeActive(True)
+                    reader.ReadFromBuffer(z.read(name))
+                    it = m.GetMeshObjects()
+                    count = 0
+                    while it.MoveNext():
+                        assert it.GetCurrentMeshObject().IsManifoldAndOriented()
+                        count += 1
+                    assert count == (11 if case == "jaw" else 1) and not reader.GetWarningCount()
+        (OUT / (case + "-print.zip")).write_bytes(data)
+        (OUT / (case + "-before.json")).write_text(json.dumps(baseline, indent=2))
+        (OUT / (case + "-after.json")).write_text(json.dumps(a, indent=2))
+        (OUT / (case + "-comparison.json")).write_text(json.dumps(im, indent=2))
+        (OUT / (case + "-after-field.json")).write_bytes(asset(server, a["field"]))
+        act("trial:drive")
+        loc("#travel").fill("56" if case == "jaw" else "150")
+        expect(loc("#angle")).to_contain_text("56" if case == "jaw" else "150")
+        snap(case + "-improved")
+        saved.unlink(missing_ok=True)
+        act("capture")
+        for _ in range(120):
+            if saved.exists():
+                break
+            page.wait_for_timeout(250)
+        assert saved.read_bytes().startswith(b"\x89PNG")
+        (OUT / (case + "-view.png")).write_bytes(saved.read_bytes())
+        print(
+            "PASS automatic reinforcement",
+            case,
+            "gain",
+            im["winner"]["gainPercent"],
+            "added",
+            im["winner"]["addedPercent"],
+            "peak",
+            a["fine"]["peak"],
+            "deflection",
+            a["fine"]["displacement"],
+            "factor",
+            a["fine"]["factor"],
+            flush=True,
+        )
+
     expect(loc("#feaSource")).to_contain_text("Chassis", timeout=120000)
     plots("roof")
     act("trial:drive")
@@ -248,6 +382,7 @@ def exercise(page, ui, initial, server, saved):
     print(
         "PASS interactive rover rotation, 3 result maps, load change, narrow layout and report", flush=True
     )
+    improve_case("roof", result)
     jaw = example(server, "jaw")
     page.evaluate(
         """params=>document.querySelector("iframe").contentWindow.postMessage(
@@ -261,3 +396,5 @@ def exercise(page, ui, initial, server, saved):
     loc("#travel").fill("56")
     expect(loc("#angle")).to_have_text("56 mm")
     print("PASS vise stress, displacement and buckling maps and return to motion", flush=True)
+
+    improve_case("jaw", jaw["structuredContent"]["structural"])

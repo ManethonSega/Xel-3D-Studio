@@ -4,7 +4,7 @@ import { planner } from './planner.js';
 import { plates } from './plates.js';
 import { download } from './packing.js';
 import { printer, requireField, readPrinter } from './print.js';
-import { check, read, upload, decode, geometry, stl } from './geometry.js';
+import { check, read, upload, encode, decode, geometry, stl } from './geometry.js';
 import { viewport } from './viewport.js';
 const el = (id) => document.getElementById(id);
 let current,
@@ -310,6 +310,11 @@ async function show(m, retain = false) {
   const p = await geometry(m);
   mode(true);
   const changed = current?.project !== m.project;
+  if (current?.project !== m.project || current?.revision !== m.revision) {
+    el('observations').replaceChildren();
+    for (const id of ['feedbackNote', 'feedbackDelta', 'feedbackPhoto']) el(id).value = '';
+    el('feedbackRevision').textContent = 'Printed revision · R' + m.revision;
+  }
   current = preview = m;
   parts = p;
   el('work').hidden = false;
@@ -802,4 +807,52 @@ btn('trace', async () => {
   const span = (k) => Math.max(...outline.map((p) => p[k])) - Math.min(...outline.map((p) => p[k]));
   const dimensions = { width: 80, depth: +((80 * span(1)) / span(0)).toFixed(3), height: 5 };
   await create({ kind: 'profile', title: 'Sketch profile', dimensions, outline });
+});
+
+async function observations() {
+  const q = { action: 'history', project: current.project, base: current.revision };
+  const { records } = (await call('improve', q)).structuredContent;
+  const list = el('observations');
+  list.textContent = records.length ? '' : 'No measurements saved on this revision.';
+  for (const obs of records) {
+    const row = document.createElement('p');
+    row.textContent = 'R' + obs.revision + ' · ' + obs.note + ' · ' + obs.deviation + ' mm';
+    if (obs.image) {
+      const img = document.createElement('img');
+      img.alt = obs.note;
+      img.style.cssText = 'max-width:100%;display:block';
+      img.src = 'data:image/png;base64,' + encode(await read(obs.image));
+      row.append(img);
+    }
+    list.append(row);
+  }
+}
+btn('listFeedback', observations);
+btn('recordFeedback', async () => {
+  guard();
+  const note = el('feedbackNote').value.trim(),
+    deviation = el('feedbackDelta').valueAsNumber;
+  check(note && Number.isFinite(deviation), 'Enter a note and measured deviation in mm');
+  const q = { action: 'feedback', project: current.project, base: current.revision, note, deviation };
+  const f = el('feedbackPhoto').files[0];
+  if (f) {
+    check(
+      f.size <= 16777216 && ['image/png', 'image/jpeg', 'image/webp'].includes(f.type),
+      'Use a PNG, JPEG or WebP up to 16 MiB',
+    );
+    const bitmap = await createImageBitmap(f),
+      canvas = document.createElement('canvas');
+    const scale = Math.min(1, 1200 / Math.max(bitmap.width, bitmap.height));
+    canvas.width = Math.max(1, Math.round(bitmap.width * scale));
+    canvas.height = Math.max(1, Math.round(bitmap.height * scale));
+    canvas.getContext('2d').drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+    bitmap.close();
+    q.image = await upload(
+      new Uint8Array(await (await new Promise((ok) => canvas.toBlob(ok))).arrayBuffer()),
+    );
+  }
+  await call('improve', q);
+  await observations();
+  for (const id of ['feedbackNote', 'feedbackDelta', 'feedbackPhoto']) el(id).value = '';
+  status('Observation saved on R' + q.base);
 });

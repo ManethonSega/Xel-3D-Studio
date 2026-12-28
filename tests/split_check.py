@@ -35,6 +35,14 @@ def exercise(page,ui,initial,server,saved):
         select('split-mode','grid')
         for k,n in zip('XYZ',(x,y,z)):fill('count'+k,n)
         click('buildSplit')
+    loc("printObservations").locator('summary').click()
+    fill("feedbackNote","J1 socket too tight")
+    fill("feedbackDelta",-.3)
+    loc('feedbackPhoto').set_input_files(str(saved.parent/'plate-8.png'))
+    click('recordFeedback')
+    has('observations','R1 · J1 socket too tight')
+    expect(loc('observations').locator('img')).to_have_count(1)
+    loc("printObservations").locator('summary').click()
     click('prepareTab')
     loc('splitLab').locator('summary').first.click()
     loc('junctions').locator('summary').first.click()
@@ -77,13 +85,27 @@ def exercise(page,ui,initial,server,saved):
     select('split-style','keyed');fill('split-seam','J1');fill('split-length',12)
     click('buildSplit');has('fitLedger','212 × 200 × 8');has('splitState','X exceeds by 2 mm')
     assert loc('commitSplit').is_disabled() and loc('downloadPiece').is_disabled()
-    fill('split-length',6);click('buildSplit')
+    loc('repairJoint').locator('summary').first.click()
+    fill('minimumReach',11);click('repairSeam','No feasible joint')
+    assert loc('split-length').input_value()=='12'
+    fill('minimumReach',6);fill('measuredGap',-.1);fill('desiredGap',.2)
+    click('repairSeam')
+    has('repairResult','feasible');has('repairResult','Reprint S1, S2')
+    assert float(loc('split-gap').input_value())==.5
+    assert float(loc('split-length').input_value())==9 and loc('commitSplit').is_enabled()
+    assert ui.locator('#planes .cutAt').first.is_disabled()
+    print('PASS automatic fit repair, packing, original locked cuts and neighbor list',flush=True)
+    fill('split-gap',.2);fill('split-length',6);click('buildSplit')
     has('audit','Joint material 108 mm³');has('audit','Unplanned void 0 mm³')
     has('splitState','All final envelopes fit')
     piece(0,(206,200,8))
     click('commitSplit')
     project=initial['structuredContent']['project']
     m=cmd(server,'open',project=project)
+    obs=server.call('improve',action='history',project=project,base=1)['structuredContent']['records']
+    assert len(obs)==1 and obs[0]['image'] and obs[0]['deviation']==-.3
+    assert not server.call('improve',action='history',project=project,base=2)['structuredContent']['records']
+    print('PASS failure image and measured deviation stay with printed revision',flush=True)
     assert m['split']['style']=='keyed' and m['split']['mode']=='manual' and m['revision']==2
     click('files');click('refreshModel');has('fitLedger','206 × 200 × 8')
     print('PASS 212 mm rejection, 206 mm key, matching socket, gap bookkeeping and saved regeneration',flush=True)

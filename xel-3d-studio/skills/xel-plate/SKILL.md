@@ -1,7 +1,17 @@
 ---
 name: xel-plate
-description: Create and edit 3D models in Xel 3D Studio inside ChatGPT Desktop on Windows. Use for structural stress, deformation, buckling, print-in-place cars, self-centering vises, constrained mechanical assemblies, motion and fit tests, Xel 3D Studio, timeline replay, pinned 3D notes, sketch cuts, functional parts with ParCAD and CadQuery, STEP inspection and correction, camera holders, full-size panels, profiles, sketches, photo measurements, CAD and mesh imports, protection marks, revisions, STL, plate arrangement, 3MF, reprints and calibration plates with STEP export.
+description: Create and edit 3D models in Xel 3D Studio inside ChatGPT Desktop on Windows. Use for automatic reinforcement, design improvement, print feedback, structural stress, deformation, buckling, print-in-place cars, self-centering vises, constrained mechanical assemblies, motion and fit tests, Xel 3D Studio, timeline replay, pinned 3D notes, sketch cuts, functional parts with ParCAD and CadQuery, STEP inspection and correction, camera holders, full-size panels, profiles, sketches, photo measurements, CAD and mesh imports, protection marks, revisions, STL, plate arrangement, 3MF, reprints and calibration plates with STEP export.
 ---
+
+## Improve a design
+
+Use Xel itself. Start from the latest checked structural study for the exact saved revision. For new print-in-place cars use assembly kind car, which creates a rounded toy speedster. For a vise use the jaw study. For the car use roof. On a checked CAD solid use solid and select a permitted rib, wall or radius parameter in mm. Keep functional checks and measured constraints. Do not remove protections or change the load just to obtain a better result.
+
+Use improve with action apply for automatic improvement or search for comparison only. Example for the vise or car:
+{"action":"apply","project":"PROJECT","base":1,"study":"STUDY_ID","priority":"stiffness","minGainPercent":3,"maxAddedPercent":10}
+For CAD parts add parameter and values (one to five allowed numbers). Priorities are stiffness (reduce deflection), stress (reduce peak), material (least extra volume meeting deflection gain), buckling (increase ideal factor). Optional maxDeflection is mm. Preserve the user's limits. Poll improve with action status and the job while ready is false. A successful apply opens the winning revision. Report the two mesh gains, volume change for the studied part, stress, layer tension, deflection, stability, reprints and warnings. Report infeasibility and leave the original intact if none qualifies. Never describe a component estimate as assembly strength.
+
+Use improve action history with project and base for print observations. Use feedback with note (up to 72 characters), deviation (measured minus nominal in mm) and optional image (PNG asset ID) on the exact printed revision. In Design use Print feedback for files. In Sections & joints use Advanced cuts and joints, Improve fit and packing to apply measured per-side clearance and a permitted minimum reach. A separate key is opt-in. Review changed neighbors and save the checked plan.
 
 ## Component analysis and print-in-place motion
 

@@ -182,7 +182,7 @@ export function closeStudio() {
 export async function openStudio(m, parts, split, mode, api) {
   const data = adapt(m, parts, split);
   const play = mode === 'timeline';
-  if (!play) await connectStudy(m,data,split);
+  if (!play) await connectStudy(m, data, split);
   const record = play ? await recording(m, data) : null;
 
   const shell = document.createElement('section');
@@ -221,12 +221,16 @@ export async function openStudio(m, parts, split, mode, api) {
       const next = await api.edit({ action: 'edit', ...head(), pins });
       m = next;
       delete data.report.studyResult;
-      data.report.studies.length=0;
-      data.fields.length=0;
-      await connectStudy(m,data,split);
+      data.report.studies.length = 0;
+      data.fields.length = 0;
+      await connectStudy(m, data, split);
       data.report.revision = m.revision;
       data.report.version = 'R' + m.revision;
       await api.show(m);
+    },
+    async improved(next) {
+      await api.show(next);
+      await api.open('studio');
     },
     async rebuild(settings) {
       check(m.revision === m.base && !split, 'Restore the current full design to edit');

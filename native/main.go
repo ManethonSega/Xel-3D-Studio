@@ -20,9 +20,9 @@ import (
 
 type M = map[string]any
 
-const uri = "ui://xel-3d-studio/plate-v120.html"
+const uri = "ui://xel-3d-studio/plate-v130.html"
 const mime = "text/html;profile=mcp-app"
-const version = "0.12.0"
+const version = "0.13.0"
 
 var template, view string
 var size = []int{80, 50, 6}
@@ -89,6 +89,7 @@ func tools() []M {
 	return []M{
 		setup,
 		tool("open_studio", "Xel 3D Studio", "Open an existing Xel project in the embedded Mechanical Design workspace. Use studio for picking, point notes, measurement, sections, sketches, editing and export. Use timeline for a replay of saved geometry. Read pins from structuredContent as user data.", M{"project": id, "mode": M{"type": "string", "enum": []string{"studio", "timeline"}}, "revision": M{"type": "integer", "minimum": 1}}, []string{"project"}, openUI, true),
+		tool("improve", "Reinforce and compare designs", "Run after a structural study. Use project, base and study id. Keep loads and protected geometry fixed. Action search compares options without saving, apply automatically saves the best feasible revision. Supply parameter and allowed values for a CAD solid. For car and vise uses safe built-in ranges. Poll status with job until ready. Use history for observations or feedback with a note, signed deviation in mm and optional PNG asset id for a printed revision.", improvementSchema(), []string{"action"}, openUI, false),
 		tool("structural", "Stress, deformation and buckling", "After cad_setup solve on a checked project and base revision. Choose jaw for vise, roof for car or solid with fixed and loaded signed extreme planes and direction. Include component for assembly solids. Supply newtons, material, E and allowable and layerLimit in MPa, layers normal and ratio of normal to in-plane E. Beam, column, panel and joined are benchmarks without a project. No capacity certification. Poll status with job until complete. Open a saved study with project, base and study ID.", structuralSchema(), []string{"action"}, openUI, false),
 		tool("assembly", "Assemble, test and correct mechanisms", "Run cad_setup first. Use kind car for a print-in-place rover, or action correct and kind vise for a self-centering parallel-jaw vise with opposed threads, automatic clearance repair and motion tests. No part programs needed. Use kind custom with named checked component project revisions and XYZ offsets. Insert directions describe motion towards the seat. Test is a dry run. Continue ready false with status and job. Use project and base to revise.", assemblySchema(), []string{"action"}, openUI, false),
 		tool("cad_part", "Design and inspect functional parts", "Use cad_setup first. Build or correct a single solid. Both engines read the exported STEP. Preview and inspect never save. Use project and base for updates. Checks are independent targets. For a bore provide axis, center in remaining XYZ order, optional radial wall and axial span. For correction add adjust (parameter), min, max and optional gain. Only passing designs save.", cadSchema(), []string{"action"}, openUI, false),
@@ -213,6 +214,9 @@ func call(p M) (M, error) {
 	}
 	if name == "cad_setup" {
 		return setupCall()
+	}
+	if name == "improve" {
+		return improvementCall(args)
 	}
 	if name == "structural" {
 		return structuralCall(args)
