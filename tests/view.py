@@ -2,7 +2,7 @@
 import base64
 import sys
 import design, cad_check, open3d_check, assembly_check, branding
-import print_check
+import structural_check, print_check
 import split_check, jobs, interface, packing_cases
 import math
 import tempfile
@@ -14,7 +14,7 @@ from workflow import OUT, ROOT, Server
 storage=tempfile.TemporaryDirectory(prefix="Xel panel test ")
 os.environ["LOCALAPPDATA"]=storage.name
 server=Server()
-scenarios={"--branding":branding,"--assembly":assembly_check,"--studio":open3d_check,"--cad":cad_check, "--cases":packing_cases, "--interface":interface, "--jobs":jobs,
+scenarios={"--structure":structural_check,"--branding":branding,"--assembly":assembly_check,"--studio":open3d_check,"--cad":cad_check, "--cases":packing_cases, "--interface":interface, "--jobs":jobs,
            "--sections":split_check, "--printer":print_check, "--design":design}
 scenario=next((v for k,v in scenarios.items() if k in sys.argv),None)
 design_test=scenario is not None

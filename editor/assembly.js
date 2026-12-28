@@ -45,7 +45,7 @@ export function bindMechanism(report, assembly) {
     p.motion = assembly.motions[found.name] || {};
     p.volume = found.volume;
     p.color =
-      found.name === 'Wheel' || found.name.endsWith('Pad')
+      found.name.endsWith('Axle') ? '#304756' : found.name==='Chassis' ? '#e87936' : found.name === 'Wheel' || found.name.endsWith('Pad')
         ? '#f48932'
         : found.name === 'Screw'
           ? '#9caeb8'
@@ -56,7 +56,9 @@ export function bindMechanism(report, assembly) {
   report.mechanism = assembly;
   report.driver = assembly.driver;
   report.notes = [assembly.limits];
-  report.summary = assembly.poses
+  report.summary = assembly.printInPlace
+    ? 'Two captive wheel pairs. Drag Wheel rotation or press Play. Print the complete car roof down.'
+    : assembly.poses
     ? 'Opposite threads move both jaws equally. Drag the opening slider or press Play. Test shows fit and assembly order.'
     : 'Verified assembly. Open Test for contacts and insertion order.';
   report.checks = [
@@ -65,6 +67,11 @@ export function bindMechanism(report, assembly) {
     { label: 'Joint records', value: assembly.joints.length, unit: '' },
     { label: 'Print plates', value: assembly.plates.length, unit: '' },
   ];
+  if (assembly.printInPlace) report.checks.push(
+    {label:'Free rotation',value:assembly.rotation,unit:'°'},
+    {label:'Radial gap',value:assembly.radialMin,unit:'mm'},
+    {label:'Side gap',value:assembly.axialGap,unit:'mm'},
+    {label:'Axle bridge',value:assembly.bridge,unit:'mm'});
   if (assembly.poses)
     report.checks.push(
       { label: 'Openings checked', value: assembly.poses, unit: '' },

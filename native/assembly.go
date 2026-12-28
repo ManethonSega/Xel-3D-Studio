@@ -14,7 +14,7 @@ import (
 	"time"
 )
 
-//go:embed assembly.py mechanics.py vise.py manufacture.py
+//go:embed assembly.py mechanics.py vise.py manufacture.py car.py
 var assemblyFiles embed.FS
 
 func assemblySchema() M {
@@ -24,7 +24,7 @@ func assemblySchema() M {
 	props := M{"name": str, "project": str, "revision": M{"type": "integer", "minimum": 1}, "offset": vec(3), "rotation": vec(4), "insert": M{"type": "string", "enum": []string{"+X", "-X", "+Y", "-Y", "+Z", "-Z"}}}
 	return M{
 		"action":  M{"type": "string", "enum": []string{"build", "correct", "test", "status", "open"}},
-		"kind":    M{"type": "string", "enum": []string{"vise", "custom"}},
+		"kind":    M{"type": "string", "enum": []string{"vise", "custom", "car"}},
 		"project": str, "base": M{"type": "integer", "minimum": 1}, "title": str, "job": str,
 		"components": M{"type": "array", "minItems": 2, "maxItems": 12, "items": M{"type": "object", "properties": props, "additionalProperties": false, "required": []string{"name", "project", "revision"}}},
 		"sequence":   M{"type": "array", "maxItems": 12, "items": str}, "bed": vec(3), "tolerance": num,
@@ -177,6 +177,19 @@ func assemble(args M) (M, error) {
 		}
 		if title == "" {
 			title = "Assembly"
+		}
+	} else if spec["kind"] == "car" {
+		for _, k := range []string{"lead", "maximum", "indexError", "sequence", "relief", "components"} {
+			if args[k] != nil {
+				return nil, invalid
+			}
+			delete(spec, k)
+		}
+		if project == "" && args["clearance"] == nil {
+			spec["clearance"] = .7
+		}
+		if title == "" {
+			title = "Pip · captive-wheel rover"
 		}
 	} else if title == "" {
 		title = "Self-centering vise"

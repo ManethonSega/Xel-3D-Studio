@@ -1,4 +1,5 @@
 /* Open3DBuilds, Apache-2.0. Modified for Xel. See NOTICE. */
+import { studyPanel } from '../structure.js';
 import * as Engine from './engine.js';
 export function studio(document, data, host) {
   const L = (_, en) => en;
@@ -113,7 +114,8 @@ export function studio(document, data, host) {
     playing = false,
     direction = 1,
     bed = 0;
-  let trial = hasDrive ? 'drive' : r.studies.length ? 'stress' : 'rigid',
+  let trial = r.studies.length ? 'stress' : r.mechanism ? 'drive' : 'rigid',
+    plot = 'stress',
     study = 0,
     scale = 1,
     forceFactor = 1;
@@ -706,14 +708,15 @@ export function studio(document, data, host) {
       def = r.studies[study];
     const src = floats(data.vertices),
       faces = ints(data.faces),
-      disp = floats(data.disp),
-      values = floats(data.stress);
+      disp = floats(plot === 'mode' ? data.mode : data.disp),
+      values = floats(plot === 'mode' ? data.amplitude : data[plot]);
+    const upper=plot==='mode'?1:plot==='travel'?def.displacement:def.peak;
     const positions = new Float32Array(faces.length * 3),
       colors = new Float32Array(faces.length * 3);
     const heat = ['#214e9b', '#2287c3', '#1ead9e', '#f7ca55', '#e34c31'].map((c) => new T.Color(c));
     const color = new T.Color();
     for (let i = 0; i < values.length; i++) {
-      const u = Math.min(3.99999, (4 * values[i]) / Math.max(def.peak, 1e-12)),
+      const u = Math.min(3.99999, (4 * values[i]) / Math.max(upper, 1e-12)),
         k = Math.floor(u);
       color.copy(heat[k]).lerp(heat[k + 1], u - k);
       for (let j = 0; j < 3; j++) color.toArray(colors, (i * 3 + j) * 3);
@@ -732,8 +735,8 @@ export function studio(document, data, host) {
     scene.add(arrow);
     fieldExtras = [arrow];
     fieldLabels = [
-      [V(...data.fixedCenter), L('固支', 'Fixed')],
       [start, L('载荷', 'Load')],
+      ...(def.supportCenters || [data.fixedCenter]).map(point => [V(...point), L('固支', 'Fixed')]),
     ];
     updateField();
   }
@@ -748,7 +751,7 @@ export function studio(document, data, host) {
     g.computeBoundingBox();
     g.computeBoundingSphere();
     const c = r.studies[study];
-    fieldLabels[1][1] = num(Math.hypot(...c.force) * forceFactor, 2) + ' N';
+    fieldLabels[0][1] = num(Math.hypot(...c.force) * forceFactor, 2) + ' N';
     dirty = true;
   }
   function rigidBody(push = 0, drop = 0) {
@@ -915,7 +918,7 @@ export function studio(document, data, host) {
     const corrections = (a.corrections || []).map((c) => c.reason + ' · ' + c.before + ' → ' + c.after);
     return (
       (a.poses ? sub('Synchronized travel', '<p id="driveDetail"></p>') : '') +
-      sub('Assembly order', '<ol>' + a.sequence.map((s) => '<li>' + esc(s) + '</li>').join('') + '</ol>') +
+      sub(a.printInPlace ? 'Print in place' : 'Assembly order', '<ol>' + a.sequence.map((s) => '<li>' + esc(s) + '</li>').join('') + '</ol>') +
       sub(
         'Joints',
         items(
@@ -998,21 +1001,15 @@ export function studio(document, data, host) {
     }
     if (tab === 'try') {
       const choices = [
-        ...(hasDrive ? [['drive', L('机构运动', 'Mechanism')]] : []),
-        ...(r.studies.length ? [['stress', L('应力', 'Stress')]] : []),
-        ['rigid', L('刚体', 'Rigid body')],
+        ...(r.mechanism ? [['drive','Mechanism']] : []),
+        ...(r.rigid ? [['rigid','Rigid body']] : []),
+        ...(r.analysis ? [['stress','Structure']] : []),
       ];
-      const modes = `<div class="switch">${choices.map(([key, name]) => btn('trial:' + key, '', name, trial === key ? 'on' : 'flat')).join('')}</div>`;
-      body = r.mechanism
-        ? checkPanel() + assemblyPanel()
-        : sub(
-            L('试验台', 'Test bench'),
-            r.rigid
-              ? modes +
-                  '<p>Illustration using uniform density of 1.24 g/cm³ and rigid bounding boxes. No strength result.</p>' +
-                  rigidPanel()
-              : '<p>Rigid preview requires a checked CAD solid.</p>',
-          ) + checkPanel();
+      body = choices.length ? '<div class="block"><div class="switch feaPlots">'+choices.map(([key,name])=>btn('trial:'+key,'',name,trial===key?'on':'flat')).join('')+'</div></div>' : '';
+      if(trial==='stress' && r.analysis)
+        body += studyPanel(r,plot,scale,{sub,btn,selectField,inputField,range,pair,items,esc});
+      else if(r.mechanism) body+=checkPanel()+assemblyPanel();
+      else body+=sub('Test bench',r.rigid?'<p>Illustration using uniform density of 1.24 g/cm³ and rigid bounding boxes. No strength result.</p>'+rigidPanel():'<p>For structural analysis open a checked CAD solid or assembly.</p>')+checkPanel();
       if (r.notes.length) body += sub(L('设计条件', 'Design conditions'), items(r.notes));
     }
 
@@ -1353,7 +1350,7 @@ export function studio(document, data, host) {
     if (tab !== 'try' || trial !== 'drive') pathIndex = 0;
     frameTravel = tab === 'try' && trial === 'drive';
     updateScene();
-    if (tab === 'try' && trial === 'stress') stressView();
+    if (tab === 'try' && trial === 'stress' && r.studies.length) stressView();
     if (tab === 'make' && r.beds) bed = 1;
     updateScene();
     renderTools();
@@ -1503,6 +1500,30 @@ export function studio(document, data, host) {
         flip = !flip;
         updateSection();
         return;
+      case 'studyFile':
+        perform(data.exportStudy);
+        return;
+      case 'plot':
+        plot=id; scale=plot==='mode'?3:1;
+        changeTab('try');
+        return;
+      case 'solve': {
+        if(changed()) return toast('Rebuild pending edits before solving');
+        const q={};
+        for(const node of $('feaForm').querySelectorAll('input,select')){
+          if(node.closest('[hidden]')) continue;
+          if(!node.reportValidity()) return;
+          q[node.id.slice(4)]=node.type==='number'?node.valueAsNumber:node.value;
+        }
+        perform(async()=>{
+          toast('Refining mesh and checking stability…',180000);
+          await data.solve(q);
+          plot='stress';scale=1;
+          changeTab('try');
+          toast('Component study saved');
+        });
+        return;
+      }
       case 'trial':
         trial = id;
         scale = 1;
@@ -1626,20 +1647,19 @@ export function studio(document, data, host) {
     }
     if (k === 'skOffset') sketch.offset = x;
     if (k === 'skDepth') sketch.depth = x;
-    if (k === 'mag' || k === 'force') {
-      if (k === 'mag') scale = x;
-      else forceFactor = x / 100;
-      const c = r.studies[study];
-      $('magValue').textContent = '×' + scale;
-      $('forceValue').textContent = num(Math.hypot(...c.force) * forceFactor) + ' N';
-      $('maxdisp').textContent = num(c.displacement * forceFactor, 4);
-      $('maxstress').textContent = num(c.peak * forceFactor, 4) + ' MPa';
+    if (k === 'mag' && fieldGeom) {
+      scale=x;
+      $('magValue').textContent='×'+scale;
       updateField();
     }
   });
   document.addEventListener('change', (e) => {
     const k = e.target.id,
       v = e.target.value;
+    if (k === 'fea-case') {
+      $('feaCustom').hidden = v !== 'solid';
+      $('feaPreset').hidden = v === 'solid';
+    }
     if (k === 'partColor') {
       {
         renderPanel();
@@ -1698,6 +1718,7 @@ export function studio(document, data, host) {
   renderTools();
   renderPanel();
   resize();
+  if (r.studies.length) changeTab('try');
   fit(r.view);
   const observer = new ResizeObserver(resize);
   observer.observe(stage);

@@ -572,9 +572,9 @@ btn('designMode', async () => {
 });
 btn('createModel', async () => {
   const kind = el('typePick').value;
-  if (kind === 'vise') {
+  if (kind === 'vise' || kind === 'car') {
     guard();
-    const m = await buildMechanism(status);
+    const m = await buildMechanism(status, { kind });
     await show(m);
     return enterStudio();
   }

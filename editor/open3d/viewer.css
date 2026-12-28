@@ -1322,3 +1322,11 @@ header nav { position: static; transform: none; }
   #headtools button, #headtools #back { padding-inline: 5px; }
   #headtools #version svg { display: none; }
 }
+.feaBar { height: 8px; border-radius: 4px; background: linear-gradient(90deg,#214e9b,#2287c3,#1ead9e,#f7ca55,#e34c31);margin:12px 0 4px; }
+.feaWarn { display:block;color:#9b451f;margin:12px 0 6px; }
+.feaPlots { flex-wrap:wrap; width:100%; }
+.feaPlots button { flex:1; padding-inline:5px;font-size:12px; }
+#feaForm .picker { margin:9px 0; }
+#feaForm .picker select {max-width:145px;}
+#feaForm .solid {width:100%; margin-top:10px;}
+#feaNumbers { margin-top:10px; }

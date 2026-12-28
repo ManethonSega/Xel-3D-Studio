@@ -14,11 +14,11 @@ import cadquery as cq
 import numpy as np
 from mechanics import require, custom
 from manufacture import mesh_of, printable, plates
-import vise
+import vise, car
 
 
 def validate(q):
-    require(q["kind"] in ("vise", "custom"), "Select vise or custom")
+    require(q["kind"] in ("vise", "custom", "car"), "Select vise, car or custom")
 
     def valid(v, a, b):
         return type(v) in (float, int) and math.isfinite(v) and a <= v <= b
@@ -36,6 +36,8 @@ def validate(q):
             "Invalid vise dimensions",
         )
         require(sorted(q["sequence"]) == sorted(vise.ORDER), "Specify each insertion stage once")
+    elif q["kind"] == "car":
+        require(not q.get("components"), "Car uses one captive print group")
     else:
         items = q["components"]
         names = [c["name"] for c in items]
@@ -99,7 +101,9 @@ def step_file(parts):
 def run(q, auto):
     validate(q)
     is_vise = q["kind"] == "vise"
-    if is_vise:
+    if q["kind"] == "car":
+        parts, report = car.design(q, auto)
+    elif is_vise:
         parts, spacer, q, trace = vise.design(q, auto)
     else:
         parts, report = custom(q["components"], q["sequence"], q["tolerance"], auto)
@@ -116,13 +120,15 @@ def run(q, auto):
         hi = t.max((0, 1))
         names.append(dict(name=name, center=((hi + lo) / 2).tolist(), volume=obj.Volume()))
         cq.exporters.export(obj, "STEP/" + name + ".step")
+        if q["kind"] == "car":
+            continue
         output[name] = printable(name, t, is_vise)
         require(abs(output[name][2] / obj.Volume() - 1) < 0.01, "Unexpected mesh volume " + name)
     if is_vise:
         report = vise.verify(parts, spacer, q, trace, tri)
         for k in ["GaugeA", "GaugeB"]:
             output[k] = printable(k, mesh_of(spacer), True)
-    layout = plates(output, q["bed"])
+    layout = car.plate(tri, q["bed"]) if q["kind"] == "car" else plates(output, q["bed"])
     report["probeAttempts"] = step_file(parts)
     bounds = np.array([[t.min((0, 1)), t.max((0, 1))] for t in tri.values()])
     dims = bounds[:, 1].max(0) - bounds[:, 0].min(0)

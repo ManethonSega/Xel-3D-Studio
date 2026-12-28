@@ -1,7 +1,17 @@
 ---
 name: xel-plate
-description: Create and edit 3D models in Xel 3D Studio inside ChatGPT Desktop on Windows. Use for self-centering vises, constrained mechanical assemblies, motion and fit tests, Xel 3D Studio, timeline replay, pinned 3D notes, sketch cuts, functional parts with ParCAD and CadQuery, STEP inspection and correction, camera holders, full-size panels, profiles, sketches, photo measurements, CAD and mesh imports, protection marks, revisions, STL, plate arrangement, 3MF, reprints and calibration plates with STEP export.
+description: Create and edit 3D models in Xel 3D Studio inside ChatGPT Desktop on Windows. Use for structural stress, deformation, buckling, print-in-place cars, self-centering vises, constrained mechanical assemblies, motion and fit tests, Xel 3D Studio, timeline replay, pinned 3D notes, sketch cuts, functional parts with ParCAD and CadQuery, STEP inspection and correction, camera holders, full-size panels, profiles, sketches, photo measurements, CAD and mesh imports, protection marks, revisions, STL, plate arrangement, 3MF, reprints and calibration plates with STEP export.
 ---
+
+## Component analysis and print-in-place motion
+
+Use cad_setup until ready. For the print-in-place rover use assembly {"action":"correct","kind":"car"}. Poll assembly status with job until complete. Keep both captive axles with the body in the grouped manufacturing ZIP. Do not separate or repack. Check the bridge span and moving gaps on a physical prototype. No toy safety claims.
+
+Use structural on checked CAD parts and assemblies. Establish load, support, layer normal and mechanical inputs with the user or explicitly disclose illustrative assumptions. Example only for a saved vise, substitute its project and latest revision:
+{"action":"solve","case":"jaw","project":"PROJECT","base":1,"newtons":100,"material":"PETG","E":2000,"nu":0.3,"ratio":0.7,"layers":"X","allowable":25,"layerLimit":12}
+Jaw fixes the right guide sole and pushes the pad lands outward. For car use case roof (both upper axle seats fixed, downward roof force, example 20 N and Z layers). For case solid specify fixed, loaded and direction as signed axes such as -X, +X and -Z and supply component by exact name for assemblies only. Planes are bounding extremes. E, allowable and layerLimit are MPa, ratio is through-layer to in-plane E. A material label supplies no properties. Use case beam, column, panel or joined without project or base for reference studies. Joined needs seamRatio for its 4 mm bonded band.
+
+Poll structural action status and job while ready is false. Use structural open with project, base and study (returned id) for a saved study. Show Test > Structure, summarize loads, assumptions, peak and 95th percentile stress, displacement, ideal buckling factor, mesh changes and all limits. Mode shape is normalized. Never infer physical capacity, joint strength or safety from a linear component study. Split plans use the intact original only. Report unresolved behavior as inconclusive.
 
 ## Mechanisms and multi-part work
 
@@ -23,7 +33,7 @@ For a new functional part use the CAD instructions below. After a successful bui
 
 ## Functional CAD parts
 
-For custom functional parts use cad_setup and cad_part first. The user describes the function. You author the model, choose independent tests, inspect results and revise it. Never ask the user to code or install a separate CAD app. First use of cad_setup fetches about 253 MB of verified engine packages from GitHub, python.org and PyPI to this Windows PC. Repeat cad_setup while ready is false. No AI API or Xel server is involved. If setup is blocked, report the actual problem.
+For custom functional parts use cad_setup and cad_part first. The user describes the function. You author the model, choose independent tests, inspect results and revise it. Never ask the user to code or install a separate CAD app. First use of cad_setup fetches about 290 MB of verified engine packages from GitHub, python.org and PyPI to this Windows PC. Repeat cad_setup while ready is false. No AI API or Xel server is involved. If setup is blocked, report the actual problem.
 
 1. Establish critical dimensions, mating parts, movement, loads and print constraints. Ask only for essential missing dimensions. State assumptions. Use mm and XYZ with Z up. Separate the dimensions being adjusted from the requirements they must meet. Add a check for each critical interface. For a shaft the bore diameter equals the shaft diameter plus twice the requested radial clearance.
 2. Use cad_part with title, engine, program, parameters and checks. Use preview for a dry run, build for measured creation, correct for bounded automatic adjustments. The program is a string with one assignment per line ending in part. Use plain names, numbers, simple arithmetic (+ - * /), tuples, lists, strings, True and False. Use parameter names directly. No imports, loops, arbitrary code, files, raw JS or scripts. Make a single connected solid.
