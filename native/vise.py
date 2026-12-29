@@ -186,8 +186,11 @@ def design(q, fix):
     depth = 1.8
     if "process" in q:
         d = q["process"]
-        depth = (min(1.65, lead * 0.220 * math.tan(math.radians(d["overhang"])))
-                 if d.get("adapt", True) else d.get("threadDepth", 1.8))
+        depth = (
+            min(1.65, lead * 0.220 * math.tan(math.radians(d["overhang"])))
+            if d.get("adapt", True)
+            else d.get("threadDepth", 1.8)
+        )
         require(
             depth > params["clearance"] + 0.58, "Angle too restrictive for positive thread engagement"
         )
@@ -395,3 +398,15 @@ def verify(parts, spacer, params, trace, mesh):
         driver=dict(label="Jaw opening", unit="mm", span=span, initial=24 / span, seconds=8, loop=False),
     )
     return result
+
+
+def drive_end(parts):
+    return dict(
+        parts=["Screw", "Wheel"],
+        driver="Screw",
+        origin=[float(limits(parts["Screw"])[1, 0]), 0, ORIGIN[2]],
+        axis="+X",
+        radius=4.8,
+        length=14,
+        mouth=7,
+    )

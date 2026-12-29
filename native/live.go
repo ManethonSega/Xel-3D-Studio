@@ -368,7 +368,10 @@ func liveSnapshot(d *os.Root, full bool) (M, error) {
 		data, _ := result["structuredContent"].(M)
 		s["ready"] = true
 		s["state"] = "complete"
-		if data["error"] != nil || data["passed"] == false {
+		if data["choiceRequired"] == true {
+			s["state"] = "review"
+			s["reason"] = data["question"]
+		} else if data["error"] != nil || data["passed"] == false {
 			s["state"] = "failed"
 			s["error"] = "Checks failed. Review the report before retrying."
 			if data["error"] != nil {

@@ -1344,3 +1344,7 @@ header nav { position: static; transform: none; }
 .driveSet button {flex:1;padding-inline:6px;white-space:nowrap}
 .driveActions { flex-wrap:wrap }
 .driveActions > button { flex:1 1 auto; min-width:90px }
+.jointBadge{margin:12px 0 6px;padding:10px 12px;border-radius:8px;font-size:15px;line-height:1.35;font-weight:650;color:#155d53;background:#e4f3ee}
+.switch.feaPlots:has(button:nth-child(4)){display:grid;grid-template-columns:1fr 1fr}
+.field:has(#jointIndex),.field:has(#jointStyle),.field:has(#jointCoupon){width:72%}
+#jointIndex,#jointStyle,#jointCoupon{white-space:nowrap;max-width:100%;text-overflow:ellipsis;line-height:normal}

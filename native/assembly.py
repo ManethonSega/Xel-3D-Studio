@@ -15,7 +15,7 @@ import cadquery as cq
 import numpy as np
 from mechanics import require, custom
 from manufacture import mesh_of, printable, plates
-import vise, car, dfam
+import vise, car, dfam, connectors
 
 
 def validate(q):
@@ -29,7 +29,7 @@ def validate(q):
     )
     require(valid(q["tolerance"], 0, 1), "Specify a per-surface tolerance of 0 to 1 mm")
     if q["kind"] in ("transmission", "iris"):
-        keys = {"kind", "process", "tolerance", "bed"}
+        keys = {"kind", "process", "tolerance", "bed", "connections"}
         keys.update(
             {"aperture", "blades"}
             if q["kind"] == "iris"
@@ -135,6 +135,10 @@ def run(q, auto):
     live.emit("Validating assembly constraints")
     validate(q)
     process = q.get("process")
+    profile = connectors.profile(q) if "connections" in q else None
+    if profile and process:
+        process.update(nozzle=profile["nozzle"], layer=profile["layer"])
+    normals, samples = {}, {}
     options = {}
     if process:
         dfam.settings(q)
@@ -154,6 +158,38 @@ def run(q, auto):
         parts, spacer, q, trace = vise.design(q, auto)
     else:
         parts, report = custom(q["components"], q["sequence"], q["tolerance"], auto)
+    if profile:
+        live.emit("Sizing connectors and checking insertion")
+        if is_vise:
+            report = vise.verify(parts, spacer, q, trace, {k: mesh_of(v) for k, v in parts.items()})
+            report["_ports"] = [vise.drive_end(parts)]
+        if q["kind"] == "custom":
+            normals, samples = connectors.links(parts, report, profile)
+        elif q["kind"] == "car":
+            require(
+                profile["preference"] == "auto"
+                and not profile.get("sites")
+                and not profile["coupon"]
+                and not profile["torque"],
+                "Use checked components for separate wheels",
+            )
+            report["connections"] = [
+                dict(
+                    parts=j["parts"],
+                    kind="revolute",
+                    style="captive",
+                    clearance=j["clearance"],
+                    retention="Print in place",
+                    reason="Preserve the requested zero-assembly motion and captive stops.",
+                )
+                for j in report["joints"]
+            ]
+        else:
+            connectors.ports(parts, report, profile, report.pop("_ports"))
+            for entry in report["connections"]:
+                if entry.get("key"):
+                    normals[entry["key"]] = report["orient"][entry["key"]]
+        connectors.finish(report, profile)
     for k in ("STEP", "STL", "Plates"):
         Path(k).mkdir()
     tri = {}
@@ -174,7 +210,7 @@ def run(q, auto):
         if q["kind"] == "car":
             continue
         if process:
-            allowed = ["+Z", "-Z"] if drive else None
+            allowed = [normals[name]] if name in normals else ["+Z", "-Z"] if drive else None
             if is_vise:
                 if name in ("RightJaw", "LeftJaw", "Screw"):
                     # Preserve jaw guide soles and orient threads axially.
@@ -192,13 +228,22 @@ def run(q, auto):
                 report["orient"][name] = best["up"]
             output[name] = printable(name, dfam.orient(t, best), False)
         else:
+            if name in normals:
+                t = dfam.orient(t, dict(up=normals[name], swap=False))
             output[name] = printable(name, t, is_vise)
         require(abs(output[name][2] / obj.Volume() - 1) < 0.01, "Unexpected mesh volume " + name)
     if is_vise:
         live.emit("Checking synchronized jaw travel")
-        report = vise.verify(parts, spacer, q, trace, tri)
+        if not profile:
+            report = vise.verify(parts, spacer, q, trace, tri)
         for k in ["GaugeA", "GaugeB"]:
             output[k] = printable(k, mesh_of(spacer), True)
+    for k, sample in samples.items():
+        require(k not in parts, "Coupon name in use")
+        output[k] = printable(k, mesh_of(sample), False)
+        cq.exporters.export(sample, "STEP/" + k + ".step")
+    if samples:
+        report["coupons"] = list(samples)
     live.emit("Arranging print plates")
     layout = car.plate(tri, q["bed"]) if q["kind"] == "car" else plates(output, q["bed"])
     live.emit("Reopening assembly STEP for inspection")
@@ -228,6 +273,8 @@ def run(q, auto):
         note = "Nominal motion and slice checks. Verify fit after printing. No suspended loads or optical calibration."
         if "train" in report:
             note += " Seat on a level bench. Use light horizontal pulls only. Use cord as payload. Printed flexure, friction and strength need physical trials."
+    if profile:
+        note += " " + report["connectorLimits"]
     report["limits"] = note
     Path("Report.json").write_text(json.dumps(report, indent=2, allow_nan=False), encoding="utf-8")
     manual = "Xel 3D Studio | Assembly guide\n\n" + "\n".join(
@@ -259,6 +306,8 @@ if __name__ == "__main__":
     try:
         job = json.load(sys.stdin)
         result = run(job["spec"], job["correct"])
+    except connectors.Choice as c:
+        result = c.data
     except Exception as e:
         result = {"passed": False, "reason": str(e)[:320]}
     print(json.dumps(result, allow_nan=False))

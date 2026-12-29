@@ -207,4 +207,17 @@ def design(q, auto):
         report["insertion"].append(name)
         A.pair("Body", name, "removable cross key")
     report["removal"] = report["insertion"][::-1]
+    if "connections" in q:
+        report["_ports"] = [
+            dict(
+                parts=["Body", "Leaf" + str(i + 1)],
+                origin=[x, y, floor + i * dz],
+                axis="+Z",
+                radius=2.8,
+                gap=gap,
+                length=thick,
+                capture="Bezel",
+            )
+            for i, (x, y) in enumerate(piv)
+        ]
     return parts, report

@@ -118,6 +118,7 @@ export function studio(document, data, host) {
     playing = false,
     direction = 1,
     bed = 0;
+  let jointIndex = 0, soloJoint = false;
   let trial = r.studies.length ? 'stress' : r.mechanism ? 'drive' : 'rigid',
     plot = 'stress',
     study = 0,
@@ -347,6 +348,10 @@ export function studio(document, data, host) {
   }
   function transform(p, t = travel, x = exploded) {
     const m = moving(p);
+    if (soloJoint && trial==='connections') {
+      const row = r.mechanism.connections[jointIndex];
+      if (p.label!==row.parts[1] && p.label!==row.hub) t=0;
+    }
     if (bed && plan.rows.get(p.id)?.plate === bed) return plan.rows.get(p.id).matrix.clone();
     const a = M();
     if(r.mechanism?.train) transmissionPose(r.mechanism,state,p.label,t,a);
@@ -1002,6 +1007,38 @@ export function studio(document, data, host) {
         : `<span class="count">${parts.length === physical.length ? parts.length : `${many(physical.length, '件', 'part')} + ${parts.length - physical.length}${L(' 参照', ' reference')}`}</span>`,
     );
   }
+  function connectorPanel() {
+    const a = r.mechanism, rows = a.connections, j = rows[jointIndex], p = a.connectorProfile;
+    const custom = !!a.spec.connections.sites;
+    const measurement = (label, key, unit) => j[key] == null ? '' : pair(label, j[key] + ' ' + unit);
+    const candidates = j.attempts?.filter(t => t.rejected.length) || [];
+    const detail = j.style === 'snap' ?
+      measurement('Arm length','armLength','mm') + measurement('Tip deflection','deflection','mm') +
+      measurement('Root strain','strainPct','%') + measurement('Squeeze force','squeezeN','N') : '';
+    return sub('Connections',
+      selectField('jointIndex','Joint',rows.map((row,i)=>[i,row.parts.join(' / ')]),jointIndex) +
+      '<div class="jointBadge">' + esc(j.retention) + '</div><p>' + esc(j.reason) + '</p>' +
+      measurement('Diameter','diameter','mm') + measurement('Fit allowance','clearance','mm') +
+      measurement('Travel','travel','°') + measurement('Checked poses','poses','') +
+      measurement('Stops checked','stopTests','') + measurement('Stop play','stopPlayDeg','°') +
+      (j.printUp ? pair('Pin print axis',j.printUp+' up') : '') +
+      (rows.length > 1 && j.travel ? '<div class="actions">'+btn('soloJoint','',soloJoint?'Move all':'Move selected only','small')+'</div>' : '') +
+      (j.sample ? '<p>Fit coupon included in the manufacturing ZIP.</p>' : '')) +
+      sub('Load estimates',
+        pair('Material',p.material+' · '+p.nozzle+' mm nozzle') +
+        (j.loads ? pair('Pull / shear / torque',j.loads[0]+' N / '+j.loads[1]+' N / '+j.loads[2]+' N mm') : '') +
+        detail+measurement('Pull limit','pullLimitN','N')+measurement('Shear','shearMPa','MPa')+
+        measurement('Torsion','torsionMPa','MPa')+measurement('Bearing','bearingMPa','MPa')+
+        '<p>Static estimates. Print and test fit, flex and retention before use.</p>' +
+        (candidates.length ? items(candidates.map(t=>t.style+' Ø'+t.diameter+' · '+t.rejected.join(', '))) : '')) +
+      (custom && r.editable ? sub('Change this joint',
+        selectField('jointStyle','Retention',[['auto','Automatic'],['snap','Split snap'],['solid','Solid + key']],
+          a.spec.connections.sites[jointIndex].preference || (p.preference==='ask'?'auto':p.preference)) +
+        selectField('jointCoupon','Fit coupon',[[0,'Skip'],[1,'Include']],+!!p.coupon) +
+        '<p>Recheck all joints and save a new revision. The coupon setting applies to the whole assembly.</p>' +
+        '<div class="actions">'+btn('jointRebuild','','Rebuild and check','solid')+'</div>') : '');
+  }
+
   function assemblyPanel() {
     const a = r.mechanism;
     const corrections = (a.corrections || []).map((c) => c.reason + ' · ' + c.before + ' → ' + c.after);
@@ -1094,6 +1131,7 @@ export function studio(document, data, host) {
     if (tab === 'try') {
       const choices = [
         ...(r.mechanism ? [['drive', 'Mechanism']] : []),
+        ...(r.mechanism?.connections ? [['connections', 'Joints']] : []),
         ...(r.rigid ? [['rigid', 'Rigid body']] : []),
         ...(r.analysis ? [['stress', 'Structure']] : []),
         ...(r.printKind ? [['dfam', 'DfAM']] : []),
@@ -1105,7 +1143,8 @@ export function studio(document, data, host) {
             .join('') +
           '</div></div>'
         : '';
-      if (trial === 'stress' && r.analysis)
+      if (trial === 'connections') body += connectorPanel();
+      else if (trial === 'stress' && r.analysis)
         body += studyPanel(r, plot, scale, { sub, btn, selectField, inputField, range, pair, items, esc });
       else if (trial==='dfam') body+=printPanel(r,{sub,btn,selectField,inputField,pair,items,esc});
       else if (r.mechanism?.fabrication) body += drivePanel(r.mechanism,state,{sub,btn,pair,items})+assemblyPanel();
@@ -1202,7 +1241,7 @@ export function studio(document, data, host) {
     else if (
       !bed &&
       hasDrive &&
-      ((tab === 'try' && trial === 'drive') || (tab === 'design' && mode === 'pointer'))
+      ((tab === 'try' && ['drive','connections'].includes(trial)) || (tab === 'design' && mode === 'pointer'))
     ) {
       ctx.innerHTML =
         btn(
@@ -1458,7 +1497,7 @@ export function studio(document, data, host) {
     resetState();
     tab = key;
     if (tab !== 'try' || trial !== 'drive') pathIndex = 0;
-    frameTravel = tab === 'try' && trial === 'drive';
+    frameTravel = tab === 'try' && ['drive','connections'].includes(trial);
     updateScene();
     if (tab === 'try' && trial === 'stress' && r.studies.length) stressView();
     if (tab === 'make' && r.beds) bed = 1;
@@ -1714,7 +1753,22 @@ export function studio(document, data, host) {
         });
         return;
       }
+      case 'soloJoint':
+        soloJoint=!soloJoint;
+        renderPanel();
+        updateScene();
+        return;
+      case 'jointRebuild': {
+        if(changed()) return toast('Finish pending edits first');
+        const style=$('jointStyle').value, coupon=$('jointCoupon').value==='1';
+        perform(async()=>{
+          toast('Checking the joint and rebuilding the assembly…',180000);
+          await host.reconnect(jointIndex,style,coupon);
+        });
+        return;
+      }
       case 'trial':
+        soloJoint=false;
         trial = id;
         scale = 1;
         forceFactor = 1;
@@ -1905,6 +1959,12 @@ export function studio(document, data, host) {
     if (e.target === $('dialog') && !busy) $('dialog').close();
   };
   updateScene();
+  document.body.addEventListener('change', e=>{
+    if(e.target.id!=='jointIndex') return;
+    jointIndex=Number(e.target.value);
+    renderPanel();
+    updateScene();
+  });
   renderTools();
   renderPanel();
   resize();

@@ -467,6 +467,12 @@ func modelWithCAD(a M, cad *cadData, asset string, mechanism M, improvements ...
 			}
 			s := standard()
 			s.X, s.Y, s.Z = bed[0], bed[1], bed[2]
+			if profile, ok := mechanism["connectorProfile"].(M); ok {
+				s.Material = arg(profile, "material")
+				if unpack(profile["nozzle"], &s.Nozzle) != nil || s.validate() != nil {
+					return nil, invalid
+				}
+			}
 			if (len(improvements) == 0 && spec["process"] == nil) || m.Printer == nil {
 				m.Printer = &s
 			}

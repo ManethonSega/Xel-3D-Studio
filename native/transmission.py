@@ -329,7 +329,7 @@ def design(q, auto):
     instructions += [
         "Slide the thrust collar and crank over the sun hex. Turn counterclockwise viewed from above. Reverse insertion order for service."
     ]
-    return result(
+    parts, report = result(
         A,
         poses(),
         instructions,
@@ -337,3 +337,18 @@ def design(q, auto):
         dict(label="Crank", unit="°", span=360 * g["ratio"], seconds=12, loop=True, initial=0),
         dict(train=g, load=load, ratchet=rat, corrections=changes),
     )
+
+    if "connections" in q:
+        report["_ports"] = [
+            dict(
+                parts=["Frame", "Crank"],
+                driver="Sun",
+                origin=[0, 0, top + 12],
+                axis="+Z",
+                radius=shaft - 0.08,
+                length=7,
+                mouth=11,
+                requiredTorque=load["directInputNmm"] or load["lowInputNmm"],
+            )
+        ]
+    return parts, report
