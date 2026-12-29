@@ -2,6 +2,35 @@
 
 [Current guide](README.md) · [Earlier Windows runs](#verification) · [Earlier user guide](#start-or-continue-a-design) · [Roadmap](#product-roadmap)
 
+## Run 23
+
+**0.27.0 · Reference matching and breakaway supports**
+
+[Windows run](https://github.com/ManethonSega/Xel-3D-Studio/actions/runs/52634800195) · [Tested code](https://github.com/ManethonSega/Xel-3D-Studio/commit/29f96af3c0b425fffb5d737a2a753a66fb5a8cfc) · [Reference checks](native/fidelity.py) · [Fin planning](native/fins.py) · [Assembly integration](native/artwork.py) · [Regression tests](tests/reference_gate.py)
+
+### What changed
+
+1. **Attach the reference.** Matching mode requires a local image asset. The matching workflow stores a copy and its digest. Open-ended design and older projects remain available.
+2. **Describe visual features.** ChatGPT reads the reference in the conversation and specifies 2 to 12 visible checks, viewing direction and important dimensions. The local engine has no separate vision service.
+3. **Reconstruct shapes.** Use a cropped foreground region to generate a stack of sections, or guide an existing spine with nearby silhouette spans. The designer supplies depth and scale. Isolate the subject from shadows and other drawings.
+4. **Inspect three projections.** The comparison sheet shows the reference, matching CAD view, front, top and silhouette differences. Orange marks missing areas, teal marks excess and navy marks overlap.
+5. **Review the actual image.** ChatGPT records a finding and an explanation per feature. Xel rejects reviews for a different render or construction.
+6. **Reject poor matches.** Default limits are 72% minimum filled exterior overlap, 45% minimum foreground overlap, 20 percentage points maximum difference in void fraction and 18% maximum relative aspect error. These are screening thresholds. A negative visual finding still requires a rebuild.
+7. **Replace geometry.** ChatGPT can supply up to three alternate constructions to test after a failed build or outline. After rejection, replace the feature construction. Locked reference, visual checks, tolerances and declared fit constraints carry forward. The plugin cannot infer arbitrary unseen geometry.
+8. **Vary sections.** Place 2 to 18 offset, scaled and twisted profiles along a path with increasing Z. Choose an ellipse, ribbon or polygon.
+9. **Shape asymmetric surfaces.** Combine separate spines for branches. Use lofts for smooth profiles or triangulated panels for faceted shells.
+10. **Add detail.** Use geometry for cuts, relief and repeated texture. Assign colours and material labels by part. Check the actual mechanical surfaces after changes. Colour previews do not program a printer.
+11. **Generate breakaway fins.** Opt in selected parts. The planner samples reachable downward-facing surfaces in print orientation, creates tapered fins and joins them to a print-only copy. [Wingman](https://starthere00.com/tools/wingman) inspired the workflow. Xel generates these solids locally.
+12. **Edit placement.** Use [Breakaway fins](docs/screenshots/Match-Clock-fins.png) to adjust neck width, spacing and per-part XY rows. Blank rows for the entire part disable its fins. Automatic placement recomputes the grid.
+13. **Record calibration.** Only a clean release recorded for the same printer, stock, layer height, nozzle and neck counts. Trial values stay uncalibrated. A synthetic test exercises profile selection.
+14. **Check access.** Set exclusion rectangles around functional and finished areas. The planner checks a straight downward exit envelope after neck fracture. It cannot predict snap force, scarring, bed adhesion or every tool approach.
+15. **Separate exports.** Clean STEP and normal 3MF plates remain available. Optional fin plates have matching numbers under `Breakaway/`. The slicer compares automatic supports on clean plates with built-in fins and automatic supports disabled. A long bridge move is a reason to review the toolpath.
+16. **Keep the verdicts separate.** A passing engineering result can coexist with **Review** or **Rebuild**. Only a passing outline and positive, current per-feature feedback qualify for **Accepted**. A provisional export is still available for inspection.
+17. **Retest five products.** The [client inputs](tests/reference_briefs.py) supply editable design features and prepared reference crops. The [Windows tests](tests/reference_check.py) rebuild and check motion or clearance, verify the exported image, STEP and 3MF data, and exercise the embedded interface. A separate synthetic shape checks rejection, reconstruction and stale feedback. No visual winner is encoded in the product tests.
+
+The CAD installer also retries short-lived Windows file locks. First-run engine downloads still require access to the dependency hosts. All new calculation and slicing work runs locally without a paid inference endpoint.
+
+
 ## Run 22
 
 **0.26.0 · 29 December 2026**
