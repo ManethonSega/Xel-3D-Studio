@@ -358,8 +358,9 @@ def main(q):
     return dict(passed=not failed, history=history, report=report, parameters=params)
 
 
-try:
-    output = main(json.loads(sys.stdin.buffer.read()))
-    print(json.dumps(output, allow_nan=False))
-except Exception as exc:
-    print(json.dumps({"error": type(exc).__name__ + ": " + str(exc)[:1200]}))
+if __name__ == "__main__":
+    try:
+        output = main(json.loads(sys.stdin.buffer.read()))
+        print(json.dumps(output, allow_nan=False))
+    except Exception as exc:
+        print(json.dumps({"error": type(exc).__name__ + ": " + str(exc)[:1200]}))

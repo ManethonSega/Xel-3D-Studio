@@ -1,4 +1,4 @@
-import {coupledPose,coupledPanel} from './coupled.js';
+import {coupledPose,coupledPanel,fitReadout} from './coupled.js';
 import {drivePanel,indicate,transmissionPose} from '../drives.js';
 import {printPanel} from '../dfam.js';
 /* Open3DBuilds, Apache-2.0. Modified for Xel. See NOTICE. */
@@ -1780,6 +1780,23 @@ export function studio(document, data, host) {
         });
         return;
       }
+      case 'fitLoop': {
+        const s=coupled.controls[coupled.design.control];
+        const keep=new Set(s.parts);
+        for (const k of coupled.order) {
+          const base=coupled.parents[k];
+          if (base!==s.parts[0] && keep.has(base)) keep.add(k);
+        }
+        for (const p of parts) if (!keep.has(p.label)) hidden.add(p.id);
+        updateScene();
+        fit(s.axis);
+        return;
+      }
+      case 'fitWhole':
+        hidden.clear();
+        updateScene();
+        fit(r.view);
+        return;
       case 'poseReset':
         values.fill(0);
         poseMatrices=null;
@@ -1869,6 +1886,7 @@ export function studio(document, data, host) {
     if (k.startsWith('pose-') && coupled) {
       const i=Number(k.slice(5));
       values[i]=x;
+      if (coupled.design) $('fitReadout').innerHTML=fitReadout(coupled,values);
       poseMatrices=null;
       $('poseValue'+i).textContent=x+(coupled.controls[i].type==='slide'?' mm':'°');
       updateScene(false);

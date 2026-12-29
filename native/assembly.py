@@ -143,6 +143,11 @@ def run(q, auto):
         return dfam.single(q)
     live.emit("Validating assembly constraints")
     validate(q)
+    design = None
+    if "synthesis" in q:
+        require(q["kind"] == "custom" and "kinematics" in q, "Synthesis needs a custom motion graph")
+        from synthesis import optimize
+        design = optimize(q)
     process = q.get("process")
     profile = connectors.profile(q) if "connections" in q else None
     if profile and process:
@@ -265,6 +270,9 @@ def run(q, auto):
 
         live.emit("Checking coupled motion and swept volumes")
         report["evaluation"] = evaluate(tri, dict(report, spec=q), config)
+        if design:
+            from synthesis import certify
+            report["evaluation"]["design"] = certify(q, report, design)
     if is_vise:
         live.emit("Checking synchronized jaw travel")
         if not profile:

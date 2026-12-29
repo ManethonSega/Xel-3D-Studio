@@ -13,7 +13,7 @@ import (
 	"time"
 )
 
-//go:embed assembly.py motion.py connectors.py mechanics.py vise.py manufacture.py car.py dfam.py transmission.py gears.py linkage.py iris.py
+//go:embed assembly.py motion.py synthesis.py cad.py connectors.py mechanics.py vise.py manufacture.py car.py dfam.py transmission.py gears.py linkage.py iris.py
 var assemblyFiles embed.FS
 
 func assemblySchema() M {
@@ -26,6 +26,10 @@ func assemblySchema() M {
 		"base": str, "member": str, "origin": vec(3), "axis": props["insert"], "grip": vec(3), "travel": num,
 		"bearing": M{"type": "string", "enum": []string{"auto", "direct", "sleeve"}}, "preference": preference, "shear": num, "pull": num, "torque": num, "diameter": num, "maxDiameter": num}}
 	return M{
+		"synthesis": M{"type": "object", "additionalProperties": false, "required": []string{"control", "parameter", "bounds", "precision", "tolerance"}, "properties": M{
+			"control": M{"type": "integer", "minimum": 0, "maximum": 4}, "parameter": str, "bounds": vec(2), "precision": num, "tolerance": num,
+			"concurrent": M{"type": "array", "minItems": 4, "maxItems": 4, "items": str},
+			"targets":    M{"type": "array", "minItems": 3, "maxItems": 64, "items": vec(2)}}},
 		"kinematics": M{"type": "object", "additionalProperties": false, "required": []string{"controls"}, "properties": M{
 			"up": M{"type": "object", "additionalProperties": props["insert"]}, "colors": M{"type": "object", "additionalProperties": M{"type": "string", "pattern": "^#[0-9a-fA-F]{6}$"}},
 			"controls": M{"type": "array", "minItems": 1, "maxItems": 5, "items": M{"type": "object", "additionalProperties": false, "required": []string{"type", "label", "parts", "range"}, "properties": M{
@@ -276,6 +280,15 @@ func assembleVariant(args M, trial *variant) (M, error) {
 			}
 			if er = os.WriteFile(filepath.Join(dir, fmt.Sprintf("input%d.step", i)), b, 0600); er != nil {
 				return nil, er
+			}
+			if spec["synthesis"] != nil {
+				recipe, err := json.Marshal(M{"program": m.CAD.Program, "parameters": m.CAD.Parameters, "checks": m.CAD.Checks, "engine": m.CAD.Engine, "sketches": m.CAD.Sketches})
+				if err != nil {
+					return nil, err
+				}
+				if err = os.WriteFile(filepath.Join(dir, fmt.Sprintf("source%d.json", i)), recipe, 0600); err != nil {
+					return nil, err
+				}
 			}
 			order = append(order, arg(item, "name"))
 		}
