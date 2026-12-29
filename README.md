@@ -5,13 +5,13 @@
 
 # Xel 3D Studio
 
-**Mechanical Design · Version 0.17.0 · ChatGPT Desktop on Windows x64**
+**Mechanical Design · Version 0.18.0 · ChatGPT Desktop on Windows x64**
 
 Design at full size, check fit, estimate component stress and deflection, reinforce a part, split a model and arrange compatible pieces on multiple plates. CAD computation, files and project history stay on the PC. Xel requires **no additional AI subscription or API key**, CAD installation, external viewer or Xel cloud server. ChatGPT's ordinary plan limits still apply.
 
 ## Start or continue a design
 
-Select Xel in a fresh ChatGPT Desktop chat on Windows. Check for **0.17.0** in **About**. Opening Xel resumes the most recently viewed or saved local design. On a new PC, **Projects** offers **New design**, **Import model**, **Open design** and **Printer & material**. Click **Projects** to see up to three recent designs. **Calibration** opens the plate tool only when requested.
+Select Xel in a fresh ChatGPT Desktop chat on Windows. Check for **0.18.0** in **About**. Opening Xel resumes the most recently viewed or saved local design. On a new PC, **Projects** offers **New design**, **Import model**, **Open design** and **Printer & material**. Click **Projects** to see up to three recent designs. **Calibration** opens the plate tool only when requested.
 
 ### Watch a build
 
@@ -30,10 +30,28 @@ For a new design request, Xel asks ChatGPT to open one workspace at the start. T
 
 ChatGPT controls native tabs. Xel can reuse a connected panel, but it cannot close old tabs or guarantee how Desktop will display a tool response. [Windows test coverage and limits](#run-14) · [Recent projects](docs/screenshots/Workspace-projects.png)
 
+## Save an export on Windows
+
+1. Open a saved revision and choose **Export**. Pick **Manufacturing ZIP** for the kit, **Export checked STEP** for the editable solid or **Export full model STL** for the mesh. Use **Plate 3MF** after arranging plates.
+2. Check the filename and revision. A project named `Trail 108 - full kit with snap doors` at R7 suggests `Trail-108-R7.zip`. Choose **Save As** to pick a folder or rename the file. Keep its file extension. Windows asks before replacing an existing file.
+3. Watch the export panel. It tracks file preparation and transfer separately from the design job. If the panel says **Waiting for Windows**, look for the file picker behind ChatGPT. Small saves can finish before you see every stage.
+4. Wait for **Saved and verified**. Xel rereads the file and checks its size and SHA-256 against the prepared export. Copy the full path from **Saved to** or click **Open folder** to go there.
+
+| Choose a destination | Follow the transfer |
+|---|---|
+| ![Export choices and the short ZIP filename](docs/screenshots/Export-ready.png) | ![Transfer progress after Xel received 192 KiB](docs/screenshots/Export-progress.png) |
+| **Verify the file and open its folder** | **Retry after cancelling** |
+| ![Verified save with the full Windows path](docs/screenshots/Export-verified.png) | ![Cancelled Save As with the Retry option](docs/screenshots/Export-cancelled.png) |
+
+**If saving fails**, check the message and select **Retry**. You can choose a different folder without rebuilding the model. Cancelling the picker leaves the revision intact. Windows Save As supports exports up to 256 MiB.
+
+**Download via ChatGPT** is available when the host supports it. A download request does not confirm the destination or that a file reached disk. Search your Downloads folder by filename or use **Save As** for a verified copy. Xel cannot locate earlier ChatGPT downloads retroactively.
+
 ## Find your way around Xel
 
 | Control | What it does |
 |---|---|
+| **[Export → Save As](#save-an-export-on-windows)** | Choose a Windows destination, verify the saved file and open its folder. |
 | **Design → Open Studio** | Inspect the current model in the interactive 3D workspace. |
 | **[Test → Mechanism](#try-the-winch-and-camera-iris)** | Compare gear modes or turn an iris by dragging its outer ring. |
 | **[Test → DfAM](#reduce-supports-before-printing)** | Check the original geometry, compare optional changes and download the checked plates. |
@@ -253,7 +271,7 @@ The [CAD tool](native/cad.go) supports **preview** without saving, **build** to 
 
 ## Try the panel and printer workflow
 
-Update the private **Xel 3D Studio** plugin in ChatGPT Desktop on Windows if offered. Start a fresh local chat with Xel selected. Ask it to create a **600 × 400 × 8 mm panel with four 8 mm holes, 20 mm inset, PLA, a rectangular 220 × 220 × 250 mm bed, a 5 mm margin per side and a 5 mm piece gap**. Keep the model flat. Check for **0.17.0** in **About**. This public repository does not grant access to the private plugin.
+Update the private **Xel 3D Studio** plugin in ChatGPT Desktop on Windows if offered. Start a fresh local chat with Xel selected. Ask it to create a **600 × 400 × 8 mm panel with four 8 mm holes, 20 mm inset, PLA, a rectangular 220 × 220 × 250 mm bed, a 5 mm margin per side and a 5 mm piece gap**. Keep the model flat. Check for **0.18.0** in **About**. This public repository does not grant access to the private plugin.
 
 | Tab | What to do |
 |---|---|
@@ -355,7 +373,7 @@ Model files are limited to 8 MiB and 250,000 triangles, with up to 1,024 bodies.
 1. Select Xel with `@` and ask “Open a two-hole plate with 8 mm holes, PETG and the right hole as the load surface.” Or choose **Calibration** and use **Layout**, **Load surface** and **Material**. The orange ring identifies the bore wall assigned to the load. The dashed line marks the seam.
 2. Enter a project name. After the build finishes, select **Save revision**. Change the hole diameter to **12 mm**, select **Rebuild** and save again. Save before switching projects or closing the panel. Rebuilding alone leaves the change in memory.
 3. Close the panel, reopen Xel and choose **Calibration → Open**. Pick the project, select **R1** and **Open revision**. Check the diameter, right-hand assignment and PETG. Choose **Restore as new** to create **R3**. R2 stays available.
-4. For STEP export choose **Full plate**, **Left section** or **Right section** and select **Download STEP**. Use **Reopen STEP** with the unchanged full plate file for the displayed revision. Section downloads are separate solids.
+4. For STEP export choose **Full plate**, **Left section** or **Right section** and select **Download STEP** followed by **Save As**. Use **Reopen STEP** with the unchanged full plate file for the displayed revision. Section downloads are separate solids.
 
 **Controls.** Drag up for a more edge-on view or down for a view from above. Drag horizontally to turn the plate. The arrow keys follow the same directions when the model has focus. **Top** and **Isometric** reset the view. While building, try **Pause**, **Resume** or **Cancel**. A static image cannot demonstrate these controls.
 
@@ -386,6 +404,18 @@ These layouts are controlled examples. The plugin records the material and load 
 - Each full-size design revision can have a local plate job. The plugin publishes checksummed checkpoints using hard links on the local filesystem. Use a project location supporting hard links, such as a local NTFS volume. Reopening verifies geometry identity and placements. A stale panel cannot replace a newer checkpoint. Keep the entire Designs directory when backing up mixed jobs.
 
 ## Verification
+
+### Windows exports in 0.18.0
+
+[Source](https://github.com/ManethonSega/Xel-3D-Studio/commit/bac4c6bf0ed856056e02bb68ebae0999ba3eadb3) · [Windows regression run](https://github.com/ManethonSega/Xel-3D-Studio/actions/runs/52500503991) · [Screenshots](https://github.com/ManethonSega/Xel-3D-Studio/actions/runs/52500503991/artifacts/18136450916) · [Export test](tests/export_check.py) · [File checks](native/exports_test.go)
+
+The [Windows workflow](.github/workflows/run0.yml) passed all four jobs (68 steps including setup and packaging). The export test ran the packaged `xel.exe` and the native Windows Save As dialog with the panel in Edge. The surrounding ChatGPT host was simulated. This leaves the signed-in Desktop app's permissions, picker focus and download handling unverified.
+
+- Xel created a test car. The test cancelled the picker, retried and saved a manufacturing ZIP, checked STEP and renamed STL in a folder containing spaces and an accented character. It compared the actual files with the paths shown, checked the ZIP bytes, STEP hash and STL length, and confirmed Windows accepted **Open folder**.
+- The panel stayed in one frame. The test held back a second transfer chunk to capture the first 192 KiB acknowledgement. It also checked a 375 px layout, a rejected ChatGPT download, retry and the unconfirmed location message.
+- File tests rejected bad offsets, altered bytes, unexpected extensions and supplied paths. A failed integrity check left the existing destination intact. Only the Windows picker supplies a save path. The app-only `export_file` tool does not open a new workspace.
+
+All 14 files in the private release were checked after publication. The 12 shared files matched the Windows build after accounting for private author metadata and the gzip platform byte on two identical WebAssembly payloads. The executable SHA-256 is `f174b45811b75d20acede8c9f514f895e7ead35bab473c558008a2a2f0128e82`.
 
 ### Run 14
 
