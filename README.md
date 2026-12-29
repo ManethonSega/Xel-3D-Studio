@@ -5,13 +5,13 @@
 
 # Xel 3D Studio
 
-**Mechanical Design · Version 0.18.0 · ChatGPT Desktop on Windows x64**
+**Mechanical Design · Version 0.19.0 · ChatGPT Desktop on Windows x64**
 
 Design at full size, check fit, estimate component stress and deflection, reinforce a part, split a model and arrange compatible pieces on multiple plates. CAD computation, files and project history stay on the PC. Xel requires **no additional AI subscription or API key**, CAD installation, external viewer or Xel cloud server. ChatGPT's ordinary plan limits still apply.
 
 ## Start or continue a design
 
-Select Xel in a fresh ChatGPT Desktop chat on Windows. Check for **0.18.0** in **About**. Opening Xel resumes the most recently viewed or saved local design. On a new PC, **Projects** offers **New design**, **Import model**, **Open design** and **Printer & material**. Click **Projects** to see up to three recent designs. **Calibration** opens the plate tool only when requested.
+Select Xel in a fresh ChatGPT Desktop chat on Windows. Check for **0.19.0** in **About**. Opening Xel resumes the most recently viewed or saved local design. On a new PC, **Projects** offers **New design**, **Import model**, **Open design** and **Printer & material**. Click **Projects** to see up to three recent designs. **Calibration** opens the plate tool only when requested.
 
 ### Watch a build
 
@@ -29,6 +29,57 @@ For a new design request, Xel asks ChatGPT to open one workspace at the start. T
 ![The saved car in Studio with wheel controls and access to the build log](docs/screenshots/Live-result.png)
 
 ChatGPT controls native tabs. Xel can reuse a connected panel, but it cannot close old tabs or guarantee how Desktop will display a tool response. [Windows test coverage and limits](#run-14) · [Recent projects](docs/screenshots/Workspace-projects.png)
+
+## Choosing a connector
+
+> Design a small car with four individually removable wheels in PETG. Keep the bores round. Try split snaps first, compare a direct bore with a replaceable hub, ask me before choosing the retainer and include a fit coupon.
+
+ChatGPT supplies the part geometry, mounting faces, insertion axes, motion and assumed loads. Xel sizes and builds connectors from those inputs. A wheel, roller or pulley can use the same rule. A snap holds a part on the shaft. A smooth round surface lets it rotate. A hex sleeve can lock two parts together and transmit torque.
+
+![Four independently turning wheels in the Joints panel](docs/screenshots/Joint-car.png)
+
+Under **Test → Joints**, select a joint to inspect its size, clearance, load assumptions, rejected sizes and retention method. **Move selected only** isolates one moving joint. On an editable custom assembly, change the bearing or retainer, include a fit coupon if useful, then select **Rebuild and check**. A successful edit creates a new revision. A failed check leaves the previous revision intact.
+
+![Exploded roadster with separate wheels, keyed hubs and split pins](docs/screenshots/Joint-exploded.png)
+
+| What the joint must do | What Xel considers |
+| --- | --- |
+| Spin freely | A round bore and a split pin. A replaceable hex-sided bushing turns with the member. Where the wall is too thin for that bushing, a direct bore saves space. |
+| Stop at a set angle | A follower and a curved slot. Xel samples the motion and checks interference just beyond both ends. |
+| Stay fixed or transmit torque | A keyed sleeve bridges the faces. The retainer handles axial escape. |
+| Preserve a working mechanism | Xel checks existing pivot capture or keeps the solid drive interface and fits a removable transverse key where supported. Explicit print-in-place designs keep their captive parts. |
+
+### Give Xel a choice
+
+For a custom assembly, specify one to eight sites on checked single-solid components. Each moving member needs a separate site on a stationary base, access from the entry face and room for the retainer behind the base. Use the six signed XYZ directions. The three grip lengths are member thickness, axial gap and base thickness in mm. Travel is relative to the shaft, signed 360° for full rotation, 10° through 320° in either direction for a stopped hinge, or 0° for a locked connection. Loads are per site in N and N·mm.
+
+<details>
+<summary>Example connection settings for two positioned solids</summary>
+
+```json
+{
+  "connections": {
+    "material": "PETG", "nozzle": 0.4, "layer": 0.2,
+    "preference": "ask", "coupon": true,
+    "sites": [{
+      "base": "Support", "member": "Rotor",
+      "origin": [0, 0, 30.6], "axis": "-Z", "grip": [8, 0.6, 22],
+      "travel": 360, "pull": 2, "shear": 1, "torque": 0,
+      "bearing": "auto", "diameter": 8, "maxDiameter": 10
+    }]
+  }
+}
+```
+
+With `ask`, two candidates that pass the initial load screen trigger a chat choice before any assembly revision is saved. Submit `snap` or `solid` to run the geometry checks. With `auto`, Xel tries a snap first, increases diameter within bounds and considers a solid pin with a cross key. A site can override the global preference. Bearing options are `auto`, `direct` and `sleeve`. Locked connections require the sleeve.
+
+</details>
+
+**Before printing**, read `Assembly.txt` and `Report.json` in the manufacturing ZIP. The fit coupon reproduces the selected seat, grip and fastener. Print it first, check insertion and removal, measure play and make sure both tips reopen. Confirm the transverse key stays in place under actual use. Clearance is per side. PETG, PLA, ABS, ASA and PA defaults are illustrative. Supply measured modulus and stress limit in MPa and strain as a fraction for your material and orientation.
+
+**Scope** covers straight through connections in solid stock and supported shaft and pivot interfaces. Blind holes, arbitrary joint discovery from imported files, friction, wear, fatigue, creep, vibration and retention under repeated use need separate evaluation. Sampled motion can miss contact between positions. A passing estimate provides no load rating or evidence of child safety.
+
+[See all six Windows assemblies and the checks performed](#run-15)
 
 ## Save an export on Windows
 
@@ -271,7 +322,7 @@ The [CAD tool](native/cad.go) supports **preview** without saving, **build** to 
 
 ## Try the panel and printer workflow
 
-Update the private **Xel 3D Studio** plugin in ChatGPT Desktop on Windows if offered. Start a fresh local chat with Xel selected. Ask it to create a **600 × 400 × 8 mm panel with four 8 mm holes, 20 mm inset, PLA, a rectangular 220 × 220 × 250 mm bed, a 5 mm margin per side and a 5 mm piece gap**. Keep the model flat. Check for **0.18.0** in **About**. This public repository does not grant access to the private plugin.
+Update the private **Xel 3D Studio** plugin in ChatGPT Desktop on Windows if offered. Start a fresh local chat with Xel selected. Ask it to create a **600 × 400 × 8 mm panel with four 8 mm holes, 20 mm inset, PLA, a rectangular 220 × 220 × 250 mm bed, a 5 mm margin per side and a 5 mm piece gap**. Keep the model flat. Check for **0.19.0** in **About**. This public repository does not grant access to the private plugin.
 
 | Tab | What to do |
 |---|---|
@@ -404,6 +455,49 @@ These layouts are controlled examples. The plugin records the material and load 
 - Each full-size design revision can have a local plate job. The plugin publishes checksummed checkpoints using hard links on the local filesystem. Use a project location supporting hard links, such as a local NTFS volume. Reopening verifies geometry identity and placements. A stale panel cannot replace a newer checkpoint. Keep the entire Designs directory when backing up mixed jobs.
 
 ## Verification
+
+### Run 15
+
+[Windows run 52509696096](https://github.com/ManethonSega/Xel-3D-Studio/actions/runs/52509696096) · [Tested source](https://github.com/ManethonSega/Xel-3D-Studio/commit/78096fdf61eff1e4f84deb01548f6f8b60ba37cf) · [Acceptance fixtures](tests/connector_check.py) · [Connector calculations and geometry](native/connectors.py)
+
+The Windows job starts the packaged `xel.exe`, sends the test briefs through the plugin, uses Edge for the embedded workspace and retrieves the manufacturing archives through Xel. The tests supply design inputs and assert results. The shared connector engine receives solids, positions, motion and load data. The existing transmission, iris and vise builders expose their mating geometry to the same engine. The six mechanisms are acceptance cases, with no lookup by product name in connector selection.
+
+| Assembly | Windows result | Inspect |
+| --- | --- | --- |
+| Roadster | Four split pins, four replaceable hubs and four independent wheels on one body. 25 positions per wheel plus 25 synchronized positions. A matching four-piece coupon is included. | [Assembled](docs/screenshots/Joint-car.png) · [Exploded](docs/screenshots/Joint-exploded.png) |
+| Removable door | A 90° hinge with nine positions and two stop checks. Changing retention to a solid pin and the bearing to a direct bore saved revision 2. | [Hinge](docs/screenshots/Joint-door.png) |
+| Planetary gearbox | Solid keyed input with a separate retainer. One input turn produced 0.25 output turns in reduction and 1.00 in direct drive. | [Drive](docs/screenshots/Joint-gearbox.png) |
+| Iris | Eight captured journals with 0.38 mm radial clearance. The ring opened the aperture to 32 mm and closed it to 0 mm. Friction was not measured. | [Pivot](docs/screenshots/Joint-iris.png) |
+| Fixed bracket | The PLA estimate rejected the snap at 9 N shear. A keyed sleeve, solid shank and transverse key passed the static checks. | [Bracket](docs/screenshots/Joint-bracket.png) |
+| Self-centering vise | Preserved the opposing threads and solid hex drive, added a keeper and checked 113 jaw positions. The connector estimate used 200 N·mm. | [Vise](docs/screenshots/Joint-vise.png) |
+
+<details>
+<summary>What the twelve checks cover</summary>
+
+1. Interpret relative travel and transmitted torque as free rotation, a stopped pivot, a fixed joint or a drive.
+2. Generate parametric seats, pins, flexures, sleeves, keys and stops in CadQuery.
+3. Choose a direct bore or replaceable hub from available stock and user preference.
+4. Estimate arm deflection, root strain and the force to squeeze both arms together.
+5. Check shoulder or keeper capacity, bending, shear and torsion against assumed limits.
+6. Apply material, nozzle, layer height and per-surface tolerance to the estimates and fit.
+7. Orient new split pins with flexing in the print bed plane.
+8. Check approach, sleeve insertion, key access and geometric capture.
+9. Check solids for collision, move joints individually, sample synchronized travel and test hinge stops.
+10. Increase the pin size or replace the snap when a load estimate fails. Refuse an infeasible selection.
+11. Add one coupon per distinct generated fit when requested.
+12. Explain the decision and failed candidates, offer a preference in chat and allow a checked revision in the workspace.
+
+A compact roller exercised automatic direct-bore selection. Reusing the hinge faces with zero relative travel, 22 N shear and 20 N·mm torque produced a 9 mm solid pin and a keyed drive. The blocked insertion, contradictory motion and torque, missing stock and 4,000 N pull cases all ended without a saved revision. The preference prompt also left the model unchanged until a selection was made.
+
+</details>
+
+**Export audit.** All six Windows archives reopened. Assembly hashes matched their reports. Open CASCADE checked 59 component solids and the matching individual STEP files. Strict lib3mf checks found 65 oriented, manifold mesh objects across ten plates, including four coupon pieces and two setup gauges. The 65 binary STL files passed length, coordinate and positive volume checks.
+
+**Print review.** PrusaSlicer reported support material and bridge paths over the 30 mm setting for both the gearbox and the iris. Inspect those layers and support removal access. The other four assemblies have geometry-only plates. Test the fit and secure loose keys before use. The example loads have no certified capacity.
+
+To repeat the joint tests on Windows, build the plugin with `python native/build.py`, install the workflow test dependencies and run `python tests/view.py --joints`. The **Xel-connectors-Windows** artifact contains seven screenshots and six manufacturing ZIPs. The gearbox and iris tests include PrusaSlicer. The embedded host is simulated. These checks cover Windows and Edge, without an authenticated ChatGPT Desktop session or physical print testing.
+
+Windows executable SHA-256 for 0.19.0 is `a4298743e5726020a20c2000a32b76e3723c8301adbe337d2fcafbef20fad6b2`.
 
 ### Windows exports in 0.18.0
 
@@ -901,6 +995,10 @@ Version 0.16.0 separates printer limits from design intent, makes reshaping opti
 ### Run 14. Follow a build in one workspace
 
 Version 0.17.0 adds local worker progress, draft meshes, checkpoint controls and a build log. [Run 14 verification](#run-14) records what the Windows tests covered.
+
+### Run 15. Choose connections from motion, space and loads
+
+Version 0.19.0 adds parametric snap retainers, direct bores, replaceable hubs, keyed joints, load estimates, fit coupons and the **Test → Joints** controls. [Windows acceptance results](#run-15) include the six assemblies and the cases Xel rejected.
 
 ### Later. Deliver a reproducible build package
 
