@@ -295,14 +295,12 @@ async function rebuild() {
 btn('cadBuild', rebuild);
 btn('assemblyZip', async () => {
   guard();
-  status('Verifying assembly package…');
-  await packageDownload(current);
-  status('Manufacturing ZIP download accepted');
+  status(await packageDownload(current));
 });
 btn('exportStep', async () => {
   guard();
-  await download(current, 'checked', await read(current.asset), 'step');
-  status('STEP download accepted · checked solid, R' + current.revision);
+  const model=current;
+  status(await download(model,'checked',progress=>read(model.asset,(n,t)=>progress('Reading STEP',n,t)),'step'));
 });
 function pending() {
   return cadDirty || edited || printerPanel.dirty() || splitPanel.pending();
@@ -746,8 +744,7 @@ el('modelFile').onchange = task(async (e) => {
 });
 btn('exportMesh', async () => {
   check(!edited && !cadDirty, 'Save or reset edits before exporting');
-  await download(current, 'whole', stl(parts, current), 'stl');
-  status('STL download accepted · assembled, unclipped model');
+  status(await download(current,'whole',()=>stl(parts,current),'stl'));
 });
 const paper = el('paper'),
   pen = paper.getContext('2d');

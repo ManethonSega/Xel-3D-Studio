@@ -3,6 +3,10 @@ name: xel-plate
 description: Create and edit 3D models in Xel 3D Studio inside ChatGPT Desktop on Windows. Use for planetary gears, transmissions, winches, mechanical irises, ring-driven apertures, DfAM, support reduction, support-free geometry, teardrop and diamond bores, slicing, elephant foot, automatic reinforcement, design improvement, print feedback, structural stress, deformation, buckling, print-in-place cars, self-centering vises, constrained mechanical assemblies, motion and fit tests, Xel 3D Studio, timeline replay, pinned 3D notes, sketch cuts, functional parts with ParCAD and CadQuery, STEP inspection and correction, camera holders, full-size panels, profiles, sketches, photo measurements, CAD and mesh imports, protection marks, revisions, STL, plate arrangement, 3MF, reprints and calibration plates with STEP export.
 ---
 
+## Saving a file on Windows
+
+For an export, use the saved revision in the existing Xel workspace. Select the file type under Export, then choose Save As to pick a destination in Windows. The separate export progress panel shows the verified path and Open folder after the write and read-back succeed. Retry after cancellation or failure. A saved design revision is separate from a file export. Download via ChatGPT is an alternative when the host offers it. It cannot confirm the folder or the bytes on disk. Never infer a download location or claim success from a prompt. Do not send local paths or file bytes into model context.
+
 ## One workspace for the complete task
 
 For design, modification, analysis or manufacturing requests, show one persistent workspace immediately. For questions or planning only, keep the chat free of panels. Never create a sample plate on launch.

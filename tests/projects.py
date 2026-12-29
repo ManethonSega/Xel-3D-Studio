@@ -44,7 +44,7 @@ def interrupted(project):
         overlay=w/"overlay.json"
         overlay.write_text(json.dumps({"Replace":{str(ROOT/"native/projects.go"):str(stage)}}))
         exe=w/("interrupt.exe" if os.name=="nt" else "interrupt")
-        subprocess.run(["go","build","-overlay="+str(overlay),"-o",str(exe),"native/main.go","native/live.go",
+        subprocess.run(["go","build","-overlay="+str(overlay),"-o",str(exe),"native/main.go","native/exports.go","native/live.go",
                         "native/preview.go","native/exchange.go","native/projects.go","native/design.go","native/print.go","native/split.go","native/plates.go","native/engines.go","native/cad.go","native/assembly.go","native/structure.go","native/improve.go"],cwd=ROOT,
                        env={**os.environ,"CGO_ENABLED":"0"},check=True)
         for f in ("workspace.html","plate.step.in"):

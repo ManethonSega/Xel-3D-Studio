@@ -26,7 +26,7 @@ export async function upload(bytes) {
   check(bytes.length <= 8388608, 'Choose a file up to 8 MiB');
   return (await call('design_asset', { blob: encode(bytes) }))._meta.asset;
 }
-export async function read(asset) {
+export async function read(asset,progress) {
   let bytes,
     offset = 0;
   do {
@@ -36,6 +36,7 @@ export async function read(asset) {
     check(piece.length);
     bytes.set(piece, offset);
     offset += piece.length;
+    progress?.(offset,size);
   } while (offset < bytes.length);
   return bytes;
 }

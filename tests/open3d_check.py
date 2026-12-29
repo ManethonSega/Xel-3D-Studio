@@ -71,6 +71,9 @@ def exercise(page, ui, initial, server, saved):
     snap("note7")
     saved.unlink(missing_ok=True)
     act("changes")
+    for _ in range(100):
+        if saved.exists(): break
+        page.wait_for_timeout(100)
     expect(loc("#panel")).to_contain_text(note["text"])
     assert json.loads(saved.read_bytes())["comments"]==stored["pins"]
     print("PASS 3D measurement, section, dimension overlay and revision-linked point/normal/radius",flush=True)

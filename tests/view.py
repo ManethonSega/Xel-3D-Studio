@@ -1,5 +1,5 @@
 """Simulate MCP Apps host messages in a sandboxed iframe, never the Desktop client."""
-import workspace_check, live_check
+import workspace_check, live_check, export_check
 import base64
 import json
 import sys
@@ -16,7 +16,7 @@ from workflow import OUT, ROOT, Server
 storage=tempfile.TemporaryDirectory(prefix="Xel panel test ")
 os.environ["LOCALAPPDATA"]=storage.name
 server=Server()
-scenarios={"--live":live_check,"--workspace":workspace_check,"--drives":drive_check,"--dfam":dfam_check,"--structure":structural_check,"--branding":branding,"--assembly":assembly_check,"--studio":open3d_check,"--cad":cad_check, "--cases":packing_cases, "--interface":interface, "--jobs":jobs,
+scenarios={"--exports":export_check,"--live":live_check,"--workspace":workspace_check,"--drives":drive_check,"--dfam":dfam_check,"--structure":structural_check,"--branding":branding,"--assembly":assembly_check,"--studio":open3d_check,"--cad":cad_check, "--cases":packing_cases, "--interface":interface, "--jobs":jobs,
            "--sections":split_check, "--printer":print_check, "--design":design}
 scenario=next((v for k,v in scenarios.items() if k in sys.argv),None)
 design_test=scenario is not None
@@ -32,6 +32,8 @@ def host(request):
     if method == "ui/initialize":
         return {"hostCapabilities":{"serverTools":{}, "downloadFile":{}, "updateModelContext":{}}}
     if method == "ui/download-file":
+        if scenario is export_check and export_check.deny:
+            return {"isError":True,"content":[{"type":"text","text":"Download declined by the host"}]}
         jobs.filename=p["contents"][0]["resource"]["uri"]
         saved.write_bytes(base64.b64decode(p["contents"][0]["resource"]["blob"]))
         return {}
@@ -43,13 +45,28 @@ def host(request):
             workspaces.append(data)
         return {}
     assert method == "tools/call", method
-    return server.request(method,p)
+    reply = server.request(method,p)
+    if scenario is export_check and p["name"]=="export_file" and p["arguments"]["action"]=="folder":
+        export_check.folder_results.append(reply)
+    return reply
 
 
 def check():
     with sync_playwright() as pw:
         browser = pw.chromium.launch(channel="msedge") if os.name=="nt" else pw.chromium.launch(executable_path=os.getenv("XEL_TEST_CHROMIUM"))
         page = browser.new_page(viewport={"width":740,"height":700})
+        # Legacy file-content tests explicitly choose the ChatGPT transport.
+        # The export scenario drives both options itself, including native Windows.
+        if scenario is not export_check:
+            page.add_init_script("""if(window!==top)document.addEventListener('DOMContentLoaded',()=>{
+              const box=document.getElementById('saveDialog');
+              if(!box)return;
+              new MutationObserver(()=>{
+                if(!box.open)return;
+                if(box.dataset.state==='ready')document.getElementById('saveHost').click();
+                if(box.dataset.state==='host')document.getElementById('saveClose').click();
+              }).observe(box,{attributes:true,attributeFilter:['data-state']});
+            })""")
         errors = []
         page.on("pageerror", lambda e:errors.append(str(e)))
         page.on("console", lambda m: print("UI error:",m.text) if m.type=="error" else None)
@@ -84,6 +101,9 @@ def check():
                     assert {d["workspace"] for d in updates} <= {d.get("workspace") for d in workspaces if key not in d}
                     print("PASS panel identity retained through",key,len(updates))
             except Exception:
+                if scenario is export_check:
+                    page.screenshot(path=OUT/"Export-failure.png")
+                    print(ui.locator("#saveDialog").inner_text())
                 print(errors,ui.locator("body").inner_text()[:1000])
                 raise
             finally:

@@ -18,15 +18,15 @@ export async function buildMechanism(status, args = {}) {
 }
 
 export async function packageDownload(model) {
-  const archive = model.mechanism;
-  const blobs = [];
-  for (const key of archive.archive) blobs.push(await read(key));
-  const file = new Uint8Array(await new Blob(blobs).arrayBuffer());
-  const digest = Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', file)), (b) =>
-    b.toString(16).padStart(2, '0'),
-  ).join('');
-  check(digest === archive.archiveHash, 'The saved assembly package is damaged');
-  await download(model, 'manufacturing', file, 'zip');
+  return download(model,'manufacturing',async progress=>{
+    const blobs=[];
+    const chunks=model.mechanism.archive;
+    for(const [index,key] of chunks.entries()){
+      blobs.push(await read(key,(n,total)=>progress('Reading package · '+(index+1)+' of '+chunks.length,n,total)));
+    }
+    progress('Assembling ZIP');
+    return new Uint8Array(await new Blob(blobs).arrayBuffer());
+  },'zip');
 }
 
 // Bind by STEP name, then by measured global center. A missing match must never

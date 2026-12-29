@@ -1,4 +1,4 @@
-import { check, encode, joined } from './geometry.js';
+import { check, joined } from './geometry.js';
 import { screen } from './print.js';
 import { inputMesh, build } from './sections.js';
 import { zipSync, strToU8 } from 'fflate';
@@ -7,28 +7,7 @@ export async function tag(bytes) {
   const hash = await crypto.subtle.digest('SHA-256', bytes);
   return Array.from(new Uint8Array(hash).slice(0, 8), (n) => n.toString(16).padStart(2, '0')).join('');
 }
-export const stem = (m) =>
-  'Xel-' +
-  m.title.replace(/[^a-zA-Z0-9_-]+/g, '_').slice(0, 36) +
-  '-' +
-  m.project.slice(0, 8) +
-  '-R' +
-  m.revision;
-export async function download(m, name, bytes, ext) {
-  check(caps.downloadFile, 'File downloads are unavailable in this host');
-  const file = stem(m) + '-' + name + '-' + (await tag(bytes)) + '.' + ext;
-  const mimeType = {
-    png: 'image/png',
-    step: 'model/step',
-    json: 'application/json',
-    stl: 'model/stl',
-    '3mf': 'model/3mf',
-    zip: 'application/zip',
-  }[ext];
-  await rpc('ui/download-file', {
-    contents: [{ type: 'resource', resource: { uri: 'file:///' + file, mimeType, blob: encode(bytes) } }],
-  });
-}
+export {download} from './export.js';
 export function sources(K, m, parts, split) {
   let pieces;
   if (m.split) {

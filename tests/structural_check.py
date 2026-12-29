@@ -368,6 +368,7 @@ def exercise(page, ui, initial, server, saved):
     loc("#fea-newtons").fill("40")
     act("solve")
     expect(loc("#feaSource")).to_contain_text("40 N", timeout=170000)
+    saved.unlink(missing_ok=True)
     act("studyFile")
     for i in range(120):
         if saved.exists():

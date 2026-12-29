@@ -101,7 +101,7 @@ select option:disabled { color: #556765; background-color: #f4f6f5; }
 }
 </style></head>
 <body><main id="root">
-<header><div class="brand"><span data-xel-mark></span><b data-xel-name></b></div><small>LOCAL &nbsp; / &nbsp; 0.17.0</small>
+<header><div class="brand"><span data-xel-mark></span><b data-xel-name></b></div><small>LOCAL &nbsp; / &nbsp; 0.18.0</small>
 <div class="row" id="workspaceSwitch"><button id="buildHistory" hidden>Build log</button><button data-about>About</button><button id="designMode">Design</button><button id="homeMode">Projects</button><button id="plateMode" title="Printer calibration and STEP test plates">Calibration</button></div></header>
 <section id="landing">
 <div class="intro"><small>LOCAL WORKSPACE</small><h1>Your projects</h1>
@@ -143,7 +143,7 @@ select option:disabled { color: #556765; background-color: #f4f6f5; }
 <div class="toolbar">
 <button id="pause" disabled>Pause</button><button id="cancel" disabled>Cancel</button>
 <select aria-label="STEP geometry" id="piece" hidden><option value="part">Full plate</option><option value="left">Left section</option><option value="right">Right section</option></select>
-<button id="save" class="primary" disabled>Download STEP</button>
+<button id="save" class="primary" disabled>Export STEP</button>
 <button id="read" disabled>Reopen STEP</button>
 <input id="file" type="file" accept=".step,.stp" hidden></div>
 <div id="summary"></div><div id="message" aria-live="polite"></div></div></main>
@@ -223,7 +223,7 @@ function controls(){
  $('pause').disabled=$('cancel').disabled=busy||!active;
  $('pause').textContent=job?.state==='paused'?'Resume':'Pause';
  $('build').disabled=busy||!ready||!!active;
- $('save').disabled=busy||!done||!caps.downloadFile;
+ $('save').disabled=busy||!done;
  const dirty=changed();
  $('read').disabled=busy||!done||dirty;
  $('save').disabled ||= !!dirty;
@@ -256,7 +256,7 @@ function update(info){
   let text=info.reopened?'Reopened · 1 solid · Ø '+info.reopened.hole+' mm · File matches this build.':'STEP ready · 1 solid · Ø '+info.readback.hole+' mm';
   if(paired)text+=' · Two holes · '+region+' load surface';
   if(info.recovered)text+=' · Recovered last intact revision';
-  message(caps.downloadFile?text:text+' · Download unavailable in this view.');
+  message(text);
   if(caps.updateModelContext)rpc('ui/update-model-context',{content:[{type:'text',text}]}).catch(()=>{});
  }
  controls()
@@ -316,8 +316,8 @@ $('commit').onclick=()=>run(async()=>{
 });
 $('save').onclick=()=>run(async()=>{
  const f=(await call('plate_file',{job_id:job.id,piece:$('piece').value}))._meta;
- await rpc('ui/download-file',{contents:[{type:'resource',resource:{uri:'file:///'+encodeURIComponent(f.filename),mimeType:'model/step',blob:f.blob}}]});
- message($('piece').value==='part'?'Download accepted. Choose Reopen STEP and select the saved file.':'Section download accepted. Reopen STEP checks the full plate.')
+ const saved=await window.exportCalibration(f,$('name').value,job.source,$('piece').value);
+ message(saved.startsWith('STEP download accepted')?($('piece').value==='part'?'Download accepted by ChatGPT · location unconfirmed':'Section download accepted by ChatGPT · location unconfirmed'):saved);
 });
 $('read').onclick=()=>$('file').click();
 $('file').onchange=()=>run(async()=>{
@@ -347,7 +347,7 @@ window.addEventListener('message',e=>{
  if(m.method==='ui/notifications/host-context-changed')insets(m.params);
  if(m.method==='ui/resource-teardown'){clearTimeout(timer);window.stopXel?.();parent.postMessage({jsonrpc:'2.0',id:m.id,result:{}},'*')}
 });
-rpc('ui/initialize',{protocolVersion:'2026-01-26',appInfo:{name:'xel-3d-studio',version:'0.17.0'},appCapabilities:{availableDisplayModes:['inline','fullscreen']}})
+rpc('ui/initialize',{protocolVersion:'2026-01-26',appInfo:{name:'xel-3d-studio',version:'0.18.0'},appCapabilities:{availableDisplayModes:['inline','fullscreen']}})
 .then(r=>{
  caps=r.hostCapabilities||{};insets(r.hostContext);ready=true;
  const desktop=r.hostInfo?.version?.match(/^(\d+)\.(\d+)\.(\d+)/);
