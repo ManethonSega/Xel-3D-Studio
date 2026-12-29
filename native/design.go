@@ -563,6 +563,9 @@ func modelWithCAD(a M, cad *cadData, asset string, mechanism M, improvements ...
 		if e != nil || len(b) > 130000 {
 			return nil, invalid
 		}
+		if e = liveSeal(); e != nil {
+			return nil, e
+		}
 		if head == 0 {
 			if e = r.Mkdir(m.Project, 0700); e != nil {
 				return nil, e
@@ -611,6 +614,7 @@ func workspaceEvent(name string, a M) (M, error) {
 			if strings.HasPrefix(f.Name(), "panel-") && identifier.MatchString(strings.TrimPrefix(f.Name(), "panel-")) {
 				if st, err := f.Info(); err == nil && now.Sub(st.ModTime()) > time.Minute {
 					r.Remove(f.Name())
+					r.Remove("feed-" + strings.TrimPrefix(f.Name(), "panel-"))
 					r.Remove("next-" + strings.TrimPrefix(f.Name(), "panel-"))
 				}
 			}
@@ -684,7 +688,10 @@ func workspaceEvent(name string, a M) (M, error) {
 			return nil, e
 		}
 		return cadResult(M{"queued": true}), nil
+	case "frame":
+		return liveFrame(r, id, a)
 	case "close":
+		r.Remove("feed-" + id)
 		r.Remove(panel)
 		r.Remove(next)
 	case "receive":
@@ -710,6 +717,15 @@ func workspaceEvent(name string, a M) (M, error) {
 				return nil, invalid
 			}
 			return cadResult(msg), nil
+		}
+		if b, err := readBounded(r, "feed-"+id); err == nil {
+			if string(b) == arg(a, "received") {
+				return cadResult(M{"ok": true}), nil
+			}
+			if d, err := liveRoot(r, string(b)); err == nil {
+				defer d.Close()
+				return liveSnapshot(d, false)
+			}
 		}
 	default:
 		return nil, invalid

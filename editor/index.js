@@ -1,3 +1,4 @@
+import { receivedRun, updateLive, liveActive, showLog, liveError } from './live.js';
 import { buildMechanism, packageDownload } from './assembly.js';
 import { openStudio, closeStudio, studioBusy } from './open3d/bridge.js';
 import { planner } from './planner.js';
@@ -571,7 +572,20 @@ window.openDesign = task(async (m) => {
   guard();
   closeStudio();
   await show(m);
+  if (m.livePose) stage.restore(m.livePose);
   if (m.studioMode) await enterStudio(m.studioMode);
+  if (m.liveResult) {
+    el('buildHistory').hidden=false;
+    const tools=el('studioHost')?.shadowRoot?.querySelector('#headtools');
+    if(tools){
+      const log=document.createElement('button');
+      log.textContent='Build log';
+      log.className='flat';
+      log.id='studioLog';
+      log.onclick=showLog;
+      tools.prepend(log);
+    }
+  }
 });
 window.showCalibration = () => mode(false);
 el('plateMode').onclick = () => {
@@ -589,7 +603,25 @@ btn('createModel', async () => {
   const kind = el('typePick').value;
   if (['vise','car','iris','transmission'].includes(kind)) {
     guard();
-    const m = await buildMechanism(status, kind==='transmission'?{kind,ratio:4,direct:true,backstop:true,terminal:'drum'}:{kind});
+    const args=kind==='transmission'?{kind,ratio:4,direct:true,backstop:true,terminal:'drum'}:{kind};
+    if(viewToken){
+      status('Checking local CAD engines…');
+      while(!(await call('cad_setup',{})).structuredContent.ready)status('Installing local CAD engines…');
+      const brief=el('typePick').selectedOptions[0].textContent;
+      const build=(await call('live_build',{action:'start',workspace:viewToken,brief})).structuredContent;
+      check(!build.busy,'A live build is already in progress.');
+      if(build.run){
+        try {
+          await call('assembly',{action:'correct',run:build.run,...args});
+        } catch(e) {
+          await call('live_build',{action:'cancel',run:build.run});
+          throw e;
+        }
+        await updateLive({...build,state:'running',label:'Building components'});
+        return;
+      }
+    }
+    const m = await buildMechanism(status, args);
     await show(m);
     return enterStudio();
   }
@@ -869,21 +901,32 @@ btn('recordFeedback', async () => {
 
 // A panel is addressable only via the context provided by that panel.
 // Background model and status calls never return a UI resource.
-let viewToken, timerView, closed = false, delivered, cards = [];
+let viewToken, timerView, closed = false, delivered, cards = [], syncing=false;
+el('buildHistory').onclick=showLog;
+function publishView(){
+  if(!caps.updateModelContext)return;
+  if(current)context();
+  else rpc('ui/update-model-context',{content:[{type:'text',text:JSON.stringify({workspace:viewToken})}]}).catch(()=>{});
+}
 const eventCall = async (action, data = {}) =>
   (await call('workspace_event', { action, ...data })).structuredContent;
 async function syncView() {
-  if (closed) return;
+  if (closed || syncing) return;
+  syncing=true;
   try {
-    if (document.hidden || working || !el('plates').hidden) return;
+    if (working || !el('plates').hidden) return;
     if (!viewToken) {
       viewToken = (await eventCall('connect')).workspace;
-      if (current) context();
-      else await rpc('ui/update-model-context', {content:[{type:'text',
-        text: JSON.stringify({workspace:viewToken})}]});
+      publishView();
     }
-    const next = await eventCall('receive', {workspace:viewToken});
-    if (next.expired) viewToken = null;
+    const token=viewToken;
+    const next = await eventCall('receive', {workspace:token,received:receivedRun()});
+    if(token!==viewToken||closed)return;
+    if(next.expired){viewToken=null;return}
+    if(next.run && !document.hidden){
+      const offer=await updateLive(next,pending() || studioBusy() || working);
+      if(offer)delivered=offer;
+    }
     if (next.request) delivered = next;
     if (delivered && !working && !pending() && !studioBusy() && el('plates').hidden) {
       const offer = delivered;
@@ -895,16 +938,32 @@ async function syncView() {
         base:offer.request.revision,study:offer.study})).structuredContent : await request({action:'open',project,revision});
       if (working || pending() || studioBusy() || !el('plates').hidden) return;
       if (offer.mode !== 'design') model.studioMode = offer.mode;
+      if ('pose' in offer) {
+        model.livePose=offer.pose;
+        model.liveResult=true;
+      }
       delivered = null;
       await window.openDesign(model);
     }
   } catch {
-    // A disconnected host must not erase a local draft or relaunch Studio.
+    liveError('Connection interrupted. Retrying in this workspace…');
   } finally {
-    if (!closed) timerView = setTimeout(syncView, 6000);
+    syncing=false;
+    if (!closed) timerView = setTimeout(syncView, document.hidden ? 10000 : liveActive() ? 350 : 1800);
   }
 }
-window.startXel = () => { if (caps.updateModelContext) syncView(); };
+window.startXel = info => {
+  if(info?.run && info.workspace){
+    viewToken=info.workspace;
+    publishView();
+    updateLive({...info,state:'waiting',label:'Planning the design'});
+  }
+  clearTimeout(timerView);
+  if(viewToken || caps.updateModelContext)syncView();
+};
+document.addEventListener('visibilitychange',()=>{
+  if(!document.hidden && viewToken){clearTimeout(timerView);syncView()}
+});
 window.stopXel = () => {
   closed = true;
   clearTimeout(timerView);

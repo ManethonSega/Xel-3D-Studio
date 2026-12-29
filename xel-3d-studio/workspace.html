@@ -101,8 +101,8 @@ select option:disabled { color: #556765; background-color: #f4f6f5; }
 }
 </style></head>
 <body><main id="root">
-<header><div class="brand"><span data-xel-mark></span><b data-xel-name></b></div><small>LOCAL &nbsp; / &nbsp; 0.16.1</small>
-<div class="row" id="workspaceSwitch"><button data-about>About</button><button id="designMode">Design</button><button id="homeMode">Projects</button><button id="plateMode" title="Printer calibration and STEP test plates">Calibration</button></div></header>
+<header><div class="brand"><span data-xel-mark></span><b data-xel-name></b></div><small>LOCAL &nbsp; / &nbsp; 0.17.0</small>
+<div class="row" id="workspaceSwitch"><button id="buildHistory" hidden>Build log</button><button data-about>About</button><button id="designMode">Design</button><button id="homeMode">Projects</button><button id="plateMode" title="Printer calibration and STEP test plates">Calibration</button></div></header>
 <section id="landing">
 <div class="intro"><small>LOCAL WORKSPACE</small><h1>Your projects</h1>
 <div class="row"><button id="startNew" class="primary">New design</button><button id="importLocal">Import model</button><button id="allProjects">Open design</button><button id="lastPrinter">Printer &amp; material</button></div></div>
@@ -335,6 +335,8 @@ window.addEventListener('message',e=>{
  if(m.method==='ui/notifications/tool-result'&&m.params?.structuredContent){
   const info=m.params.structuredContent;
   window.xelStarted=true;
+  window.startXel?.(info);
+  if(info.run)return;
   if(info.workspaceStart){window.launchXel(info.resume);return}
   if(info.kind && info.project && info.revision){window.openDesign(info);return}
   if(!info.id)return;
@@ -345,7 +347,7 @@ window.addEventListener('message',e=>{
  if(m.method==='ui/notifications/host-context-changed')insets(m.params);
  if(m.method==='ui/resource-teardown'){clearTimeout(timer);window.stopXel?.();parent.postMessage({jsonrpc:'2.0',id:m.id,result:{}},'*')}
 });
-rpc('ui/initialize',{protocolVersion:'2026-01-26',appInfo:{name:'xel-3d-studio',version:'0.16.1'},appCapabilities:{availableDisplayModes:['inline','fullscreen']}})
+rpc('ui/initialize',{protocolVersion:'2026-01-26',appInfo:{name:'xel-3d-studio',version:'0.17.0'},appCapabilities:{availableDisplayModes:['inline','fullscreen']}})
 .then(r=>{
  caps=r.hostCapabilities||{};insets(r.hostContext);ready=true;
  const desktop=r.hostInfo?.version?.match(/^(\d+)\.(\d+)\.(\d+)/);
@@ -353,8 +355,7 @@ rpc('ui/initialize',{protocolVersion:'2026-01-26',appInfo:{name:'xel-3d-studio',
   $('root').insertAdjacentHTML('afterbegin','<p class="error">Update ChatGPT Desktop to enable the latest panel controls.</p>');
  }
  send('ui/notifications/initialized');controls();
- window.startXel?.();
- setTimeout(()=>{if(!window.xelStarted)window.launchXel(true)},750);
- new ResizeObserver(()=>send('ui/notifications/size-changed',{height:Math.ceil($('root').getBoundingClientRect().height)})).observe($('root'))
+ setTimeout(()=>{if(!window.xelStarted){window.startXel?.();window.launchXel(true)}},750);
+ new ResizeObserver(()=>send('ui/notifications/size-changed',{height:Math.ceil(document.body.getBoundingClientRect().height)})).observe(document.body)
 }).catch(e=>{$('welcome').textContent=e.message;message(e.message,true)});
 </script></body></html>

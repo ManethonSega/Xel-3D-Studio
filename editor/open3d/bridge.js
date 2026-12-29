@@ -184,6 +184,7 @@ export function closeStudio() {
 
 export async function openStudio(m, parts, split, mode, api) {
   const data = adapt(m, parts, split);
+  if(m.livePose) data.report.livePose=m.livePose;
   const play = mode === 'timeline';
   if (!play) connectPrint(m,data,split);
   if (!play) await connectStudy(m, data, split);

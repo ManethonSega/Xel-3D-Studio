@@ -9,6 +9,7 @@ import subprocess
 import sys
 import zipfile
 
+import live
 import cadquery as cq
 import numpy as np
 from mechanics import require
@@ -185,7 +186,11 @@ def slice_plate(path, q):
 
 
 def sliced(q, paths):
-    results = [slice_plate(f, q) for f in paths]
+    results = []
+    paths = list(paths)
+    for i, f in enumerate(paths):
+        live.emit(f"Slicing plate {i+1} of {len(paths)}")
+        results.append(slice_plate(f, q))
     require(results, "Missing print plate")
     return dict(
         plates=results,
@@ -376,6 +381,7 @@ def single(q):
     require(len(solids) == 1 and solids[0].isValid(), "Select one valid solid")
     s = solids[0]
     t = mesh_of(s)
+    live.emit("Comparing print orientations", t)
     candidates = choices(t, q)
     # Slice the best two orientation estimates plus the original when grounded.
     ref = next((v for v in candidates if v["up"] == "+Z"), candidates[0])
@@ -403,6 +409,7 @@ def single(q):
                 continue
     ranked = []
     for title, objs in plans:
+        live.emit(title, np.concatenate([t for _, t, _ in objs]))
         layout, res = emit(objs, q)
         penalty = sum(int(o["layerPenalty"]) + int(o["finishPenalty"]) for _, _, o in objs)
         ranked.append(

@@ -2,6 +2,7 @@
 
 import math
 import numpy as np
+import live
 import cadquery as cq
 from mechanics import require, features, limits, overlap, box_hit
 
@@ -191,7 +192,9 @@ def design(q, fix):
             depth > params["clearance"] + 0.58, "Angle too restrictive for positive thread engagement"
         )
         params["flankDepth"] = round(depth, 6)
+    live.shape("Bed", base, done=1, total=9)
     screw = spindle(lead, depth).val().Solids()[0]
+    live.shape("Screw", screw, add=True, done=2, total=9)
     solids = {"Bed": base, "Screw": screw, "Wheel": wheel}
     for key, src in [
         ("Jaw", carriage(lead, params["clearance"], params.get("reinforcement", 0), depth)),

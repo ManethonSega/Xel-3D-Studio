@@ -2,7 +2,6 @@ package main
 
 import (
 	"bytes"
-	"context"
 	_ "embed"
 	"encoding/base64"
 	"encoding/json"
@@ -225,7 +224,7 @@ func solveStudy(q M, b []byte) (M, error) {
 	if e = os.WriteFile(filepath.Join(dir, "structure.py"), structuralWorker, 0600); e != nil {
 		return nil, e
 	}
-	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Minute)
+	ctx, cancel := engineContext(3 * time.Minute)
 	defer cancel()
 	cmd := exec.CommandContext(ctx, eng.python, "-I", "structure.py")
 	cmd.Dir = dir
@@ -236,6 +235,9 @@ func solveStudy(q M, b []byte) (M, error) {
 		}
 	}
 	cmd.Env = append(cmd.Env, "OPENBLAS_NUM_THREADS=1", "OMP_NUM_THREADS=1", "MKL_NUM_THREADS=1")
+	if e := prepareLive(cmd); e != nil {
+		return nil, e
+	}
 	out, e := cmd.Output()
 	if ctx.Err() != nil {
 		return nil, errors.New("Analysis timed out. No result saved")
@@ -260,6 +262,9 @@ func solveStudy(q M, b []byte) (M, error) {
 }
 
 func persistStudy(r *os.Root, m model, report M) error {
+	if e := liveSeal(); e != nil {
+		return e
+	}
 	field := report["raw"].([]byte)
 	delete(report, "raw")
 	project := m.Project

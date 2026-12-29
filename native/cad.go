@@ -2,7 +2,6 @@ package main
 
 import (
 	"bytes"
-	"context"
 	_ "embed"
 	"encoding/base64"
 	"encoding/json"
@@ -67,7 +66,7 @@ func runCAD(eng engines, action string, c *cadData, source []byte) (M, []byte, e
 	if e != nil || len(payload) > 32000 {
 		return nil, nil, invalid
 	}
-	ctx, cancel := context.WithTimeout(context.Background(), 90*time.Second)
+	ctx, cancel := engineContext(90 * time.Second)
 	defer cancel()
 	cmd := exec.CommandContext(ctx, eng.python, "-I", "worker.py", eng.parcad)
 	cmd.Dir = dir
@@ -78,6 +77,9 @@ func runCAD(eng engines, action string, c *cadData, source []byte) (M, []byte, e
 		}
 	}
 	cmd.Env = append(cmd.Env, "OPENBLAS_NUM_THREADS=1", "OMP_NUM_THREADS=1")
+	if e := prepareLive(cmd); e != nil {
+		return nil, nil, e
+	}
 	out, e := cmd.Output()
 	if ctx.Err() != nil {
 		return nil, nil, errors.New("CAD timed out. Simplify the features and retry")

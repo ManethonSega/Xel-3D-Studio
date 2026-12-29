@@ -20,9 +20,9 @@ import (
 
 type M = map[string]any
 
-const uri = "ui://xel-3d-studio/workspace-v161.html"
+const uri = "ui://xel-3d-studio/workspace-v170.html"
 const mime = "text/html;profile=mcp-app"
-const version = "0.16.1"
+const version = "0.17.0"
 
 var template, view string
 var size = []int{80, 50, 6}
@@ -79,6 +79,10 @@ func inspect(s string, d float64) (M, error) {
 func tools() []M {
 	id := M{"type": "string", "pattern": "^[a-f0-9]{32}$"}
 	tool := func(name, title, description string, props M, required []string, meta M, read bool) M {
+		if liveActions[name] != "" {
+			props["run"] = id
+			description = "For a live build supply run once, then use live_build status. " + description
+		}
 		// Keep app RPC access on older clients without requesting a rendered surface.
 		if name != "open_studio" && name != "cad_setup" {
 			meta["openai/widgetAccessible"] = true
@@ -91,9 +95,10 @@ func tools() []M {
 	setup["annotations"].(M)["openWorldHint"] = true
 	return []M{
 		setup,
-		tool("open_studio", "Xel 3D Studio", "Only display tool. Call ONCE for a finished project, never for a background step. Omit arguments to resume the last design. Use home to see recent projects. For explicit calibration only, provide job_id from show_plate. If a live workspace token is in context use present_design instead.", M{"study": M{"type": "string"}, "project": id, "revision": M{"type": "integer", "minimum": 1}, "mode": M{"type": "string", "enum": []string{"studio", "timeline", "design", "home"}}, "job_id": id}, []string{}, display, true),
+		tool("open_studio", "Xel 3D Studio", "Only display tool. For a design request open ONCE immediately with mode live and brief, then use the returned run. If a workspace is already in this conversation use live_build start instead. Omit arguments to resume. Calibration only by explicit request.", M{"brief": M{"type": "string", "maxLength": 160}, "study": M{"type": "string"}, "project": id, "revision": M{"type": "integer", "minimum": 1}, "mode": M{"type": "string", "enum": []string{"studio", "timeline", "design", "home", "live"}}, "job_id": id}, []string{}, display, true),
 		tool("present_design", "Update existing Xel view", "Queue a final saved result in the current workspace using only its supplied context token. Never poll with this tool. If unavailable, open_studio once.", M{"study": M{"type": "string"}, "workspace": id, "project": id, "revision": M{"type": "integer", "minimum": 1}, "mode": M{"type": "string", "enum": []string{"studio", "timeline", "design"}}}, []string{"workspace", "project"}, M{}, false),
-		tool("workspace_event", "Workspace state", "Local view registration, recency and delivery.", M{"workspace": id, "project": id, "action": M{"type": "string", "enum": []string{"connect", "receive", "seen", "close"}}}, []string{"action"}, app, false),
+		tool("live_build", "Live build", "Start the next operation silently in this conversation's existing workspace. Pass run to one design tool. Poll status with run until ready. Pause, resume or cancel by run.", M{"action": M{"type": "string", "enum": []string{"start", "status", "pause", "resume", "cancel"}}, "workspace": id, "run": id, "brief": M{"type": "string", "maxLength": 160}}, []string{"action"}, M{}, false),
+		tool("workspace_event", "Workspace state", "Local view registration, recency and delivery.", M{"received": id, "run": id, "frame": id, "offset": M{"type": "integer", "minimum": 0}, "workspace": id, "project": id, "action": M{"type": "string", "enum": []string{"connect", "receive", "seen", "close", "frame"}}}, []string{"action"}, app, false),
 		tool("improve", "Reinforce and compare designs", "Run after a structural study. Use project, base and study id. Keep loads and protected geometry fixed. Action search compares options without saving, apply automatically saves the best feasible revision. Supply parameter and allowed values for a CAD solid. For car and vise uses safe built-in ranges. Poll status with job until ready. Use history for observations or feedback with a note, signed deviation in mm and optional PNG asset id for a printed revision.", improvementSchema(), []string{"action"}, M{}, false),
 		tool("structural", "Stress, deformation and buckling", "After cad_setup solve on a checked project and base revision. Choose jaw for vise, roof for car or solid with fixed and loaded signed extreme planes and direction. Include component for assembly solids. Supply newtons, material, E and allowable and layerLimit in MPa, layers normal and ratio of normal to in-plane E. Beam, column, panel and joined are benchmarks without a project. No capacity certification. Poll status with job until complete. Open a saved study with project, base and study ID.", structuralSchema(), []string{"action"}, M{}, false),
 		tool("assembly", "Assemble, test and correct mechanisms", "Run cad_setup first. For a planetary transmission set kind transmission, ratio (3 to 7), terminal drum or flange, direct and backstop booleans. Optional pull N, radius mm, diameter mm, modulus and allowable MPa, efficiency, backlash mm. For an outer ring iris set kind iris, aperture in mm, blades 6, 8 or 10. Use correct to synthesize, rebuild, test and slice. Use kind car for a print-in-place rover, or action correct and kind vise for a self-centering parallel-jaw vise with opposed threads, automatic clearance repair and motion tests. For DfAM use action prepare with project and base on a saved car, vise or CAD part. Optionally set bridgeLimit, layer, foot (mm), overhang in degrees from vertical, hole (round default, relief only on decorative wheel openings), adapt (true only with explicit permission for body or thread changes), loadAxis, finish or segment (CAD only). Slices via local PrusaSlicer. Saves mechanism revision or returns CAD archive. No part programs needed. Use kind custom with named checked component project revisions and XYZ offsets. Insert directions describe motion towards the seat. Test is a dry run. Continue ready false with status and job. Use project and base to revise.", assemblySchema(), []string{"action"}, M{}, false),
@@ -197,6 +202,15 @@ func call(p M) (M, error) {
 	id, _ := args["job_id"].(string)
 	j := jobs[id]
 	meta := M{}
+	if name == "open_studio" && args["mode"] == "live" {
+		return liveOpen(args)
+	}
+	if name == "live_build" {
+		return liveControl(args)
+	}
+	if liveActions[name] != "" && args["run"] != nil {
+		return liveLaunch(name, args)
+	}
 	if name == "workspace_event" || name == "present_design" {
 		return workspaceEvent(name, args)
 	}
@@ -457,6 +471,9 @@ func run() error {
 	view, e = read("workspace.html")
 	if e != nil {
 		return e
+	}
+	if len(os.Args) == 3 && os.Args[1] == "--live-worker" {
+		return liveWorker(os.Args[2])
 	}
 	if len(os.Args) == 3 && os.Args[1] == "--worker" {
 		return work(os.Args[2])

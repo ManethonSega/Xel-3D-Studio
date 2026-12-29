@@ -2,6 +2,8 @@
 
 import base64, json, math, sys
 from pathlib import Path
+sys.path.insert(0, str(Path(__file__).parent))
+import live
 import numpy as np
 from scipy.sparse.linalg import eigsh, splu, LinearOperator
 from scipy.sparse.csgraph import connected_components
@@ -31,6 +33,7 @@ def shape(spec):
                 chosen.append(part)
     check(len(chosen) == 1 and chosen[0].isValid(), "Select one unambiguous checked solid")
     part = chosen[0]
+    live.shape("Study component", part)
     b = part.BoundingBox()
     lo = np.array([b.xmin, b.ymin, b.zmin])
     hi = np.array([b.xmax, b.ymax, b.zmax])
@@ -319,7 +322,11 @@ def study(q):
             loaded="pad lands" if case == "jaw" else "roof centre",
             direction="+X" if case == "jaw" else "-Z",
         )
-    levels = [solve(bounds, np.array(count), case, q, i == len(sizes) - 1) for i, count in enumerate(sizes)]
+    levels = []
+    for i, count in enumerate(sizes):
+        live.emit("Solving mesh " + str(i + 1) + " of " + str(len(sizes)))
+        levels.append(solve(bounds, np.array(count), case, q, i == len(sizes) - 1))
+    live.emit("Comparing mesh results")
     coarse, final = levels[-2:]
     delta = {
         k: abs(coarse[k] - final[k]) / max(abs(final[k]), 1e-12)

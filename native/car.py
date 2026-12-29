@@ -3,6 +3,7 @@
 import math
 from pathlib import Path
 import numpy as np
+import live
 import cadquery as cq
 from mechanics import move, overlap, require
 from manufacture import printable, write_plate
@@ -195,6 +196,7 @@ def design(q, auto):
                 "Incomplete circular axle wall")
     require(len(body.solids().vals()) == 1, "Detached body feature")
     body = body.val().Solids()[0]
+    live.shape("Chassis", body, done=1, total=3)
     solids = {"Chassis": body}
     motions = {}
     joints = []
@@ -220,6 +222,7 @@ def design(q, auto):
         require(len(rotor.solids().vals()) == 1, "Wheel detached")
         rotor = rotor.val().Solids()[0]
         solids[name] = rotor
+        live.shape(name, rotor, add=True, done=len(solids), total=3)
         # The complete shaft and tyre sweeps are contained in these cylinders.
         for y, r, w in [
             (-half - 0.8, R, 2 * half + 1.6),
@@ -245,6 +248,7 @@ def design(q, auto):
     pairs.append(
         dict(pair=["RearAxle", "FrontAxle"], method="separate rotation envelopes", gap=54 - 2 * radius)
     )
+    live.emit("Checking wheel travel and captive clearances")
     return solids, dict(
         motions=motions,
         joints=joints,

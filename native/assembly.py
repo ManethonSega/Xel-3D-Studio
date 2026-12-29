@@ -10,6 +10,7 @@ import zipfile
 import subprocess
 
 sys.path.insert(0, str(Path(__file__).parent))
+import live
 import cadquery as cq
 import numpy as np
 from mechanics import require, custom
@@ -131,6 +132,7 @@ def step_file(parts):
 def run(q, auto):
     if q["kind"] == "part":
         return dfam.single(q)
+    live.emit("Validating assembly constraints")
     validate(q)
     process = q.get("process")
     options = {}
@@ -163,6 +165,8 @@ def run(q, auto):
         if process and is_vise and q["flankDepth"] < 1.8 and (name == "Screw" or name.endswith("Jaw")):
             tri[name] = dfam.threaded_skin(name, tri[name], q)
         t = tri[name]
+        if q["kind"] != "car" and not (is_vise and len(tri) <= 2):
+            live.emit(name, t, add=len(tri) > 1, done=len(tri), total=len(parts))
         lo = t.min((0, 1))
         hi = t.max((0, 1))
         names.append(dict(name=name, center=((hi + lo) / 2).tolist(), volume=obj.Volume()))
@@ -191,10 +195,13 @@ def run(q, auto):
             output[name] = printable(name, t, is_vise)
         require(abs(output[name][2] / obj.Volume() - 1) < 0.01, "Unexpected mesh volume " + name)
     if is_vise:
+        live.emit("Checking synchronized jaw travel")
         report = vise.verify(parts, spacer, q, trace, tri)
         for k in ["GaugeA", "GaugeB"]:
             output[k] = printable(k, mesh_of(spacer), True)
+    live.emit("Arranging print plates")
     layout = car.plate(tri, q["bed"]) if q["kind"] == "car" else plates(output, q["bed"])
+    live.emit("Reopening assembly STEP for inspection")
     report["probeAttempts"] = step_file(parts)
     bounds = np.array([[t.min((0, 1)), t.max((0, 1))] for t in tri.values()])
     dims = bounds[:, 1].max(0) - bounds[:, 0].min(0)
@@ -207,12 +214,14 @@ def run(q, auto):
         passed=True,
     )
     if drive:
+        live.emit("Slicing print plates")
         actual = dfam.sliced(q, sorted(Path("Plates").glob("*.3mf")))
         report["fabrication"] = dict(
             engine="PrusaSlicer 2.8.1", processHash=dfam.sha("Xel.ini"), orientations=options, **actual
         )
         report["fabrication"]["warnings"] = dfam.outcome(q, actual, actual)["warnings"]
     elif process:
+        live.emit("Comparing print orientations and supports")
         report["dfam"] = dfam.mechanism(q, report, tri, options)
     note = "Geometric checks only. Verify fit, play and load on a physical prototype."
     if drive:

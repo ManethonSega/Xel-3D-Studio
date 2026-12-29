@@ -9,6 +9,8 @@ import re
 import subprocess
 import sys
 from pathlib import Path
+sys.path.insert(0, str(Path(__file__).parent))
+import live
 
 import cadquery as cq
 
@@ -188,7 +190,7 @@ def build(engine, program, params, sketches, frames=None):
                     kw[key] = int(count)
         return getattr(src, f.attr)(*args, **kw)
 
-    for stmt in tree.body:
+    for step_index, stmt in enumerate(tree.body):
         require(isinstance(stmt, ast.Assign) and len(stmt.targets) == 1 and isinstance(stmt.targets[0], ast.Name),
                 "Use one assignment per line and assign the final shape to part")
         key = name(stmt.targets[0].id)
@@ -199,6 +201,19 @@ def build(engine, program, params, sketches, frames=None):
             lines.append("const " + var + " = " + str(item) + ";")
             item = JSShape(var)
         env[key] = item
+        if live.root and not pc and isinstance(item, cq.Workplane) and item.solids().size():
+            live.shape("Feature · " + key, item.val())
+        if live.root and pc and isinstance(item, JSShape) and key != "part" and step_index < 4:
+            # Preview only named intermediate solids. A non-solid construction
+            # step must not invalidate an otherwise valid design.
+            try:
+                Path("stage.js").write_text("\n".join(lines + ["return " + str(item) + ";"]), encoding="ascii")
+                run_pc("stage.js", "--step", "stage.step", "--out", "views", "--size", "128", "--timeout", "5")
+                draft = cq.importers.importStep("stage.step").solids().val()
+            except Exception:
+                draft = None
+            if draft is not None:
+                live.shape("Feature · " + key, draft)
         if frames is not None and key != "part" and len(frames)<12:
             if pc and isinstance(item, JSShape):
                 Path("stage.js").write_text("\n".join(lines + ["return " + str(item) + ";"]), encoding="ascii")
@@ -303,12 +318,16 @@ def main(q):
         return dict(frames=frames)
     history, previous = [], {}
     for trial in range(5):
+        live.emit("Building CAD features" if trial == 0 else "Correcting dimensions · trial " + str(trial + 1))
         if q["action"] != "inspect":
             build(q["engine"], q["program"], params, sketches)
+        live.emit("Inspecting STEP with both readers")
         solid, surfaces, report = measure()
+        live.shape("Checking dimensions and fit", solid)
         results = [check(solid, surfaces, report, c) for c in checks]
         history.append(dict(parameters=params.copy(), results=results))
         failed = [i for i, r in enumerate(results) if not r["passed"]]
+        live.emit("Checks passed" if not failed else "Checks passing", done=len(results)-len(failed), total=len(results))
         if not failed or q["action"] != "correct" or trial == 4:
             break
         # Only tune named parameters. Read the actual STEP again after each change.

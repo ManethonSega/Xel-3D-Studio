@@ -10,7 +10,7 @@ def start(s):
     displays = [t["name"] for t in tools if t["_meta"].get("ui",{}).get("resourceUri") or
                 t["_meta"].get("openai/outputTemplate") or t["_meta"].get("openai/ui")]
     assert displays == ["open_studio"], displays
-    assert len(tools)==17
+    assert len(tools)==18
     for tool in tools:
         if tool["name"] in ("assembly","cad_part","design_model","structural","improve"):
             assert tool["_meta"]["openai/widgetAccessible"] is True

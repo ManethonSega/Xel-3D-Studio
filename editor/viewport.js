@@ -218,6 +218,11 @@ export function viewport(canvas, picked, thumbnail = false) {
   return {
     fit,
     scale,
+    pose: () => ({ az, el, zoom, panX, panY }),
+    restore(p) {
+      ({ az, el, zoom, panX, panY } = p);
+      paint();
+    },
     pan(enabled) {
       panning = enabled;
       canvas.style.cursor = enabled ? 'move' : 'grab';

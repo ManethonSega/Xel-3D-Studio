@@ -42,6 +42,13 @@ jobs:
           python tests/view.py
       - name: Verify one workspace, cross-process delivery and project restoration in Edge
         run: python -u tests/view.py --workspace
+      - name: Live builds, progressive meshes, controls and one persistent workspace in Edge
+        run: python -u tests/view.py --live
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: Xel-live-Windows-Edge
+          path: build/Live-*.png
+          if-no-files-found: error
       - name: Check Xel branding, responsive navigation and offline attribution
         run: python -u tests/view.py --branding
       - name: Mandatory Xel vise acceptance, motion and manufacturing exports
@@ -77,7 +84,7 @@ jobs:
           python tests/geometry.py
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: Xel-3D-Studio-0.16.1
+          name: Xel-3D-Studio-0.17.0
           path: build/xel-3d-studio.zip
 
   print-trials:

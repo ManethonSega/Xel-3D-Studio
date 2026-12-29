@@ -2,7 +2,6 @@ package main
 
 import (
 	"bytes"
-	"context"
 	"embed"
 	"encoding/base64"
 	"encoding/json"
@@ -356,7 +355,7 @@ func assembleVariant(args M, trial *variant) (M, error) {
 			return nil, er
 		}
 	}
-	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Minute)
+	ctx, cancel := engineContext(10 * time.Minute)
 	defer cancel()
 	cmd := exec.CommandContext(ctx, eng.python, "-I", "assembly.py", eng.parcad, slicer)
 	cmd.Dir = dir
@@ -367,6 +366,9 @@ func assembleVariant(args M, trial *variant) (M, error) {
 		}
 	}
 	cmd.Env = append(cmd.Env, "OPENBLAS_NUM_THREADS=1", "OMP_NUM_THREADS=1")
+	if e := prepareLive(cmd); e != nil {
+		return nil, e
+	}
 	out, e := cmd.Output()
 	if ctx.Err() != nil {
 		return nil, errors.New("Assembly worker timed out. No revision saved")

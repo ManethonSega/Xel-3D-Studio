@@ -1911,8 +1911,19 @@ export function studio(document, data, host) {
   if (r.studies.length) changeTab('try');
   else if (r.mechanism?.fabrication) {trial='drive'; changeTab('try');}
   else if (r.printResult) { trial='dfam';changeTab('try'); }
-  fit(r.view);
-  const observer = new ResizeObserver(resize);
+  if (r.livePose) {
+    const {az,el,zoom,panX,panY}=r.livePose;
+    fit([-Math.sin(az)*Math.cos(el),-Math.cos(az)*Math.cos(el),Math.sin(el)]);
+    camera.zoom=zoom;
+    const shift=V().setFromMatrixColumn(camera.matrixWorld,0).multiplyScalar(-panX*(camera.right-camera.left)/zoom)
+      .addScaledVector(V().setFromMatrixColumn(camera.matrixWorld,1),panY*(camera.top-camera.bottom)/zoom);
+    camera.position.add(shift);
+    controls.target.add(shift);
+    camera.updateProjectionMatrix();
+    controls.update();
+  } else fit(r.view);
+  let firstResize=!!r.livePose;
+  const observer = new ResizeObserver(()=>{if(!firstResize)resize();firstResize=false});
   observer.observe(stage);
   animate(performance.now());
 
