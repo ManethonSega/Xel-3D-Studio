@@ -5,13 +5,13 @@
 
 # Xel 3D Studio
 
-**Mechanical Design · Version 0.21.0 · ChatGPT Desktop on Windows x64**
+**Mechanical Design · Version 0.22.0 · ChatGPT Desktop on Windows x64**
 
-Design at full size, check fit, estimate component stress and deflection, reinforce a part, split a model and arrange compatible pieces on multiple plates. CAD computation, files and project history stay on the PC. Xel requires **no additional AI subscription or API key**, CAD installation, external viewer or Xel cloud server. ChatGPT's ordinary plan limits still apply.
+Generate a linkage from a motion target, design at full size, check fit, estimate component stress and deflection, reinforce a part, split a model and arrange compatible pieces on multiple plates. CAD computation, files and project history stay on the PC. Xel requires **no additional AI subscription or API key**, CAD installation, external viewer or Xel cloud server. ChatGPT's ordinary plan limits still apply.
 
 ## Start or continue a design
 
-Select Xel in a fresh ChatGPT Desktop chat on Windows. Check for **0.21.0** in **About**. Opening Xel resumes the most recently viewed or saved local design. On a new PC, **Projects** offers **New design**, **Import model**, **Open design** and **Printer & material**. Click **Projects** to see up to three recent designs. **Calibration** opens the plate tool only when requested.
+Select Xel in a fresh ChatGPT Desktop chat on Windows. Check for **0.22.0** in **About**. Opening Xel resumes the most recently viewed or saved local design. On a new PC, **Projects** offers **New design**, **Import model**, **Open design** and **Printer & material**. Click **Projects** to see up to three recent designs. **Calibration** opens the plate tool only when requested.
 
 ### Watch a build
 
@@ -30,6 +30,50 @@ For a new design request, Xel asks ChatGPT to open one workspace at the start. T
 
 ChatGPT controls native tabs. Xel can reuse a connected panel, but it cannot close old tabs or guarantee how Desktop will display a tool response. [Windows test coverage and limits](#run-14) · [Recent projects](docs/screenshots/Workspace-projects.png)
 
+## Give Xel a path and let it choose the links
+
+> Design a mechanism that moves a marker in a straight line. Put the input pivot at (35, 42) mm. At input angles of −25°, 0° and +25°, the marker should reach (89, 80), (110, 80) and (131, 80) mm. Stay within 0.5 mm of the path inside 170 × 125 × 48 mm. Choose the parts and connections yourself.
+
+![Straight-line guide in the Windows workspace with the moving point, target and error](docs/screenshots/Invent-Guide.png)
+
+Open **Test → Motion** and move **Input rotation**. Track the amber collar in the 3D view and the output dot on the right. The thin line traces the calculated path over the thicker target. **Compare layouts** shows each graph and its error or reason for rejection.
+
+| Guide from above | A curved path with a different layout |
+| --- | --- |
+| ![Plan view at the other end of travel](docs/screenshots/Invent-Plan.png) | ![Rising transfer and its live output coordinates](docs/screenshots/Invent-Rise.png) |
+
+**What Xel decides.** ChatGPT supplies a fixed pivot, a sequence of angles and positions, the working envelope and a tolerance. Xel grows connection graphs, fits pivot positions together, ranks the results and builds solid parts. It checks insertion and motion before saving. Neither demonstration supplies a linkage, a library of complete mechanisms or solved motion frames. The existing named builders remain available separately.
+
+**Scope.** One driven rotation, planar bars and revolute joints. The search covers a finite set of graphs. It cannot establish worldwide novelty, guarantee the best possible layout or rule out mechanisms outside its search. Keep the mechanism within the tested travel. The base has no end stops. Use the specified 0.5 mm shim and bond the retaining collars to the post tips only. Dry-fit before bonding. The measured errors assume ideal joint centers. Play in printed joints can exceed those errors.
+
+<details>
+<summary>Motion goal, search limits and saved evidence</summary>
+
+After CAD setup, send the following to the assembly tool through the current workspace.
+
+```json
+{
+  "action": "correct",
+  "kind": "invent",
+  "title": "Straight-line guide",
+  "goal": {
+    "input": [35, 42],
+    "path": [[-25, 89, 80], [0, 110, 80], [25, 131, 80]],
+    "envelope": [170, 125, 48],
+    "error": 0.5
+  }
+}
+```
+
+- Coordinates are in mm from the lower left of the base. Positive input is counterclockwise from above. Use 3 to 25 increasing angle, X, Y triples including zero. Use half-degree increments within ±120° and span 5° to 180°. Each coordinate follows a shape-preserving cubic interpolant.
+- The envelope is the assembled width, depth and height. The printer bed is separate. Allow 8 mm around the points. Optional `goal.maxBars` defaults to 7, `goal.gap` to 0.3 mm radial clearance and `goal.seed` to 0.
+- The generator starts with an input bar. Each new moving pivot connects to two existing pivots. Duplicate graphs are removed while retaining the input and output roles. For adjustable graphs it refines up to six starts from 52 samples with bounded least squares. The score is peak error divided by tolerance plus 0.055 per bar. Up to five leading layouts can proceed to solid checks, stopping at the first verified result.
+- See `Report.json` in the manufacturing ZIP. `evaluation.network` contains the home pivots, selected graph, fitted coordinates, targets and alternatives. `evaluation.controls[0].frames` holds positions at 0.25° increments. If no graph passes, Xel leaves the design unsaved.
+
+</details>
+
+[Windows results](#run-18) · [Graph generator](native/architect.py) · [Acceptance tests](tests/invention_check.py)
+
 ## Design a linkage for a motion target
 
 > Start with parallel steering. Adjust the steering arms and tie bar together so the inner wheel turns farther than the outer wheel in either direction. Preserve the axle mounts and keep the doors, wheels and lift-off roof functional. Show the error and first contact in each direction.
@@ -46,7 +90,7 @@ Use **View linkage** for a plan view with the body and canopy hidden. Select **F
 
 ### How the design search works
 
-ChatGPT supplies a mechanism layout, checked parts and a shared adjustable CAD dimension. Xel searches within bounds, rebuilds candidate solids, measures their actual pivots and compares the resulting motion with the target. It checks the selected design against the original gauges with CadQuery and ParCAD, then runs the assembly and interference tests. Only the new assembly receives the adjusted parts. Export the **manufacturing ZIP from that assembly** for the final geometry. No additional AI subscription, paid API or external solver service is required.
+For a known four-bar loop, ChatGPT supplies checked parts and one to four adjustable CAD dimensions. Xel searches within bounds, rebuilds candidate solids, measures their actual pivots and compares the resulting motion with the target. It checks the selected design against the original gauges with CadQuery and ParCAD, then runs the assembly and interference tests. Only the new assembly receives the adjusted parts. Export the **manufacturing ZIP from that assembly** for the final geometry. No additional AI subscription, paid API or external solver service is required.
 
 <details>
 <summary>Set up a dimensional search</summary>
@@ -66,6 +110,7 @@ Use the custom assembly workflow below with a four-bar control. Give each affect
 }
 ```
 
+- To vary two to four dimensions together, replace the scalar `parameter`, `bounds` and `precision` fields with `"variables": [{"parameter":"spread","bounds":[-8,8],"precision":0.25},{"parameter":"armLen","bounds":[18,20],"precision":0.25}]`. Share each starting value across the affected parts. Xel samples the space with a Halton sequence and refines the best vector using joint and individual changes, up to 54 vectors.
 - `control` is the zero-based loop index. Specify bounds containing the initial value and a precision that divides the span into 2 to 10000 increments. Xel samples the span, then refines near the best feasible candidate. The search does not guarantee a global optimum.
 - `concurrent` lists four rotating connector members. The first two ride with input and output. The other two share the fixed reference line. At home, the moving axes must pass through the projected pivots. All four axes must be parallel. Xel derives the ideal output by making the two moving axes meet on the fixed line.
 - For a different application replace `concurrent` with `targets`, an ordered list of 3 to 64 [input, output] angle pairs spanning travel through zero. Xel interpolates these samples. Use only one objective.
@@ -409,7 +454,7 @@ The [CAD tool](native/cad.go) supports **preview** without saving, **build** to 
 
 ## Try the panel and printer workflow
 
-Update the private **Xel 3D Studio** plugin in ChatGPT Desktop on Windows if offered. Start a fresh local chat with Xel selected. Ask it to create a **600 × 400 × 8 mm panel with four 8 mm holes, 20 mm inset, PLA, a rectangular 220 × 220 × 250 mm bed, a 5 mm margin per side and a 5 mm piece gap**. Keep the model flat. Check for **0.21.0** in **About**. This public repository does not grant access to the private plugin.
+Update the private **Xel 3D Studio** plugin in ChatGPT Desktop on Windows if offered. Start a fresh local chat with Xel selected. Ask it to create a **600 × 400 × 8 mm panel with four 8 mm holes, 20 mm inset, PLA, a rectangular 220 × 220 × 250 mm bed, a 5 mm margin per side and a 5 mm piece gap**. Keep the model flat. Check for **0.22.0** in **About**. This public repository does not grant access to the private plugin.
 
 | Tab | What to do |
 |---|---|
@@ -542,6 +587,23 @@ These layouts are controlled examples. The plugin records the material and load 
 - Each full-size design revision can have a local plate job. The plugin publishes checksummed checkpoints using hard links on the local filesystem. Use a project location supporting hard links, such as a local NTFS volume. Reopening verifies geometry identity and placements. A stale panel cannot replace a newer checkpoint. Keep the entire Designs directory when backing up mixed jobs.
 
 ## Verification
+
+### Run 18
+
+[Windows test run](https://github.com/ManethonSega/Xel-3D-Studio/actions/runs/52547105953) · [Tested code](https://github.com/ManethonSega/Xel-3D-Studio/tree/99ad4789b093267e9a60ff34113c725dde1b765f)
+
+| Output goal | Graphs evaluated | Moving bars | Fixed pivots | Coordinates fitted | Poses | Peak / allowed error | Parts / plates |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Straight-line guide | 47 | 5 | 2 | 6 | 201 | 0.275 / 0.50 mm | 11 / 1 |
+| Rising transfer | 47 | 7 | 3 | 10 | 193 | 0.191 / 1.00 mm | 15 / 2 |
+
+All eight Windows jobs passed. The interface tests ran packaged Xel with Edge in a simulated ChatGPT host. They checked the two different layouts, every sampled link length and input angle, the target knots, motion controls, reset, a narrow panel, save and reopen, STEP and 3MF exports, and refusal to save an infeasible one-bar request. Both selected designs have one degree of freedom. Xel checked coaxial engagement and collisions along sampled insertion and motion paths. Only selected layouts received the full CAD checks.
+
+**Independent export check.** All 50 individual STEP parts reopened as valid solids and matched the three assembled models. The five 3MF plates contained every part once. A separate calculation sampled the two paths at 0.025° intervals (3,922 poses). The peak errors agreed with Xel to three decimal places. Solid intersection checks at three additional positions per path found no overlap.
+
+**Coast 130.** Starting with the existing steering layout, Xel evaluated 37 pairs of dimensions. Spread changed from 0 to 6.0 mm and arm length from 18.5 to 19.0 mm. Peak angular error over −20° to +22° fell from 1.823° to 0.029° against a 0.12° limit. This test reuses the car geometry. The two path tests start without part definitions.
+
+These tests exclude signed-in Desktop tab behavior, printed fit, friction, strength and contact between samples. Windows executable SHA-256 for 0.22.0 is `60c03adf631426e391b9b1dc446526aa0456ebb73ef4c05588bb7a435768edf8`.
 
 ### Run 17
 
@@ -1159,6 +1221,10 @@ Version 0.20.0 adds measured planar constraints, nested transforms, collision-li
 ### Run 17. Fit geometry to a motion goal
 
 Version 0.21.0 adds common-axis and arbitrary angle targets, CAD dimension search and an interactive linkage view. [Windows acceptance](#run-17) includes both steering versions of Coast 130.
+
+### Run 18. Generate layouts and optimize multiple dimensions
+
+Version 0.22.0 adds planar linkage generation from motion goals, simultaneous CAD dimension fitting and an interactive path comparison. [Windows acceptance](#run-18) covers two generated layouts and Coast 130.
 
 ### Later. Deliver a reproducible build package
 
