@@ -5,13 +5,13 @@
 
 # Xel 3D Studio
 
-**Mechanical Design · Version 0.20.0 · ChatGPT Desktop on Windows x64**
+**Mechanical Design · Version 0.21.0 · ChatGPT Desktop on Windows x64**
 
 Design at full size, check fit, estimate component stress and deflection, reinforce a part, split a model and arrange compatible pieces on multiple plates. CAD computation, files and project history stay on the PC. Xel requires **no additional AI subscription or API key**, CAD installation, external viewer or Xel cloud server. ChatGPT's ordinary plan limits still apply.
 
 ## Start or continue a design
 
-Select Xel in a fresh ChatGPT Desktop chat on Windows. Check for **0.20.0** in **About**. Opening Xel resumes the most recently viewed or saved local design. On a new PC, **Projects** offers **New design**, **Import model**, **Open design** and **Printer & material**. Click **Projects** to see up to three recent designs. **Calibration** opens the plate tool only when requested.
+Select Xel in a fresh ChatGPT Desktop chat on Windows. Check for **0.21.0** in **About**. Opening Xel resumes the most recently viewed or saved local design. On a new PC, **Projects** offers **New design**, **Import model**, **Open design** and **Printer & material**. Click **Projects** to see up to three recent designs. **Calibration** opens the plate tool only when requested.
 
 ### Watch a build
 
@@ -29,6 +29,49 @@ For a new design request, Xel asks ChatGPT to open one workspace at the start. T
 ![The saved car in Studio with wheel controls and access to the build log](docs/screenshots/Live-result.png)
 
 ChatGPT controls native tabs. Xel can reuse a connected panel, but it cannot close old tabs or guarantee how Desktop will display a tool response. [Windows test coverage and limits](#run-14) · [Recent projects](docs/screenshots/Workspace-projects.png)
+
+## Design a linkage for a motion target
+
+> Start with parallel steering. Adjust the steering arms and tie bar together so the inner wheel turns farther than the outer wheel in either direction. Preserve the axle mounts and keep the doors, wheels and lift-off roof functional. Show the error and first contact in each direction.
+
+In **Test → Motion**, move the steering slider. The input is the first carrier angle. **Output** is the other carrier angle solved from the CAD geometry. **Target** is the ideal angle. The graph plots how far the output differs from the input, which makes the small angle difference visible. The solid curve follows the linkage and the dashed curve shows the goal.
+
+![Coast 130 with the left carrier at 22 degrees and the right carrier at 20.16 degrees in Windows](docs/screenshots/Synthesis-Coast.png)
+
+Use **View linkage** for a plan view with the body and canopy hidden. Select **Full assembly** to put them back at the same steering position. Move the doors, canopy and wheels individually, or choose **Reset position**. The design search panel lists the original error, chosen dimension and final fit.
+
+![Isolated steering arms, tie bar and carriers at the opposite steering angle](docs/screenshots/Synthesis-Linkage.png)
+
+[Windows acceptance and limits](#run-17) · [Generic dimension search](native/synthesis.py) · [Coast test inputs](tests/fixtures/concurrence.json)
+
+### How the design search works
+
+ChatGPT supplies a mechanism layout, checked parts and a shared adjustable CAD dimension. Xel searches within bounds, rebuilds candidate solids, measures their actual pivots and compares the resulting motion with the target. It checks the selected design against the original gauges with CadQuery and ParCAD, then runs the assembly and interference tests. Only the new assembly receives the adjusted parts. Export the **manufacturing ZIP from that assembly** for the final geometry. No additional AI subscription, paid API or external solver service is required.
+
+<details>
+<summary>Set up a dimensional search</summary>
+
+Use the custom assembly workflow below with a four-bar control. Give each affected CadQuery source the same named parameter and starting value. Express the mating features with that parameter. Leave the fixed source gauges in place. Add a top-level `synthesis` field to the assembly request.
+
+```json
+{
+  "synthesis": {
+    "control": 0,
+    "parameter": "spread",
+    "bounds": [-8, 8],
+    "precision": 0.05,
+    "tolerance": 0.12,
+    "concurrent": ["FrontL", "FrontR", "RearL", "RearR"]
+  }
+}
+```
+
+- `control` is the zero-based loop index. Specify bounds containing the initial value and a precision that divides the span into 2 to 10000 increments. Xel samples the span, then refines near the best feasible candidate. The search does not guarantee a global optimum.
+- `concurrent` lists four rotating connector members. The first two ride with input and output. The other two share the fixed reference line. At home, the moving axes must pass through the projected pivots. All four axes must be parallel. Xel derives the ideal output by making the two moving axes meet on the fixed line.
+- For a different application replace `concurrent` with `targets`, an ordered list of 3 to 64 [input, output] angle pairs spanning travel through zero. Xel interpolates these samples. Use only one objective.
+- `tolerance` caps peak output error in degrees. The search scores the required interval. Xel checks the collision-limited travel again before saving. If the final design fails a gauge, insertion, clearance or error check, revise the source constraints. Candidate history and the measured curve are in `Report.json` under `evaluation.design`.
+
+</details>
 
 ## Test coupled motion
 
@@ -366,7 +409,7 @@ The [CAD tool](native/cad.go) supports **preview** without saving, **build** to 
 
 ## Try the panel and printer workflow
 
-Update the private **Xel 3D Studio** plugin in ChatGPT Desktop on Windows if offered. Start a fresh local chat with Xel selected. Ask it to create a **600 × 400 × 8 mm panel with four 8 mm holes, 20 mm inset, PLA, a rectangular 220 × 220 × 250 mm bed, a 5 mm margin per side and a 5 mm piece gap**. Keep the model flat. Check for **0.20.0** in **About**. This public repository does not grant access to the private plugin.
+Update the private **Xel 3D Studio** plugin in ChatGPT Desktop on Windows if offered. Start a fresh local chat with Xel selected. Ask it to create a **600 × 400 × 8 mm panel with four 8 mm holes, 20 mm inset, PLA, a rectangular 220 × 220 × 250 mm bed, a 5 mm margin per side and a 5 mm piece gap**. Keep the model flat. Check for **0.21.0** in **About**. This public repository does not grant access to the private plugin.
 
 | Tab | What to do |
 |---|---|
@@ -499,6 +542,36 @@ These layouts are controlled examples. The plugin records the material and load 
 - Each full-size design revision can have a local plate job. The plugin publishes checksummed checkpoints using hard links on the local filesystem. Use a project location supporting hard links, such as a local NTFS volume. Reopening verifies geometry identity and placements. A stale panel cannot replace a newer checkpoint. Keep the entire Designs directory when backing up mixed jobs.
 
 ## Verification
+
+### Run 17
+
+[Windows run 52539333020](https://github.com/ManethonSega/Xel-3D-Studio/actions/runs/52539333020) · [Tested code](https://github.com/ManethonSega/Xel-3D-Studio/commit/d4eefeafeac4a4c31491ca73dc47e64550afa858) · [Coast acceptance test](tests/synthesis_check.py) · [Alternate targets and rejection tests](tests/synthesis_test.py)
+
+All seven Windows jobs passed. The original parallel-steering Coast 130 remains a separate regression test. The new test starts with zero arm spread. The fixture specifies adjustable geometry and acceptance criteria. The production search has no vehicle names, predetermined fit values or precomputed steering poses.
+
+**What Xel selected.** With 32 mm between steering pivots and 130 mm to the rear axle, the search evaluated 21 values. One candidate could not complete the motion. The selected 6 mm outward offset per arm changed the tie-bar hole spacing from 32 to 44 mm. Because each wheel moves around its pivot, using the distance between the wheel centers at rest would give the wrong target for this layout.
+
+| Coast 130 test | Windows result |
+| --- | --- |
+| Peak output error on the same required interval | 1.823° with parallel steering, 0.029° after fitting |
+| Full working travel | 0.035° peak and 0.018° RMS error across 88 positions, with a 0.12° limit |
+| Left turn at working limit | Inner 23.00°, outer 20.99° |
+| Right turn at working limit | Inner 22.41°, outer 20.50° |
+| First sampled contact | Tie bar against body at −22° and +24.5° input. Xel applied a 1.5° margin |
+| Static checks | 24 parts, 276 pairs, six snap retainers and six sleeves |
+| Moving checks | 3,007 states including 1,080 synchronized poses, 1,152 independent wheel samples and 252 combinations |
+| Other functions | Both doors reach 80°, canopy lifts 48 mm and all four wheels rotate through 360° |
+| Manufacturing | Assembled STEP, 24 individual STEP solids and two 3MF plates, 2 pieces on one and 22 on the other |
+
+![Windows assembly with both doors open, canopy raised and steering engaged](docs/screenshots/Synthesis-Assembly.png)
+
+The Windows test independently reconstructed the displaced wheel axes at every reported steering position. A separate audit remeasured the cylinders in the exported STEP parts and solved the constant tie-bar length at 871 positions spaced 0.05° apart. The peak output error rounded to 0.035°. Open CASCADE reopened every STEP solid. Strict lib3mf and a placement check confirmed that every part appears once, with at least 5 mm of plate border and spacing.
+
+The numerical suite also varied reference distance on a linkage in another plane, fitted an unrelated input/output curve and rejected invalid targets and incompatible axes. Reproduce the Windows tests using the [workflow](.github/workflows/run0.yml), `python tests/synthesis_test.py` and `python tests/view.py --synthesis` after building.
+
+**Limits.** The numerical fit assumes rigid, centered joints. The CAD model has 0.32 mm radial gaps at its pivots. Printed play, alignment and friction can dominate the small angular residual. Sampled checks cannot exclude contact between samples. The Windows executable and Edge ran in a simulated chat host. Physical printing and a signed-in Desktop session were outside this test. Xel adjusts one shared dimension on an existing graph. It does not invent a new linkage topology.
+
+Windows executable SHA-256 for 0.21.0 is `a86139b8fcd72bdc90471463d863d61313c7f2e049037ea4f86823cd4239eb98`.
 
 ### Run 16
 
@@ -992,7 +1065,8 @@ The runs proceed in order. Each finishes with one integrated demonstration, a sh
 | 14 | Live progress and geometry in one workspace | 13 |
 | 15 | Load-aware connectors and joint controls | 8, 11, 14 |
 | 16 | Coupled motion and travel verification | 8, 14, 15 |
-| Later | Drawings, packaging and physical qualification | 6 through 16 |
+| 17 | Dimension search for motion targets and steering | 6, 15, 16 |
+| Later | Drawings, packaging and physical qualification | 6 through 17 |
 
 ### Run 0. Prove the desktop workflow and cost boundary
 
@@ -1081,6 +1155,10 @@ Version 0.19.0 adds parametric snap retainers, direct bores, replaceable hubs, k
 ### Run 16. Solve coupled motion
 
 Version 0.20.0 adds measured planar constraints, nested transforms, collision-limited motion and independent sliders in **Test → Motion**. [Windows acceptance](#run-16) uses Coast 130 and a separate unequal linkage.
+
+### Run 17. Fit geometry to a motion goal
+
+Version 0.21.0 adds common-axis and arbitrary angle targets, CAD dimension search and an interactive linkage view. [Windows acceptance](#run-17) includes both steering versions of Coast 130.
 
 ### Later. Deliver a reproducible build package
 
