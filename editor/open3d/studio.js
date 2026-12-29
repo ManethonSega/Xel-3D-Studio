@@ -1885,7 +1885,7 @@ export function studio(document, data, host) {
     if (k === 'skOp') sketch.op = v;
   });
   document.addEventListener('keydown', (e) => {
-    if ($('dialog').open || e.target.matches('input,textarea,select,button')) return;
+    if ($('dialog').open || e.target.matches('input,textarea,select,option,optgroup,button')) return;
     if (e.key === 'Escape') {
       mode = 'pointer';
       if (sketch) sketch.points = [];

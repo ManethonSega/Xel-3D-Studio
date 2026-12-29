@@ -152,7 +152,8 @@ async function recording(m, data) {
 function surface(container, play) {
   const shadow = container.attachShadow({ mode: 'open' });
   const style = document.createElement('style');
-  style.textContent = play ? replayStyle : studioStyle;
+  // Shadow roots cannot inherit the document's option selectors.
+  style.textContent = (play ? replayStyle : studioStyle) + '\n' + document.getElementById('xelMenus').textContent;
   const page = document.createElement('div');
   page.className = 'page';
   page.innerHTML = play ? replayPage : studioPage;

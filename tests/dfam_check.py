@@ -8,6 +8,7 @@ import os
 
 import lib3mf
 from playwright.sync_api import expect
+from menu_check import check_menus
 from assembly_check import invoke, asset, OUT, setup
 
 
@@ -131,6 +132,9 @@ def exercise(page, ui, initial, server, saved):
         assert m["mechanism"]["passed"]
         expect(loc("#version")).to_have_text("R1")
         act("tab:try")
+        if case == "car":
+            act("trial:stress")
+            check_menus(page, ui)
         act("trial:dfam")
         expect(loc("#dfSpan")).to_have_value("30")
         expect(loc("#dfAdapt")).not_to_be_checked()

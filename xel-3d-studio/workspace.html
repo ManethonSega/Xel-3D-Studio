@@ -58,9 +58,50 @@ select{font:inherit;background:white;color:inherit;padding:7px;border:1px solid 
 #recentCards strong,#recentCards small{padding:0 15px;display:block;text-overflow:ellipsis;white-space:nowrap;overflow:hidden}
 #recentCards small,#welcome{font-weight:400;color:#516973;margin-top:5px}
 #welcome{margin-top:20px}
+</style>
+<style id="xelMenus">
+/* Pair the ink and paper even when the host uses a dark native popup. */
+select, select option, select optgroup {
+  color-scheme: only light;
+  color: #192e2d;
+  background-color: #fff;
+}
+select option:checked { color: white; background-color: #15665f; }
+select option:disabled { color: #556765; background-color: #f4f6f5; }
+/* Keep the browser's real select, with an in-page picker where supported. */
+@supports (appearance: base-select) and selector(select::picker(select)) {
+  .field select, .field select::picker(select) { appearance: base-select; }
+  .field select { align-items: center; border-radius: 0; }
+  .field select::picker(select) {
+    color: #192e2d;
+    background: white;
+    border: 1px solid #879c98;
+    border-radius: 7px;
+    box-shadow: 0 4px 16px #132f3026;
+    padding: 4px;
+    max-height: min(50dvh, 360px);
+    max-width: calc(100vw - 24px);
+    min-width: min(164px, calc(100vw - 24px));
+    overflow: auto;
+  }
+  .field select option {
+    font: 13px/1.4 var(--font);
+    padding: 6px 9px;
+    border-radius: 4px;
+    overflow-wrap: anywhere;
+    white-space: normal;
+  }
+  .field select option:enabled:not(:checked):is(:hover, :focus) { color: #142e38; background-color: #d7efea; }
+  .field select option:focus-visible { outline: 2px solid #15665f; outline-offset: -2px; }
+}
+@media (forced-colors: active) {
+  select, select option, select optgroup { color-scheme: light dark; color: CanvasText; background-color: Canvas; }
+  select option:checked, .field select option:enabled:is(:hover, :focus) { color: HighlightText; background-color: Highlight; }
+  select option:disabled { color: GrayText; background-color: Canvas; }
+}
 </style></head>
 <body><main id="root">
-<header><div class="brand"><span data-xel-mark></span><b data-xel-name></b></div><small>LOCAL &nbsp; / &nbsp; 0.16.0</small>
+<header><div class="brand"><span data-xel-mark></span><b data-xel-name></b></div><small>LOCAL &nbsp; / &nbsp; 0.16.1</small>
 <div class="row" id="workspaceSwitch"><button data-about>About</button><button id="designMode">Design</button><button id="homeMode">Projects</button><button id="plateMode" title="Printer calibration and STEP test plates">Calibration</button></div></header>
 <section id="landing">
 <div class="intro"><small>LOCAL WORKSPACE</small><h1>Your projects</h1>
@@ -304,7 +345,7 @@ window.addEventListener('message',e=>{
  if(m.method==='ui/notifications/host-context-changed')insets(m.params);
  if(m.method==='ui/resource-teardown'){clearTimeout(timer);window.stopXel?.();parent.postMessage({jsonrpc:'2.0',id:m.id,result:{}},'*')}
 });
-rpc('ui/initialize',{protocolVersion:'2026-01-26',appInfo:{name:'xel-3d-studio',version:'0.16.0'},appCapabilities:{availableDisplayModes:['inline','fullscreen']}})
+rpc('ui/initialize',{protocolVersion:'2026-01-26',appInfo:{name:'xel-3d-studio',version:'0.16.1'},appCapabilities:{availableDisplayModes:['inline','fullscreen']}})
 .then(r=>{
  caps=r.hostCapabilities||{};insets(r.hostContext);ready=true;
  const desktop=r.hostInfo?.version?.match(/^(\d+)\.(\d+)\.(\d+)/);

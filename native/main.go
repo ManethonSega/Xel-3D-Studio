@@ -20,9 +20,9 @@ import (
 
 type M = map[string]any
 
-const uri = "ui://xel-3d-studio/workspace-v160.html"
+const uri = "ui://xel-3d-studio/workspace-v161.html"
 const mime = "text/html;profile=mcp-app"
-const version = "0.16.0"
+const version = "0.16.1"
 
 var template, view string
 var size = []int{80, 50, 6}

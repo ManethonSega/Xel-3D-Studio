@@ -77,7 +77,7 @@ jobs:
           python tests/geometry.py
       - uses: actions/upload-artifact@v4
         with:
-          name: Xel-3D-Studio-0.16.0
+          name: Xel-3D-Studio-0.16.1
           path: build/xel-3d-studio.zip
 
   print-trials:
