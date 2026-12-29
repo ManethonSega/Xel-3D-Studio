@@ -5,9 +5,21 @@
 
 # Xel 3D Studio
 
-**Mechanical Design · Version 0.15.0 · ChatGPT Desktop on Windows x64**
+**Mechanical Design · Version 0.16.0 · ChatGPT Desktop on Windows x64**
 
 Design at full size, check fit, estimate component stress and deflection, reinforce a part, split a model and arrange compatible pieces on multiple plates. CAD computation, files and project history stay on the PC. Xel requires **no additional AI subscription or API key**, CAD installation, external viewer or Xel cloud server. ChatGPT's ordinary plan limits still apply.
+
+## Start or continue a design
+
+Select Xel in a fresh ChatGPT Desktop chat on Windows. Check for **0.16.0** in the header. Opening Xel resumes the most recently viewed or saved local design. On a new PC, **Projects** offers **New design**, **Import model**, **Open design** and **Printer & material**. Click **Projects** to see up to three recent designs. **Calibration** opens the plate tool only when requested.
+
+![Projects showing three saved models and the Continue last design button](docs/screenshots/Workspace-projects.png)
+
+Try asking Xel to do several steps in one request.
+
+> Make an axle guide with an 8 mm circular through-hole. Check the bore, rebuild if necessary, then show the final design.
+
+Xel keeps calculations in the background. When ChatGPT supplies a live workspace identifier, Xel sends the finished revision to that panel. Without one it requests one final view. Save a draft before switching projects. A pending result will not replace an unsaved edit. ChatGPT controls the actual tabs, including any left open by an older version. [See exactly what was tested on Windows](#run-13).
 
 ## Find your way around Xel
 
@@ -15,7 +27,7 @@ Design at full size, check fit, estimate component stress and deflection, reinfo
 |---|---|
 | **Design → Open Studio** | Inspect the current model in the interactive 3D workspace. |
 | **[Test → Mechanism](#try-the-winch-and-camera-iris)** | Compare gear modes or turn an iris by dragging its outer ring. |
-| **[Test → DfAM](#reduce-supports-before-printing)** | Reshape a part for printing, compare support and filament, then download the checked plates. |
+| **[Test → DfAM](#reduce-supports-before-printing)** | Check the original geometry, compare optional changes and download the checked plates. |
 | **Test → Structure** | Apply a load to a checked CAD solid or one assembly component. Compare stress, deflection and the first positive buckling mode. |
 | **Automatic reinforcement** | Compare permitted sizes against a saved study. Save the best qualifying change as a new revision. |
 | **Print feedback** | Attach an observation, measured deviation and optional image to the printed revision. |
@@ -27,7 +39,7 @@ The same Xel mark identifies the plugin, calibration panel, design workspace, St
 
 ## Try the winch and camera iris
 
-In the Windows plugin choose **Design → File → New design**. If the file panel is already open, go straight to **New design**. From the 3D view, use **Home** first. Select **Two-speed planetary winch** or **Ring-operated iris**, then **Create**. Xel opens **Test → Mechanism** for both. The first run downloads the local CAD and slicing engines. Version 0.15.0 adds Shapely to the pinned CAD environment, so an earlier installation may need to download the engine set again. No additional AI subscription, account or API key is required.
+In the Windows plugin choose **Projects → New design**. If the file panel is already open, go straight to **New design**. From the 3D view, use **Home** first. Select **Two-speed planetary winch** or **Ring-operated iris**, then **Create**. Xel opens **Test → Mechanism** for both. The first run downloads the local CAD and slicing engines. Version 0.15.0 adds Shapely to the pinned CAD environment, so an earlier installation may need to download the engine set again. No additional AI subscription, account or API key is required.
 
 ### Two-speed planetary winch
 
@@ -70,10 +82,14 @@ Open the latest revision of a speedster, a self-centering vise or a checked sing
 
 > Prepare my self-centering vise for printing. Compare support volume and total filament against the original. Keep both jaws synchronized, check the exported threads and show me any remaining bridge warnings.
 
-1. Choose a layer height, first-layer compensation and the longest unsupported bridge you have tested on your printer. Xel reads nozzle diameter and overhang angle from the printer profile. The 22 mm bridge default is an example, not a measured printer capability.
-2. On the vise or car, choose **Slice & save revision**. Xel rebuilds the geometry, checks the mechanism, then slices the previous and proposed plates with the same settings. If the comparison passes, the new revision opens with the results. The old one stays accessible.
+1. Choose a layer height, first-layer compensation and the longest unsupported bridge you have tested on your printer. Xel reads the printer profile. When limits are unknown, the comparison starts at **30 mm** for bridges anchored at both ends and **45° from vertical** for overhangs. These are starting values. A successful 30 mm bridge says little about a one-sided ledge. Set the limits separately for the chosen material.
+2. On the vise or car, leave geometry changes unchecked to keep the original dimensions. Enable changes only if you accept a revised body or matched thread set. Choose **Slice & save revision**. Xel rebuilds the geometry, checks the mechanism, then slices the previous and proposed plates with the same settings. If the comparison passes, the new revision opens with the results. The old one stays accessible.
 3. On a single solid, choose **Compare slices**. **Allow a bonded cut** adds two-piece alternatives to the comparison. The CAD revision stays intact. The optional cut produces flat faces that need adhesive. It does not design or qualify a structural joint.
 4. Choose **Manufacturing ZIP** in the DfAM panel. Review the STEP geometry, STL meshes, 3MF plates, `Report.json` and `Xel.ini`. The 3MFs contain geometry. The INI records comparison settings. Use a matching printer and material profile before manufacturing. No G-code leaves the trial and Xel sends nothing to a printer.
+
+![Speedster printing options with round openings, 30 mm bridge span, 45 degree overhang and body changes disabled](docs/screenshots/DfAM-defaults.png)
+
+The next two examples explicitly allow geometry changes. The car example requests a shorter 22 mm bridge. Check the remaining supports and warnings even when the percentage reduction is large.
 
 ![Xel compares support for the speedster and displays the bridge span, bearing checks and warnings](docs/screenshots/DfAM-car.png)
 
@@ -83,11 +99,11 @@ Open the latest revision of a speedster, a self-centering vise or a checked sing
 
 | Feature | How Xel uses it |
 |---|---|
-| 1. Horizontal holes | Choose teardrop or diamond roofs on the car. Both keep the circular clearance envelope. CadQuery recipes can cut either shape using `printHole`. |
-| 2. Chamfers and slopes | The car gains chamfered sides, sloped bumpers and a roof that lies flat on the plate. |
-| 3. Bridge limits | Xel changes the chassis and wheel widths while retaining overall width. It rejects car limits below 18 mm. `printArch` limits the flat top of an opening by adding sloped shoulders. |
-| 4. Printable threads | Xel adjusts the screw and both jaw profiles together. It checks engagement, clearance, opposite leads and flank angles on the exported mesh. Replace the three parts as a set. |
-| 5. Reinforcement | The car uses angled window braces and a centre pillar. A recipe can add a `printGusset` rib, with rise checked against the permitted angle. Use **Structure** to reassess changed parts under load. |
+| 1. Horizontal holes | Axle bores stay circular. Only decorative wheel openings offer teardrop and diamond alternatives. For a custom CadQuery cut use `printHole("round", radius, length)` and declare a `bore` check for each functional hole. |
+| 2. Chamfers and slopes | Optional body changes give the car chamfered sides, sloped bumpers and a roof that lies flat on the plate. |
+| 3. Bridge limits | If the car needs a shorter bridge, Xel stops unless body changes are enabled. With permission it can adjust chassis and wheel widths while retaining overall width, down to an 18 mm span. `printArch` limits the flat top of an opening by adding sloped shoulders. |
+| 4. Printable threads | By default Xel keeps the threads and flags steep flanks. If requested, it adjusts the screw and both jaw profiles together. It checks engagement, clearance, opposite leads and flank angles on the exported mesh. Replace the three parts as a set. |
+| 5. Reinforcement | The adapted car uses angled window braces and a centre pillar. A recipe can add a `printGusset` rib, with rise checked against the permitted angle. Use **Structure** to reassess changed parts under load. |
 | 6. Moving clearances | Both axle sweeps and axial retention are checked. The wheels stay grouped with the chassis. Xel checks generated support paths for intrusion into the bearings. |
 | 7. Elephant foot | The slicer compensates the first layer by the chosen amount. Changing this setting leaves the STEP dimensions intact. |
 | 8. Orientation | Xel scores eligible axis-aligned rotations for contact, overhangs, height, load direction and finish. The load axis discourages tension across layers. The finish face discourages bed contact. Threaded parts and the captive car have restricted orientations. |
@@ -138,7 +154,7 @@ In a fresh Windows chat with Xel selected, try either request.
 
 To create it from the panel, select **File → New design → Print-in-place car → Create**. New cars use the [toy speedster](native/car.py) with a rounded cabin, side windows, a short hood, raised lamps, a smiling grille and recessed wheel rims. Studio colours help distinguish details. The print group contains a chassis and two captive axles, each with a fixed pair of wheels. Xel checks each full rotation by swept volume and checks axial capture in both directions. The nominal envelope is **90.8 × 41.6 × 29.74 mm**. Existing classic cars keep their shape. The export retains the Rover filename.
 
-Use **Export → Manufacturing ZIP**. Keep the grouped `Plates/Print-in-place.3mf` or combined `STL/Rover.stl` roof down at 100%. Do not auto-arrange the shells. Check the 25.6 mm axle bridges on the original (22 mm in the default DfAM revision) in the slicer and keep supports and brim out of the 0.70 mm radial and 0.80 mm side gaps. The entire group must fit one plate. Verify free motion after cooling. This prototype has no physical print, durability or child safety qualification.
+Use **Export → Manufacturing ZIP**. Keep the grouped `Plates/Print-in-place.3mf` or combined `STL/Rover.stl` roof down at 100%. Do not auto-arrange the shells. Check the 25.6 mm axle bridges on the original (22 mm in the optional adapted example) in the slicer and keep supports and brim out of the 0.70 mm radial and 0.80 mm side gaps. The entire group must fit one plate. Verify free motion after cooling. This prototype has no physical print, durability or child safety qualification.
 
 ## Build and test a self-centering vise
 
@@ -224,7 +240,7 @@ The [CAD tool](native/cad.go) supports **preview** without saving, **build** to 
 
 ## Try the panel and printer workflow
 
-Update the private **Xel 3D Studio** plugin in ChatGPT Desktop on Windows if offered. Start a fresh local chat with Xel selected. Ask it to create a **600 × 400 × 8 mm panel with four 8 mm holes, 20 mm inset, PLA, a rectangular 220 × 220 × 250 mm bed, a 5 mm margin per side and a 5 mm piece gap**. Keep the model flat. Check for **0.9.0** at the top of the panel. This public repository does not grant access to the private plugin.
+Update the private **Xel 3D Studio** plugin in ChatGPT Desktop on Windows if offered. Start a fresh local chat with Xel selected. Ask it to create a **600 × 400 × 8 mm panel with four 8 mm holes, 20 mm inset, PLA, a rectangular 220 × 220 × 250 mm bed, a 5 mm margin per side and a 5 mm piece gap**. Keep the model flat. Check for **0.16.0** at the top of the panel. This public repository does not grant access to the private plugin.
 
 | Tab | What to do |
 |---|---|
@@ -282,10 +298,12 @@ Choose a model, open **Prepare**, then expand **Printer & material**. No printer
 
 1. Under **Advanced printer settings**, configure reservations and exclusions. For a circular bed, enter the diameter in X and height in Z. Enter excluded rectangles as **X Y width depth**, measured from the top left of the bed frame in mm. Separate rectangles with semicolons. The nozzle is used for wall screening. The gap between pieces is stored for packing.
 2. Choose **As designed**, **Flat** or **All six axis orders**. The first locks XYZ. Flat also tests YXZ. The last choice allows an edge to face down. Brim and support reservations add space on both XY sides. A raft consumes Z height.
-3. Choose or type a material family, optional grade and any known density, shrink or overhang limit. Change the family before entering properties. Unspecified values remain unknown. A per-piece override such as `S1=PETG; S2=PLA` is separate from the default stock. Use `whole` for the intact part. A different material does not inherit the default grade's properties.
+3. Choose or type a material family, optional grade and any known density, shrink, overhang or bridge limit. Save tested values with the printer preset. DfAM accepts a 3 to 80 mm bridge limit and a 30° to 60° angle from vertical. Check both again when changing material. Change the family before entering properties. Unspecified values remain unknown. A per-piece override such as `S1=PETG; S2=PLA` is separate from the default stock. Use `whole` for the intact part. A different material does not inherit the default grade's properties.
 4. Choose **Check whole part** for a preview. **Save changes** stores a revision. Under **Printer presets**, **Save reusable setup** creates a named local copy. **List setups** and **Load settings** copy it into a draft. Saving a project change leaves the reusable setup untouched.
 
 **What the result means.** The check tries orthogonal bounding boxes and translated placements around exclusion zones. For a circular bed every envelope corner must fit. An irregular body or a diagonal placement might fit even when the box fails. The map shows the first passing option or the first rejected orientation. The screen samples inward wall spans and flags downward triangles above the entered overhang angle. The two-nozzle wall warning and the 45° fallback angle are screening assumptions. They do not certify printability. The support reservation is an input, not a generated support toolpath. Material properties are recorded without rescaling geometry. A setup change invalidates prior study keys. No strength result is inferred.
+
+![Separate overhang angle and bridge span in Advanced printer settings](docs/screenshots/Workspace-printer.png)
 
 ## Try the camera holder
 
@@ -295,7 +313,7 @@ Choose a model, open **Prepare**, then expand **Printer & material**. No printer
 4. Choose **R1** under **Compare and restore**. Compare the earlier model and dimensions, then choose **Restore as new**. R4 should match R1 while R2 and R3 stay available.
 5. Drag to rotate and scroll to zoom. Click a face to select it. For an axis-aligned face, **Edit width**, **Edit depth** or **Edit height** focuses the corresponding overall dimension. Move **Explode** to inspect separate bodies. Choose a section plane and move its slider to see inside. The full STL in **Export** always uses the assembled, unclipped saved design.
 
-If Xel opens on the calibration plate, choose **Design**. Entering Design creates no files. Choose **File** then **New design** to create a self-centering vise, camera holder, panel or box. A chat request can also supply an ordered polygon for extrusion. Use **File** then **Open design** to return to a saved project. Save drafts before refreshing, switching projects or closing the panel.
+Choose **Projects** then **New design** to create a self-centering vise, camera holder, panel or box. A chat request can also supply an ordered polygon for extrusion. Use **File** then **Open design** to return to a saved project. Save drafts before refreshing, switching projects or closing the panel.
 
 ## Other design workflows
 
@@ -321,9 +339,9 @@ Model files are limited to 8 MiB and 250,000 triangles, with up to 1,024 bodies.
 
 ## Calibration plates and STEP export
 
-1. Select Xel with `@` and ask “Open a two-hole plate with 8 mm holes, PETG and the right hole as the load surface.” Or open Xel from the sidebar and use **Layout**, **Load surface** and **Material**. The orange ring identifies the bore wall assigned to the load. The dashed line marks the seam.
+1. Select Xel with `@` and ask “Open a two-hole plate with 8 mm holes, PETG and the right hole as the load surface.” Or choose **Calibration** and use **Layout**, **Load surface** and **Material**. The orange ring identifies the bore wall assigned to the load. The dashed line marks the seam.
 2. Enter a project name. After the build finishes, select **Save revision**. Change the hole diameter to **12 mm**, select **Rebuild** and save again. Save before switching projects or closing the panel. Rebuilding alone leaves the change in memory.
-3. Close the panel, reopen Xel and choose **Open**. Pick the project, select **R1** and **Open revision**. Check the diameter, right-hand assignment and PETG. Choose **Restore as new** to create **R3**. R2 stays available.
+3. Close the panel, reopen Xel and choose **Calibration → Open**. Pick the project, select **R1** and **Open revision**. Check the diameter, right-hand assignment and PETG. Choose **Restore as new** to create **R3**. R2 stays available.
 4. For STEP export choose **Full plate**, **Left section** or **Right section** and select **Download STEP**. Use **Reopen STEP** with the unchanged full plate file for the displayed revision. Section downloads are separate solids.
 
 **Controls.** Drag up for a more edge-on view or down for a view from above. Drag horizontally to turn the plate. The arrow keys follow the same directions when the model has focus. **Top** and **Isometric** reset the view. While building, try **Pause**, **Resume** or **Cancel**. A static image cannot demonstrate these controls.
@@ -339,6 +357,8 @@ These layouts are controlled examples. The plugin records the material and load 
 
 ## Storage and recovery
 
+- A local `last-view` marker records project recency. Opening a design does not create a revision. Xel resumes a saved design, so save edits before closing the panel. Existing projects keep their geometry when the plugin updates.
+
 - Xel stores structural reports in `Designs/studies` and result fields in `Designs/assets` under the project store. Keep both when backing up. A report references the project ID, revision, STEP hash and field hash. An old study can be viewed on its original revision. Only the current revision accepts a new solve.
 
 - Xel stores the versioned engine cache under `%LOCALAPPDATA%\Xel 3D Studio\Engines`. Generated revisions retain the recipe, parameters, checks, trial history and a reference to the checked STEP. The engine cache is separate from project backups.
@@ -351,6 +371,31 @@ These layouts are controlled examples. The plugin records the material and load 
 - Each full-size design revision can have a local plate job. The plugin publishes checksummed checkpoints using hard links on the local filesystem. Use a project location supporting hard links, such as a local NTFS volume. Reopening verifies geometry identity and placements. A stale panel cannot replace a newer checkpoint. Keep the entire Designs directory when backing up mixed jobs.
 
 ## Verification
+
+### Run 13
+
+[Source](https://github.com/ManethonSega/Xel-3D-Studio/commit/6bdece4f29de537dab6edaf037aaf9f5ef8481dd) · [Windows tests](https://github.com/ManethonSega/Xel-3D-Studio/actions/runs/52428682697) · [Workspace](tests/workspace_check.py) · [Geometry preservation](tests/preservation.py) · [Print comparisons](tests/dfam_check.py) · [Printer profiles](tests/print_check.py)
+
+| Requirement | Evidence and scope |
+|---|---|
+| 1. Preserve functional holes | Xel accepted a horizontal Ø8 mm circular STEP bore and rejected both pointed substitutes. A later edit with only a width check still retained the bore check. |
+| 2. Make relief optional | Both captive axles keep round bearings. Pointed wheel decoration is optional. A custom CAD part needs declared bore checks. Xel cannot infer every mating surface from a mesh. |
+| 3. Separate printer limits | The printer preset stores bridge span in mm independently of the angle from vertical. The original 25.6 mm axle bridge passed the 30 mm span check. A 22 mm limit stopped the unchanged build. |
+| 4. Allow necessary support | Xel saved the original mechanisms with support warnings. The car passed a 360° sweep with zero generated support paths in the bearing regions. Optional adaptation reduced support from 3,719 to 871 mm³ in the comparison. |
+| 5. Keep intermediate work quiet | Only `open_studio` among 17 registered tools declares a display. Two creates and 20 reads returned data without display requests. |
+| 6. Reuse a live workspace | Two Xel processes delivered a revision to the intended panel. Another panel received nothing. An active draft survived an incoming update. The identifier persisted through 19 split updates and 7 plate updates in Windows Edge. |
+| 7. Start without a sample | A clean profile showed Projects. Only explicit calibration opened the plate and built the STEP. |
+| 8. Restore the last design | Reopening after a process restart returned to the last viewed design. The recent list showed three projects and fit a 355 px viewport. |
+| 9. Verify Windows tab behavior | Windows Edge kept one page and one embedded Xel frame in the test host. The signed-in ChatGPT Desktop tab count still needs a live check. |
+| 10. Recheck existing mechanisms | All three car and nine vise component volumes were preserved by default. Xel exercised 113 vise openings, two planetary transmission builds and two iris builds. |
+
+**Release check.** All three Windows jobs passed. The private 0.16.0 release was downloaded again and all 14 files matched the prepared package, with manifests compared as parsed JSON. The Projects and printer screenshots show the packaged interface in local Chromium. The DfAM screenshots came from the Windows run.
+
+**Windows scope.** The workflow runs the packaged Windows executable, checks plugin discovery and drives the real workspace in an instrumented Edge host. It cannot certify how ChatGPT Desktop manages native tabs. To reproduce the remaining check, start a fresh Desktop chat with 0.16.0, open Xel, ask for a design and two revisions in the same chat and compare the Xel tab count before and after each request. Check that the last saved project returns on reopening. The expected count with live panel context is one. The plugin cannot close earlier tabs. No physical prints were tested.
+
+**Test models.** The car is Xel's built-in speedster. In a separate local test, Xel generated three successive revisions with teardrop, diamond and round decorative wheel openings. Reopening each Chassis STEP in Open CASCADE confirmed two cylindrical Ø7.9 mm axle bores at X = ±27 mm. All three slices reported zero support paths in the bearing regions. No existing user car file was changed. A long slicer extrusion may include supported infill, so inspect flagged paths separately from the measured axle span.
+
+Windows executable SHA-256 for 0.16.0 is `e6a4bb998965382cd533adf83ebc6f346b7397b2499d53aa7441f8e1a29a67ed`.
 
 ### Run 12
 
@@ -707,7 +752,8 @@ The runs proceed in order. Each finishes with one integrated demonstration, a sh
 | 10 | Automatic reinforcement, joint fit, packing and print feedback | 6 through 9 |
 | 11 | Print-aware geometry, orientation, support reduction and real slicer verification | 6 through 10 |
 | 12 | Planetary drives and ring-operated irises | 6 through 11 |
-| Later | Drawings, packaging and physical qualification | 6 through 12 |
+| 13 | Preserve functional geometry and reuse the active workspace | 6 through 12 |
+| Later | Drawings, packaging and physical qualification | 6 through 13 |
 
 ### Run 0. Prove the desktop workflow and cost boundary
 
@@ -780,6 +826,10 @@ Implemented in 0.14.0. [Run 11 verification](#run-11) compares support material 
 ### Run 12. Design and test geared drives and manual apertures
 
 Implemented in 0.15.0. [Run 12 verification](#run-12) covers a two-speed planetary winch, a manual camera iris and two alternative builds. The tests request functions and dimensions. Xel selects a feasible train, sizes the components, checks movement and prepares the print plates.
+
+### Run 13. Preserve functional geometry and reuse the workspace
+
+Version 0.16.0 separates printer limits from design intent, makes reshaping optional and resumes local projects. [Run 13 verification](#run-13) distinguishes Windows plugin testing from the remaining live Desktop check.
 
 ### Later. Deliver a reproducible build package
 
