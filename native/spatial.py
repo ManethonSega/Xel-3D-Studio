@@ -381,52 +381,57 @@ def build(q, c, rows, zero, gears):
 
     w, d, h = q["envelope"]
     centers = np.array(c["centers"])
-    base = (
-        at([0, 0, 0])
-        .box(w, d, 4, centered=(False, False, False))
-        .edges("|Z")
-        .fillet(5)
-        .edges(">Z")
-        .chamfer(0.65)
-    )
-    for p in centers:
-        base = base.union(at(p + Z * 3.9).circle(4.5).extrude(0.5)).union(
-            at(p + Z * 4.2).circle(2.5).extrude(9)
+    if "cam" in c:
+        from camdrive import mount
+
+        mount(q, c, rows, zero, gears, add, at, stud, loc, assembly, joints, sequence)
+    else:
+        base = (
+            at([0, 0, 0])
+            .box(w, d, 4, centered=(False, False, False))
+            .edges("|Z")
+            .fillet(5)
+            .edges(">Z")
+            .chamfer(0.65)
         )
-    for x, y in product([7, w - 7], [7, d - 7]):
-        if min(np.linalg.norm(centers[:, :2] - [x, y], axis=1)) > 9:
-            base = base.cut(at([x, y, -1]).circle(2.1).extrude(6))
-    add("Base", base, "#334956")
-    for j, (g, p) in enumerate(zip(gears, centers)):
-        body = cq.Solid.extrudeLinear(
-            g.wire(), [cq.Wire.makeCircle(2.8, (0, 0, 0), (0, 0, 1))], (0, 0, 5.5)
-        )
-        s = cq.Workplane("XY").newObject([body.translate(tuple(p + 4.5 * Z))])
-        for k, output in enumerate(c["links"]):
-            if output["shaft"] == j:
-                s = stud(s, rows[k][0][zero], 14.1)
-        if j == 0 and j not in c["ports"]:
-            # Recessed finger holes drive the input without adding a tall handle.
-            for a in np.arange(3) * math.tau / 3:
-                center = p + 0.59 * g.r * np.array([math.cos(a), math.sin(a), 0])
-                s = s.cut(at(center + 4 * Z).circle(3.35).extrude(7))
-        name = f"Gear{j + 1}"
-        add(name, s, ["#ef8232", "#159186", "#5484b7", "#9877be"][j], ["wheel", j])
-        assembly.append(([name], Z, 25.0))
-        joints.append(dict(kind="revolute", parts=["Base", name], pivot=p.tolist(), gap=0.3))
+        for p in centers:
+            base = base.union(at(p + Z * 3.9).circle(4.5).extrude(0.5)).union(
+                at(p + Z * 4.2).circle(2.5).extrude(9)
+            )
+        for x, y in product([7, w - 7], [7, d - 7]):
+            if min(np.linalg.norm(centers[:, :2] - [x, y], axis=1)) > 9:
+                base = base.cut(at([x, y, -1]).circle(2.1).extrude(6))
+        add("Base", base, "#334956")
+        for j, (g, p) in enumerate(zip(gears, centers)):
+            body = cq.Solid.extrudeLinear(
+                g.wire(), [cq.Wire.makeCircle(2.8, (0, 0, 0), (0, 0, 1))], (0, 0, 5.5)
+            )
+            s = cq.Workplane("XY").newObject([body.translate(tuple(p + 4.5 * Z))])
+            for k, output in enumerate(c["links"]):
+                if output["shaft"] == j:
+                    s = stud(s, rows[k][0][zero], 14.1)
+            if j == 0 and j not in c["ports"]:
+                # Recessed finger holes drive the input without adding a tall handle.
+                for a in np.arange(3) * math.tau / 3:
+                    center = p + 0.59 * g.r * np.array([math.cos(a), math.sin(a), 0])
+                    s = s.cut(at(center + 4 * Z).circle(3.35).extrude(7))
+            name = f"Gear{j + 1}"
+            add(name, s, ["#ef8232", "#159186", "#5484b7", "#9877be"][j], ["wheel", j])
+            assembly.append(([name], Z, 25.0))
+            joints.append(dict(kind="revolute", parts=["Base", name], pivot=p.tolist(), gap=0.3))
+            sequence.append(
+                f"Lower {name} ({g.z} teeth) on the post at X {p[0]:.2f}, Y {p[1]:.2f}. Align the tooth center nearest +X at {math.degrees(g.phase):.3f} degrees counterclockwise from +X."
+            )
+            cap = f"Cap{j + 1}"
+            add(
+                cap,
+                at(p + 10.4 * Z).circle(4.45).circle(2.65).extrude(2.8).edges(">Z").chamfer(0.28),
+                "#e9dcc0",
+            )
+            assembly.append(([cap], Z, 12.0))
         sequence.append(
-            f"Lower {name} ({g.z} teeth) on the post at X {p[0]:.2f}, Y {p[1]:.2f}. Align the tooth center nearest +X at {math.degrees(g.phase):.3f} degrees counterclockwise from +X."
+            "Align all gear studs to the starting coordinates below. Bond each cap flush with its post tip, leaving 0.4 mm above the gear."
         )
-        cap = f"Cap{j + 1}"
-        add(
-            cap,
-            at(p + 10.4 * Z).circle(4.45).circle(2.65).extrude(2.8).edges(">Z").chamfer(0.28),
-            "#e9dcc0",
-        )
-        assembly.append(([cap], Z, 12.0))
-    sequence.append(
-        "Align all gear studs to the starting coordinates below. Bond each cap flush with its post tip, leaving 0.4 mm above the gear."
-    )
     for j, (A, B, pos, target) in enumerate(rows):
         suffix = str(j + 1)
         u = np.array(c["links"][j]["axis"])
@@ -440,8 +445,18 @@ def build(q, c, rows, zero, gears):
             return cq.Workplane(cq.Plane(origin=tuple(p), xDir=tuple(u), normal=tuple(U[:, 2])))
 
         # Tilt the slot, then trim the sole to a horizontal bonding face.
-        guide = local(mid - 24.65 * U[:, 2]).box(length, 20, 60)
-        guide = guide.cut(at([0, 0, -45.84]).box(1000, 1000, 100))
+        if "cam" in c:
+            guide = local(mid - 1.325 * U[:, 2]).box(length, 20, 13.35)
+            feet = [
+                cq.Vector(*(mid - 7.9 * U[:, 2] + i * (length / 2 - 0.2) * u + j * 9.8 * U[:, 1]))
+                for i, j in [(-1, -1), (1, -1), (1, 1), (-1, 1)]
+            ]
+            guide = guide.union(
+                cq.Solid.extrudeLinear(cq.Wire.makePolygon(feet, close=True), [], (0, 0, -h))
+            )
+        else:
+            guide = local(mid - 24.65 * U[:, 2]).box(length, 20, 60)
+        guide = guide.cut(at([0, 0, -145.84]).box(1000, 1000, 300))
         guide = guide.cut(local(mid).box(length + 6, 10.64, 6.64))
         guide = guide.cut(local(mid + 6 * U[:, 2]).box(length + 6, 5.6, 8))
         add(lane, guide, "#648296")
@@ -498,16 +513,16 @@ def build(q, c, rows, zero, gears):
                 ["rod", j],
                 print_axes,
             )
-            assembly.append(([name], side * U[:, 1], 17.0))
+            assembly.append(([name], side * U[:, 1], 5.5 if "cam" in c else 17.0))
             names.append(name)
-        src = f"Gear{c['ports'][j] + 1}"
+        src = ("Rocker" if "cam" in c else "Gear") + str(c["ports"][j] + 1)
         for owner, p in [(src, x), (f"Slide{j + 1}", y)]:
             joints.append(dict(kind="spherical", parts=[owner, *names], pivot=p.tolist(), gap=0.32))
         sequence.append(
             f"Set the {src} ball to {np.round(x, 2).tolist()}. Close {' and '.join(names)} from the sides around both balls. Bond only the flat seam (0.11 mm adhesive gap). Let cure and check free motion."
         )
     sequence.append(
-        f"Turn Gear1 by hand within {q['paths'][0][0][0]} to {q['paths'][0][-1][0]} degrees relative to home. No physical stops. Inspect backlash and socket retention before use."
+        f"Turn {'Dial' if 'cam' in c else 'Gear1'} by hand within {q['paths'][0][0][0]} to {q['paths'][0][-1][0]} degrees relative to home. No physical stops. Inspect backlash and socket retention before use."
     )
     report = dict(
         joints=joints, sequence=sequence, colors=colors, driver={}, motions={}, corrections=[]
@@ -532,17 +547,34 @@ def verify(q, c, rows, t, parts, report, bindings, assembly):
         pairs.append(dict(pair=[a, b], overlap=float(v)))
     report["pairs"] = pairs
     report["mates"] = [m for m in features(parts) if m["kind"] == "coaxial"]
-    for j, p in enumerate(c["centers"]):
-        require(
-            any(
-                set(m["parts"]) == {"Base", f"Gear{j + 1}"}
-                and abs(m["gap"] - 0.3) < 1e-5
-                and m["engagement"] > 5.49
-                and np.linalg.norm(np.subtract(m["pivot"][:2], p[:2])) < 0.001
-                for m in report["mates"]
-            ),
-            "Check shaft engagement",
-        )
+    if "cam" in c:
+        for shaft, bearing in [
+            ("Base", "Crown"),
+            ("Base", "Cam"),
+            ("Tower", "Pinion"),
+            *[("Base", f"Rocker{i + 1}") for i in range(len(c["cam"]["groups"]))],
+        ]:
+            require(
+                any(
+                    set(m["parts"]) == {shaft, bearing}
+                    and 0.29 < m["gap"] < 0.33
+                    and m["engagement"] > 4.9
+                    for m in report["mates"]
+                ),
+                "Check journal " + bearing,
+            )
+    else:
+        for j, p in enumerate(c["centers"]):
+            require(
+                any(
+                    set(m["parts"]) == {"Base", f"Gear{j + 1}"}
+                    and abs(m["gap"] - 0.3) < 1e-5
+                    and m["engagement"] > 5.49
+                    and np.linalg.norm(np.subtract(m["pivot"][:2], p[:2])) < 0.001
+                    for m in report["mates"]
+                ),
+                "Check shaft engagement",
+            )
     sweep = Sweep({k: mesh_of(v) for k, v in parts.items()})
     fixed = ["Base"]
     live.emit("Checking access and assembly order")
@@ -554,6 +586,10 @@ def verify(q, c, rows, t, parts, report, bindings, assembly):
             )
             require(not hit, f"Blocked insertion at {hit}")
 
+    if "cam" in c:
+        from camdrive import insertion
+
+        insertion(c, insert, fixed)
     for names, direction, extent in assembly:
         if len(names) == 2:
             j = int(names[0][-1]) - 1
@@ -574,7 +610,12 @@ def verify(q, c, rows, t, parts, report, bindings, assembly):
     for l, a in enumerate(t):
         transforms = {}
         for k, (kind, j) in bindings.items():
-            if kind == "wheel":
+            if kind == "input":
+                m = turn(np.array(q["input"]), a, q["axis"])
+            elif kind == "rocker":
+                g = c["cam"]["groups"][j]
+                m = turn(np.array(g["pivot"]), g["angles"][l])
+            elif kind == "wheel":
                 m = turn(np.array(c["centers"][j]), a * c["rates"][j])
             else:
                 A, B, _, _ = rows[j]

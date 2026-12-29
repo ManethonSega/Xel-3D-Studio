@@ -12,10 +12,17 @@ export function spatialPose(e,value,M,V) {
   }
   const out=new Map();
   for(const [name,[kind,index]] of Object.entries(bindings)) {
-    if(kind==='wheel') {
+    if(kind==='input'||kind==='rocker') {
+      const cam=chosen.cam, shaft=kind==='input', c=e.controls[0];
+      const p=shaft?chosen.centers[0]:cam.groups[index].pivot;
+      const a=shaft?value:cam.groups[index].angles[Math.round((value-c.usable[0])/c.step)];
+      const axis=shaft?V(...cam.axis):V(0,0,1);
+      out.set(name,M().makeTranslation(...p).multiply(M().makeRotationAxis(axis,a*Math.PI/180))
+        .multiply(M().makeTranslation(...p.map(v=>-v))));
+    } else if(kind==='wheel') {
       const p=chosen.centers[index];
       out.set(name,M().makeTranslation(...p).multiply(M().makeRotationZ(value*chosen.rates[index]*Math.PI/180))
-        .multiply(M().makeTranslation(-p[0],-p[1],0)));
+        .multiply(M().makeTranslation(-p[0],-p[1],-p[2])));
     } else if(kind==='slide') {
       out.set(name,M().makeTranslation(...now[index].slice(3,6).map((v,j)=>v-home[index][j+3])));
     } else out.set(name,basis(now[index]).multiply(basis(home[index]).invert()));
@@ -31,7 +38,7 @@ export function spatialReadout(e,value) {
     const px=x=>10+260*x,py=v=>82-70*(v-lo)/span;
     const point=j=>c.frames.map((f,k)=>px(k/(c.frames.length-1))+','+py(f[i][j])).join(' ');
     const color=i?'#7753a4':'#176e68';
-    return '<div class="readout"><b>Slide '+(i+1)+' · Gear '+(chosen.links[i].shaft+1)+'</b><b id="slidePos'+i+'">'+row[6].toFixed(2)+' mm</b></div>'+
+    return '<div class="readout"><b>Slide '+(i+1)+(chosen.cam?' · Rocker ':' · Gear ')+(chosen.links[i].shaft+1)+'</b><b id="slidePos'+i+'">'+row[6].toFixed(2)+' mm</b></div>'+
       `<svg role="img" aria-label="Slide displacement versus input angle" viewBox="0 0 280 92" style="background:#eff5f5;border-radius:8px;display:block;width:100%">
         <path stroke="#b3c9c6" d="M10 ${py(0)} H270"/>
         <polyline fill="none" stroke="#f0aa53" stroke-width="5" points="${point(7)}"/>
@@ -42,15 +49,19 @@ export function spatialReadout(e,value) {
 }
 export function spatialPanel(e,value,{sub,btn,range,pair,items}) {
   const c=e.controls[0],{chosen,goal,meshes,alternatives,rejected}=e.spatial;
-  return sub('Spatial drive','<div class="readout"><label for="pose-0">Input rotation</label><b id="poseValue0">'+value+'°</b></div>'+
+  return sub(chosen.cam?'Bevel and cam drive':'Spatial drive','<div class="readout"><label for="pose-0">Input rotation</label><b id="poseValue0">'+value+'°</b></div>'+
     range('pose-0',value,c.usable[1],c.step,c.usable[0],c.label)+
     '<div class="between">'+btn('planView','','Top','small')+btn('sideView','','Side','small')+btn('home','','Isometric','small')+btn('poseReset','','Reset','small')+'</div>'+
-    '<p>Turn Gear 1 with the slider. Gold traces the target and the dot marks the calculated travel.</p><div id="outputs">'+spatialReadout(e,value)+'</div>')+
+    '<p>Turn the '+(chosen.cam?'dial':'input gear')+' with the slider. Gold traces the target and the dot marks the calculated travel.</p><div id="outputs">'+spatialReadout(e,value)+'</div>')+
     sub('Selected layout · #'+chosen.id,pair('Graphs evaluated',alternatives.length)+
-      pair('Gear teeth',chosen.teeth.join(' / '))+pair('Poses checked',e.samples)+pair('Peak error',chosen.peak.toFixed(3)+' mm')+
+      pair('Gear teeth',chosen.teeth.join(' / '))+pair('Poses checked',e.samples)+pair(chosen.cam?'Nominal error':'Peak error',chosen.peak.toFixed(3)+' mm')+
       pair('Allowed error',goal.error+' mm')+
+      (chosen.cam?pair('Cam tracks',chosen.cam.groups.length)+pair('Max shift to wall',chosen.cam.play.toFixed(3)+' mm')+
+        pair('Error at wall',chosen.cam.contactError.toFixed(3)+' mm')+
+        '<p>Nominal travel assumes a centered pin. The shift estimates groove play alone.</p>':'')+
       '<details><summary>Connections and checks</summary>'+items([
-        ...meshes.map(m=>'Gear '+(m.driver+1)+' to '+(m.driven+1)+' · contact ratio '+m.contactRatio.toFixed(2)),
+        ...(chosen.cam?chosen.cam.groups.map((g,i)=>'Track '+(i+1)+' · '+g.pressure.toFixed(1)+'° peak pressure angle · '+g.gap.toFixed(2)+' mm pin clearance'):[]),
+        ...meshes.map(m=>chosen.cam?m.checks+' bevel checks across one tooth pitch':'Gear '+(m.driver+1)+' to '+(m.driven+1)+' · contact ratio '+m.contactRatio.toFixed(2)),
         ...chosen.links.map((k,i)=>'Link '+(i+1)+' · '+k.length.toFixed(2)+' mm between balls'),
         e.pairSamples+' moving pair checks',e.insertionPairSamples+' insertion checks',
         ...rejected.map(k=>'#'+k.id+' · '+k.reason),

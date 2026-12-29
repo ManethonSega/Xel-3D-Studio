@@ -177,7 +177,12 @@ def run(q, auto):
     invented = q["kind"] == "invent"
     spatial_fit = invented and isinstance(q.get("goal"), dict) and "paths" in q["goal"]
     rotations = {}
-    if spatial_fit:
+    cam_fit = invented and isinstance(q.get("goal"), dict) and "axis" in q["goal"]
+    if cam_fit:
+        import camdrive
+
+        parts, report, rotations = camdrive.design(q["goal"], live)
+    elif spatial_fit:
         import spatial
 
         parts, report, rotations = spatial.design(q["goal"], live)
@@ -353,6 +358,8 @@ def run(q, auto):
         note += " " + report["connectorLimits"]
     if config:
         note += " Motion and complex insertion checks use sampled mesh surfaces. Check between samples and verify stop strength."
+    if cam_fit:
+        note += " Use only the marked input range. Nominal path error assumes a centered pin. The contact estimate isolates groove play and excludes gear backlash, joint clearance and print error. Test with low hand force."
     if spatial_fit:
         note += " Sampled spatial motion with ideal gear ratios and free ball joint roll. Bond the split shells, guide feet and caps as described. Test printed socket retention, friction, backlash and strength."
     elif invented:
