@@ -207,8 +207,8 @@ def run(q, auto):
 
         require(q["kind"] == "custom", "Coupled motion requires a custom assembly")
         validate_controls(config, {v["name"] for v in q["components"]})
-    normals.update(config.get("up", {}))
-    report.setdefault("colors", {}).update(config.get("colors", {}))
+        normals.update(config.get("up", {}))
+        report.setdefault("colors", {}).update(config.get("colors", {}))
     for k in ("STEP", "STL", "Plates"):
         Path(k).mkdir()
     tri = {}

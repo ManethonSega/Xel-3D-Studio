@@ -129,7 +129,7 @@ def exercise(page, ui, initial, server, saved):
 
     def run(v, case):
         m = v["structuredContent"]
-        assert m["mechanism"]["passed"]
+        assert m.get("mechanism", {}).get("passed"), str(m)[:550]
         expect(loc("#version")).to_have_text("R1")
         act("tab:try")
         if case == "car":
