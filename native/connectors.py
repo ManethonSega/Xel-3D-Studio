@@ -43,6 +43,9 @@ def profile(q):
         ),
         "Unknown connector option",
     )
+    for key in ("nozzle", "layer"):
+        if key in (q.get("process") or {}):
+            p.setdefault(key, q["process"][key])
     mat = p.setdefault("material", "PETG")
     require(mat in PRESETS, "Choose PLA, ABS, ASA, PETG or PA for connectors")
     require(
@@ -76,7 +79,9 @@ def loads(p, s):
 
 def mode(s, T):
     a = number(s.get("travel", 0), -360, 360, "travel in degrees")
-    require(not (a and T), "Specify rotation relative to the shaft OR torque transfer across this joint")
+    require(
+        not (a and T), "Specify rotation relative to the shaft OR torque transfer across this joint"
+    )
     return ("revolute" if abs(a) == 360 else "hinge" if a else "drive" if T else "fixed"), a
 
 
@@ -100,14 +105,18 @@ def evaluate(p, s, d, length, style, span):
     bend = 32 * V * span / (math.pi * (d * 0.73) ** 3)
     torsion = 16 * T / (math.pi * (d * 0.73) ** 3)
     cap = min(
-        S * area / 3, S * 2.0 * min(d * 0.37, 5) / 3, S * 2 * 2 * min(d * 0.37, 5) ** 2 / (6 * (r + 1))
+        S * area / 3,
+        S * 2.0 * min(d * 0.37, 5) / 3,
+        S * 2 * 2 * min(d * 0.37, 5) ** 2 / (6 * (r + 1)),
     )
     strain = force = 0
     if style == "snap":
         strain = 1.5 * t * stroke / length**2
         force = 2 * p["modulus"] * b * t**3 * stroke / (4 * length**3)
         cap = min(
-            2 * b * t * allow, 2 * b * h * allow, 2 * b * 1.8**2 * allow / (6 * (reach - rim + t / 2))
+            2 * b * t * allow,
+            2 * b * h * allow,
+            2 * b * 1.8**2 * allow / (6 * (reach - rim + t / 2)),
         )
         tau = max(tau, 1.5 * V / (2 * t * b))
         bend = max(bend, 6 * V * span / (2 * b * t * t))
@@ -160,7 +169,8 @@ def choose(p, s, total, span):
             d += 1
     viable = [v for v in trials if not v["rejected"]]
     require(
-        viable, "No viable connector. Increase stock or change material. " + str(trials[-1]["rejected"])
+        viable,
+        "No viable connector. Increase stock or change material. " + str(trials[-1]["rejected"]),
     )
     if pref == "ask" and len(viable) > 1:
         raise Choice(s, viable)
@@ -291,7 +301,11 @@ def coupon(v, p, a, b, space, rigid):
     outer = R + max(2.5, 5 * p["nozzle"]) + 0.7
     H = outer + g * 1.16 + 3
     components = dict(
-        Inlet=cyl(H, 0, a).cut(hexagon(outer + g * 1.16, -1, a + 2)),
+        Inlet=cyl(H, 0, a).cut(
+            cyl(R + g, -1, a + 2)
+            if v["bearing"] == "direct"
+            else hexagon(outer + g * 1.16, -1, a + 2)
+        ),
         Outlet=cyl(H, 0, b).cut(
             hexagon(outer + g * 1.16, -1, b - 1).fuse(cyl(R + g, -1, b + 2))
             if rigid
@@ -305,7 +319,8 @@ def travel_stop(parts, m, base, v, place, outer, a, space, g, p):
     # A follower on the member travels in a closed-ended sector of the base.
     angle = math.radians(v["travel"])
     require(
-        10 <= abs(v["travel"]) <= 320, "Use a stop range of 10 to 320 degrees or request full rotation"
+        10 <= abs(v["travel"]) <= 320,
+        "Use a stop range of 10 to 320 degrees or request full rotation",
     )
     pin_r = max(1.0, 2 * p["nozzle"])
     radius = outer + pin_r + 1.12
@@ -354,7 +369,7 @@ def links(parts, report, p):
             isinstance(s, dict)
             and set(s)
             <= set(
-                "base member origin axis grip travel torque shear pull preference diameter maxDiameter".split()
+                "base member origin axis grip travel torque shear pull preference bearing diameter maxDiameter".split()
             ),
             "Unknown mounting site field",
         )
@@ -387,11 +402,27 @@ def links(parts, report, p):
         g = p["gap"]
         outer = r + max(2.5, 5 * p["nozzle"]) + 0.7
         fixed = v["kind"] in ("fixed", "drive")
+        bearing = s.get("bearing", "auto")
+        require(bearing in ("auto", "sleeve", "direct"), "Unknown bearing choice")
+        require(not fixed or bearing != "direct", "A locked interface requires a keyed sleeve")
+        wall = max(1.2, 3 * p["nozzle"])
+        if bearing == "auto" and not fixed:
+            envelope = place(cyl(outer + g * 1.16 + wall, 0.01, a - 0.02))
+            bearing = "sleeve" if envelope.cut(parts[m]).Volume() < 1e-4 else "direct"
+        direct = bearing == "direct"
+        if direct:
+            outer = r + max(1.25, 2 * p["nozzle"])
+        v["bearing"] = "direct" if direct else "sleeve"
+        v["reason"] += (
+            ". Direct bore saves wall thickness" if direct else ". Replaceable keyed sleeve"
+        )
         name, hub, key = [f"{label}{i}" for label in ("Pin", "Bushing", "Keeper")]
-        require(not set((name, hub, key)) & parts.keys(), "Rename components reserved for the connector")
+        require(
+            not set((name, hub, key)) & parts.keys(), "Rename components reserved for the connector"
+        )
         # Require full local stock and support around the complete receiving holes.
         for k, z, h, R in (
-            (m, 0, a, outer + g * 1.16),
+            (m, 0, a, r + g if direct else outer + g * 1.16),
             (base, a + space, b, outer + g * 1.16 if fixed else r + g),
         ):
             test = place(cyl(R + max(1.2, 3 * p["nozzle"]), z + 0.01, h - 0.02))
@@ -399,7 +430,11 @@ def links(parts, report, p):
                 test.cut(parts[k]).Volume() < 1.0e-4,
                 "Missing stock, existing void or inadequate wall in " + k,
             )
-            tool = hexagon(R, z - 0.1, h + 0.2) if k == m or fixed else cyl(R, z - 0.1, h + 0.2)
+            tool = (
+                hexagon(R, z - 0.1, h + 0.2)
+                if (k == m and not direct) or fixed
+                else cyl(R, z - 0.1, h + 0.2)
+            )
             if fixed and k == base:
                 tool = hexagon(R, z - 0.1, h - 1.9).fuse(cyl(r + g, z - 0.1, h + 0.2))
             parts[k] = one(parts[k].cut(place(tool)), "Seat divides " + k)
@@ -418,18 +453,23 @@ def links(parts, report, p):
         clear(place(cyl(r + 0.025, 0, total)), parts, (), "Pin path blocked")
         # Sleeve insertion is a translation through an identically phased
         # through-hex. Inspect that swept prism, including the space between faces.
-        clear(
-            place(hexagon(outer, 0, (total - 2 if fixed else a) - g)),
-            parts,
-            (),
-            "Sleeve insertion obstructed",
-        )
-        barrel = hexagon(outer, g, (total - 2 if fixed else a) - 2 * g).cut(cyl(r + g, -1, total + 2))
-        parts[hub] = place(one(barrel, "Invalid bearing"))
+        if direct:
+            hub = m
+        else:
+            clear(
+                place(hexagon(outer, 0, (total - 2 if fixed else a) - g)),
+                parts,
+                (),
+                "Sleeve insertion obstructed",
+            )
+            barrel = hexagon(outer, g, (total - 2 if fixed else a) - 2 * g).cut(
+                cyl(r + g, -1, total + 2)
+            )
+            parts[hub] = place(one(barrel, "Invalid bearing"))
+            normals[hub] = s["axis"]
         stud, latch = pin(v, p, total, outer + 0.7)
         parts[name] = place(stud)
         normals[name] = orient_name(normal)
-        normals[hub] = s["axis"]
         if v["kind"] == "revolute":
             normals[m] = s["axis"]
         if latch:
@@ -465,12 +505,15 @@ def links(parts, report, p):
         if p["coupon"] and not any(
             x["diameter"] == v["diameter"]
             and x["style"] == v["style"]
+            and x["bearing"] == v["bearing"]
             and x["grip"] == s["grip"]
             and x["kind"] == v["kind"]
             for x in rows
         ):
             samples = coupon(v, p, a, b, space, fixed)
-            samples.update(Pin=stud.rotate((0, 0, 0), (1, 0, 0), 90), Sleeve=barrel)
+            samples["Pin"] = stud.rotate((0, 0, 0), (1, 0, 0), 90)
+            if not direct:
+                samples["Sleeve"] = barrel
             if latch:
                 samples["Key"] = latch
             for label, obj in samples.items():
@@ -484,7 +527,8 @@ def links(parts, report, p):
         )
         report["sequence"].extend(
             [
-                f"Seat {hub} in {m} with the hex aligned. Line up {base} and {m} with {space:g} mm separation.",
+                ("" if direct else f"Seat {hub} in {m} with the hex aligned. ")
+                + f"Line up {base} and {m} with {space:g} mm separation.",
                 f"Push {name} along {s['axis']} through {hub} and {base}. "
                 + (
                     f"Slide {key} through the end slot. Check it cannot drift in service."
@@ -537,8 +581,10 @@ def links(parts, report, p):
                     origin = np.array(site["origin"])
                     vec = np.array(AXES[site["axis"]])
                     group = {}
-                    for k in (v["parts"][1], v["hub"]):
-                        obj = parts[k].rotate(tuple(origin), tuple(origin + vec), float(u * v["travel"]))
+                    for k in dict.fromkeys((v["parts"][1], v["hub"])):
+                        obj = parts[k].rotate(
+                            tuple(origin), tuple(origin + vec), float(u * v["travel"])
+                        )
                         bounds = limits(obj)
                         for n, (other, bb) in previous.items():
                             if box_hit(bounds, bb):
@@ -551,7 +597,12 @@ def links(parts, report, p):
             report["simultaneousPoses"] = steps
         span = max(travel_set)
         report["driver"] = dict(
-            label="Joint travel", span=span, unit="°", initial=0, seconds=6, loop=min(travel_set) == 360
+            label="Joint travel",
+            span=span,
+            unit="°",
+            initial=0,
+            seconds=6,
+            loop=min(travel_set) == 360,
         )
     report["connections"] = rows
     return normals, extras
@@ -561,7 +612,9 @@ def ports(parts, report, p, records):
     """Existing shafts advertise end faces or captured bearing surfaces.
     Use the original load path. A transverse key lies outside the working length."""
     require(not p.get("sites"), "Use explicit sites with checked custom components only")
-    require(p["preference"] != "snap", "Existing load path needs a solid shaft. Choose auto or solid.")
+    require(
+        p["preference"] != "snap", "Existing load path needs a solid shaft. Choose auto or solid."
+    )
     require(not p["coupon"], "Use coupon with a generated mounting site")
     rows = []
     for rec in records:
@@ -610,7 +663,8 @@ def ports(parts, report, p, records):
         T = max(T, rec.get("requiredTorque", 0))
         data = evaluate(p, dict(pull=F, shear=V, torque=T), 2 * r, 0, "solid", rec["length"] / 2)
         require(
-            not data["rejected"], "Load exceeds intact shaft estimate. Increase the shaft or reduce load"
+            not data["rejected"],
+            "Load exceeds intact shaft estimate. Increase the shaft or reduce load",
         )
         # A drive is geometrically keyed only if an off-phase insertion hits material.
         driver = parts[rec["driver"]]
@@ -621,11 +675,11 @@ def ports(parts, report, p, records):
         name = "Retainer" + str(len(rows) + 1)
         reach = rec["mouth"] + 2
         slot, bar = keeper(r, 2 * g + 0.3, reach, g)
-        new = one(
-            parts[shaft].fuse(place(cyl(r, -0.2, 5.6))).cut(place(slot)).clean(), "Cannot extend shaft"
+        extension = place(cyl(r, -0.2, 5.6))
+        clear(extension, parts, {shaft}, "Shaft extension blocked")
+        parts[shaft] = one(
+            parts[shaft].fuse(extension).cut(place(slot)).clean(), "Cannot extend shaft"
         )
-        parts[shaft] = new
-        clear(new, {seat: parts[seat]}, (), "Shaft extension blocked")
         clear(place(bar), parts, (), "Keeper insertion blocked")
         require(not no_hit(place(bar.translate((0, 0, -1.7))), parts[seat]), "Keeper misses drive")
         w = min(r * 0.74, 5)
@@ -637,6 +691,10 @@ def ports(parts, report, p, records):
         )
         # Full circular sweep about the common axis. The keep-out includes the pull tab.
         clear(place(cyl(reach + 3, 2 * g + 0.3, 2)), parts, {shaft}, "Keeper rotation blocked")
+        report["pairs"].extend(
+            dict(pair=[k, name], method="key slot and insertion" if k == shaft else "key sweep")
+            for k in parts
+        )
         parts[name] = place(bar)
         report.setdefault("colors", {})[name] = "#df7935"
         report.setdefault("orient", {})[name] = rec["axis"]
@@ -678,5 +736,5 @@ def finish(report, p):
     if p["coupon"]:
         report["sequence"].insert(
             0,
-            "Print the Test pieces first. Stack inlet and outlet with the specified gap, insert the sleeve and pin, then check play, retention and release.",
+            "Print the Test pieces first. Stack inlet and outlet with the specified gap, insert the sleeve if included, then the pin, then check play, retention and release.",
         )

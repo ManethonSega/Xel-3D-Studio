@@ -233,10 +233,11 @@ export async function openStudio(m, parts, split, mode, api) {
       data.report.version = 'R' + m.revision;
       await api.show(m);
     },
-    async reconnect(index,preference,coupon) {
+    async reconnect(index,preference,coupon,bearing) {
       check(m.revision===m.base && !split && !m.pins?.length, 'Open the latest unmarked revision first');
       const connections = structuredClone(m.mechanism.spec.connections);
       connections.sites[index].preference=preference;
+      connections.sites[index].bearing=bearing;
       connections.coupon=coupon;
       let next=(await call('assembly',{action:'correct',...head(),connections})).structuredContent;
       while(next.ready===false) next=(await call('assembly',{action:'status',job:next.job})).structuredContent;

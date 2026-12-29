@@ -77,7 +77,13 @@ part = lug.union(plate)""",
     )
     panel.update(offset=[0, 0, 22.6])
     site = dict(
-        base="Post", member="Door", origin=[0, 0, 30.6], axis="-Z", grip=[8, 0.6, 22], travel=90, shear=1
+        base="Post",
+        member="Door",
+        origin=[0, 0, 30.6],
+        axis="-Z",
+        grip=[8, 0.6, 22],
+        travel=90,
+        shear=1,
     )
     return dict(
         title="Removable door",
@@ -128,6 +134,8 @@ def checks(server, q, label):
     m = data["mechanism"]
     rows = m["connections"]
     assert rows and all(c["axialTest"] for c in rows)
+    n = len(m["components"])
+    assert len(m["pairs"]) == n * (n - 1) // 2
     b = b"".join(asset(server, k) for k in m["archive"])
     assert hashlib.sha256(b).hexdigest() == m["archiveHash"]
     with zipfile.ZipFile(io.BytesIO(b)) as archive:
@@ -223,18 +231,51 @@ def exercise(page, ui, initial, server, saved):
     assert "torque" in trial(dict(torque=50))["reason"]
     assert "stock" in trial(dict(origin=[7, 0, 30.6]))["reason"]
     assert "No viable" in trial(dict(pull=4000))["reason"]
+    compact = deepcopy(d)
+    rotor = part(server, "Roller", 'part = cq.Workplane("XY").circle(7).extrude(8)', 8)
+    compact["components"][1] = dict(rotor, offset=[0, 0, 22.6])
+    compact["connections"]["sites"][0].update(member="Roller", travel=360)
+    compact["connections"]["coupon"] = True
+    compact["title"] = "Compact bearing"
+    res = invoke(server, action="correct", **compact)["structuredContent"]
+    assert res.get("saved"), str(res)[:400]
+    small = res["mechanism"]
+    assert small["connections"][0]["bearing"] == "direct" and len(small["components"]) == 3
+    assert len(small["coupons"]) == 3 and small["connections"][0]["poses"] == 25
+    print("PASS small bearing selected direct bore and included a matching coupon", flush=True)
+    blocked = deepcopy(compact)
+    blocked["components"].append(dict(rotor, name="Cover", offset=[0, 0, 45]))
+    denied = invoke(server, action="correct", **blocked)["structuredContent"]
+    assert not denied.get("saved") and "Blocked head approach" in denied["reason"], str(denied)[
+        :400
+    ]
+    print("PASS obstructed access rejected", flush=True)
+    locked = deepcopy(d)
+    locked["connections"]["sites"][0].update(travel=0, torque=20, shear=22)
+    result = invoke(server, action="correct", **locked)["structuredContent"]
+    assert result.get("saved"), str(result)[:400]
+    lock = result["mechanism"]["connections"][0]
+    assert (
+        lock["kind"] == "drive"
+        and lock["style"] == "solid"
+        and lock["diameter"] == 9
+        and lock["attempts"][0]["rejected"]
+    )
+    print("PASS same mounting faces converted to torque drive, pin grew to 9 mm", flush=True)
     resp = checks(server, d, "door")
     m = view("door", resp)
     assert m["connections"][0]["stopTests"] == 2
     loc("#travel").fill("90")
     expect(loc("#angle")).to_contain_text("90")
     loc("#jointStyle").select_option("solid")
+    loc("#jointBearing").select_option("direct")
     act("jointRebuild")
     expect(loc("#version")).to_have_text("R2")
-    edited = server.call("design_model", action="open", project=resp["structuredContent"]["project"])[
-        "structuredContent"
-    ]
+    edited = server.call(
+        "design_model", action="open", project=resp["structuredContent"]["project"]
+    )["structuredContent"]
     assert edited["mechanism"]["connections"][0]["style"] == "solid"
+    assert edited["mechanism"]["connections"][0]["bearing"] == "direct"
     print("PASS preference, UI recheck, new revision and independent wheel selection", flush=True)
     m = view("bracket", checks(server, bracket(server), "bracket"))
     row = m["connections"][0]
@@ -251,7 +292,9 @@ def exercise(page, ui, initial, server, saved):
         )
         m = view("gearbox", checks(server, g, "gearbox"))
         assert (
-            m["connections"][0]["torsionMPa"] > 0 and m["collisionTests"] and m["fabrication"]["plates"]
+            m["connections"][0]["torsionMPa"] > 0
+            and m["collisionTests"]
+            and m["fabrication"]["plates"]
         )
         act("trial:drive")
         loc("#travel").fill("360")
@@ -260,7 +303,10 @@ def exercise(page, ui, initial, server, saved):
         loc("#travel").fill("360")
         expect(loc("#outputNow")).to_have_text("1.00")
         iris = dict(
-            kind="iris", blades=8, aperture=32, connections=dict(material="PETG", pull=0.3, shear=0.2)
+            kind="iris",
+            blades=8,
+            aperture=32,
+            connections=dict(material="PETG", pull=0.3, shear=0.2),
         )
         m = view("iris", checks(server, iris, "iris"))
         assert len(m["connections"]) == 8 and m["collisionTests"] and m["iris"]["closedMM2"] < 0.01
@@ -270,6 +316,8 @@ def exercise(page, ui, initial, server, saved):
         act("mechanics:shut")
         expect(loc("#apertureNow")).to_contain_text("0.0 mm")
     m = view("vise", checks(server, dict(kind="vise", connections=dict(torque=200)), "vise"))
-    assert m["poses"] == 113 and len(m["components"]) == 10 and m["connections"][0]["style"] == "solid"
+    assert (
+        m["poses"] == 113 and len(m["components"]) == 10 and m["connections"][0]["style"] == "solid"
+    )
     assert len(page.context.pages) == 1 and len(page.frames) == 2
     print("PASS connection acceptance in one workspace", flush=True)

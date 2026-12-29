@@ -1018,6 +1018,7 @@ export function studio(document, data, host) {
     return sub('Connections',
       selectField('jointIndex','Joint',rows.map((row,i)=>[i,row.parts.join(' / ')]),jointIndex) +
       '<div class="jointBadge">' + esc(j.retention) + '</div><p>' + esc(j.reason) + '</p>' +
+      (j.bearing ? pair('Seat', j.bearing==='direct'?'Direct bore':'Keyed sleeve') : '') +
       measurement('Diameter','diameter','mm') + measurement('Fit allowance','clearance','mm') +
       measurement('Travel','travel','°') + measurement('Checked poses','poses','') +
       measurement('Stops checked','stopTests','') + measurement('Stop play','stopPlayDeg','°') +
@@ -1034,6 +1035,8 @@ export function studio(document, data, host) {
       (custom && r.editable ? sub('Change this joint',
         selectField('jointStyle','Retention',[['auto','Automatic'],['snap','Split snap'],['solid','Solid + key']],
           a.spec.connections.sites[jointIndex].preference || (p.preference==='ask'?'auto':p.preference)) +
+        (j.travel ? selectField('jointBearing','Bearing',[['auto','Automatic'],['direct','Direct bore'],['sleeve','Keyed sleeve']],
+          a.spec.connections.sites[jointIndex].bearing || 'auto') : '') +
         selectField('jointCoupon','Fit coupon',[[0,'Skip'],[1,'Include']],+!!p.coupon) +
         '<p>Recheck all joints and save a new revision. The coupon setting applies to the whole assembly.</p>' +
         '<div class="actions">'+btn('jointRebuild','','Rebuild and check','solid')+'</div>') : '');
@@ -1763,7 +1766,7 @@ export function studio(document, data, host) {
         const style=$('jointStyle').value, coupon=$('jointCoupon').value==='1';
         perform(async()=>{
           toast('Checking the joint and rebuilding the assembly…',180000);
-          await host.reconnect(jointIndex,style,coupon);
+          await host.reconnect(jointIndex,style,coupon,$("jointBearing")?.value || "auto");
         });
         return;
       }

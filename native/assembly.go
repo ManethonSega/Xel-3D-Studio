@@ -24,7 +24,7 @@ func assemblySchema() M {
 	preference := M{"type": "string", "enum": []string{"auto", "ask", "solid", "snap"}}
 	site := M{"type": "object", "additionalProperties": false, "required": []string{"base", "member", "origin", "axis", "grip", "travel"}, "properties": M{
 		"base": str, "member": str, "origin": vec(3), "axis": props["insert"], "grip": vec(3), "travel": num,
-		"preference": preference, "shear": num, "pull": num, "torque": num, "diameter": num, "maxDiameter": num}}
+		"bearing": M{"type": "string", "enum": []string{"auto", "direct", "sleeve"}}, "preference": preference, "shear": num, "pull": num, "torque": num, "diameter": num, "maxDiameter": num}}
 	return M{
 		"connections": M{"type": "object", "additionalProperties": false, "properties": M{
 			"preference": preference, "material": M{"type": "string", "enum": []string{"PLA", "PETG", "ABS", "PA", "ASA"}},
