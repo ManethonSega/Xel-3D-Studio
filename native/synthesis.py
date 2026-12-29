@@ -119,13 +119,60 @@ def search(score, lo, hi, resolution):
     return x
 
 
+def vector_search(score, bounds, start):
+    """Bounded joint pattern search with a space-filling initial population."""
+    from scipy.stats import qmc
+
+    low, high, step = np.array(bounds, float).T
+    counts = np.rint((high - low) / step).astype(int)
+    require(
+        np.all((counts >= 2) & (counts <= 10000))
+        and np.allclose(low + counts * step, high, atol=1e-7, rtol=0),
+        "Bounds must span 2 to 10000 increments",
+    )
+
+    def value(x):
+        return tuple(float(v) for v in np.round(low + np.clip(np.rint(x), 0, counts) * step, 10))
+
+    trials = {start: score(start)}
+
+    def probe(x):
+        v = value(x)
+        if v not in trials and len(trials) < 54:
+            trials[v] = score(v)
+
+    probe(counts / 2)
+    for x in qmc.Halton(len(start), scramble=False).random(12):
+        probe(x * counts)
+    jump = np.maximum(1, counts // 4)
+    for _ in range(10):
+        best = min(trials, key=trials.get)
+        mid = (np.array(best) - low) / step
+        for direction in [np.ones(len(start)), *np.eye(len(start))]:
+            for sign in (-1, 1):
+                probe(mid + direction * sign * jump)
+        if len(trials) >= 54 or (max(jump) == 1 and min(trials, key=trials.get) == best):
+            break
+        jump = np.maximum(1, jump // 2)
+    return min(trials, key=trials.get)
+
+
 def optimize(q):
     import cad
     import live
     from mechanics import features
 
     spec = q["synthesis"]
-    key = spec["parameter"]
+    multi = "variables" in spec
+    fields = spec["variables"] if multi else [spec]
+    require(
+        not multi
+        or (2 <= len(fields) <= 4 and not {"parameter", "bounds", "precision"}.intersection(spec)),
+        "Use two to four variables or one scalar dimension",
+    )
+    keys = [v["parameter"] for v in fields]
+    require(len(set(keys)) == len(keys), "Parameter names must differ")
+    bounds = []
     ci = spec["control"]
     validate(q["kinematics"], {v["name"] for v in q["components"]})
     controls = q["kinematics"]["controls"]
@@ -134,19 +181,21 @@ def optimize(q):
         "Select a measured loop",
     )
     ctrl = controls[ci]
-    lo, hi = spec["bounds"]
-    step = spec["precision"]
     tol = spec["tolerance"]
-    require(
-        all(finite(x) for x in [lo, hi, step, tol])
-        and -10000 <= lo < hi <= 10000
-        and step >= 0.0001
-        and 0 < tol < 90,
-        "Invalid design limits",
-    )
+    require(finite(tol) and 0 < tol < 90, "Invalid tolerance")
+    for v in fields:
+        lo, hi = v["bounds"]
+        step = v["precision"]
+        require(
+            all(finite(x) for x in [lo, hi, step])
+            and -10000 <= lo < hi <= 10000
+            and step >= 0.0001,
+            "Invalid design limits",
+        )
+        bounds.append((lo, hi, step))
     sources = {}
     fixed = {}
-    initial = set()
+    initial = {key: set() for key in keys}
 
     def position(shape, c):
         if "rotation" in c:
@@ -160,21 +209,35 @@ def optimize(q):
             continue
         recipe = json.loads(Path(f"source{j}.json").read_text(encoding="utf8"))
         path = Path(f"input{j}.step")
-        if key in (recipe.get("parameters") or {}):
+        if set(keys).intersection(recipe.get("parameters") or {}):
             require(recipe["engine"] == "cadquery", "Tunable sources must use CadQuery")
             sources[name] = (c, recipe, path)
-            initial.add(recipe["parameters"][key])
+            for key in keys:
+                if key in recipe["parameters"]:
+                    initial[key].add(recipe["parameters"][key])
         else:
             fixed[name] = position(cad.cq.importers.importStep(str(path)).solids().val(), c)
-    require(len(initial) == 1, "Define one shared starting value on the adjustable components")
-    start = initial.pop()
-    require(lo <= start <= hi, "Baseline dimension outside search bounds")
+    require(
+        all(len(s) == 1 for s in initial.values()),
+        "Define one shared starting value for each adjustable dimension",
+    )
+    baseline = tuple(initial[key].pop() for key in keys)
+    require(
+        all(a <= x <= b for x, (a, b, _) in zip(baseline, bounds)),
+        "Baseline dimension outside search bounds",
+    )
+    start = baseline if multi else baseline[0]
+    cache = {}
 
     def build(x, commit=False):
         solids = fixed.copy()
         for name, (component, src, path) in sources.items():
             params = dict(src["parameters"])
-            params[key] = x
+            params.update({k: v for k, v in zip(keys, x if multi else [x]) if k in params})
+            identity = (name, tuple(sorted(params.items())))
+            if not commit and identity in cache:
+                solids[name] = cache[identity]
+                continue
             cad.build(src["engine"], src["program"], params, src.get("sketches"))
             if commit:
                 shape, surfaces, report = cad.measure()
@@ -189,6 +252,8 @@ def optimize(q):
                 require(len(objs) == 1 and objs[0].isValid(), "Adjustment produced invalid stock")
                 shape = objs[0]
             solids[name] = position(shape, component)
+            if not commit and len(cache) < 96:
+                cache[identity] = solids[name]
         return measure(q, dict(mates=features(solids)))
 
     live.emit("Measuring the original motion curve")
@@ -204,7 +269,7 @@ def optimize(q):
                 trials[x] = None
         return trials[x] if trials[x] is not None else math.inf
 
-    chosen = search(score, lo, hi, step)
+    chosen = vector_search(score, bounds, start) if multi else search(score, lo, hi, step)
     if original["peak"] <= score(chosen):
         chosen = start
     require(
@@ -216,7 +281,8 @@ def optimize(q):
     require(abs(measured["peak"] - score(chosen)) < 1e-6, "Regenerated motion changed")
     return dict(
         control=ci,
-        parameter=key,
+        parameter=", ".join(keys),
+        variables=keys,
         initial=start,
         selected=chosen,
         members=list(sources),

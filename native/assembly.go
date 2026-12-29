@@ -13,7 +13,7 @@ import (
 	"time"
 )
 
-//go:embed assembly.py motion.py synthesis.py cad.py connectors.py mechanics.py vise.py manufacture.py car.py dfam.py transmission.py gears.py linkage.py iris.py
+//go:embed assembly.py architect.py motion.py synthesis.py cad.py connectors.py mechanics.py vise.py manufacture.py car.py dfam.py transmission.py gears.py linkage.py iris.py
 var assemblyFiles embed.FS
 
 func assemblySchema() M {
@@ -26,8 +26,12 @@ func assemblySchema() M {
 		"base": str, "member": str, "origin": vec(3), "axis": props["insert"], "grip": vec(3), "travel": num,
 		"bearing": M{"type": "string", "enum": []string{"auto", "direct", "sleeve"}}, "preference": preference, "shear": num, "pull": num, "torque": num, "diameter": num, "maxDiameter": num}}
 	return M{
-		"synthesis": M{"type": "object", "additionalProperties": false, "required": []string{"control", "parameter", "bounds", "precision", "tolerance"}, "properties": M{
-			"control": M{"type": "integer", "minimum": 0, "maximum": 4}, "parameter": str, "bounds": vec(2), "precision": num, "tolerance": num,
+		"goal": M{"type": "object", "additionalProperties": false, "required": []string{"input", "envelope", "path", "error"}, "properties": M{
+			"input": vec(2), "envelope": vec(3), "error": num, "path": M{"type": "array", "minItems": 3, "maxItems": 25, "items": vec(3)},
+			"maxBars": M{"type": "integer", "minimum": 1, "maximum": 7}, "seed": M{"type": "integer", "minimum": 0, "maximum": 2147483647}, "gap": num}},
+		"synthesis": M{"type": "object", "additionalProperties": false, "required": []string{"control", "tolerance"}, "properties": M{
+			"variables": M{"type": "array", "minItems": 2, "maxItems": 4, "items": M{"type": "object", "additionalProperties": false, "required": []string{"parameter", "bounds", "precision"}, "properties": M{"parameter": str, "bounds": vec(2), "precision": num}}},
+			"control":   M{"type": "integer", "minimum": 0, "maximum": 4}, "parameter": str, "bounds": vec(2), "precision": num, "tolerance": num,
 			"concurrent": M{"type": "array", "minItems": 4, "maxItems": 4, "items": str},
 			"targets":    M{"type": "array", "minItems": 3, "maxItems": 64, "items": vec(2)}}},
 		"kinematics": M{"type": "object", "additionalProperties": false, "required": []string{"controls"}, "properties": M{
@@ -40,7 +44,7 @@ func assemblySchema() M {
 			"shear": num, "pull": num, "torque": num, "coupon": M{"type": "boolean"},
 			"sites": M{"type": "array", "minItems": 1, "maxItems": 8, "items": site}}},
 		"action":  M{"type": "string", "enum": []string{"build", "correct", "test", "prepare", "status", "open"}},
-		"kind":    M{"type": "string", "enum": []string{"vise", "custom", "car", "transmission", "iris"}},
+		"kind":    M{"type": "string", "enum": []string{"vise", "custom", "car", "transmission", "iris", "invent"}},
 		"project": str, "base": M{"type": "integer", "minimum": 1}, "title": str, "job": str,
 		"ratio": num, "terminal": M{"type": "string", "enum": []string{"drum", "flange"}}, "direct": M{"type": "boolean"}, "backstop": M{"type": "boolean"}, "pull": num, "radius": num, "modulus": num, "allowable": num, "efficiency": num, "diameter": num, "backlash": num, "aperture": num, "blades": M{"type": "integer", "enum": []int{6, 8, 10}},
 		"components": M{"type": "array", "minItems": 2, "maxItems": 12, "items": M{"type": "object", "properties": props, "additionalProperties": false, "required": []string{"name", "project", "revision"}}},
@@ -236,6 +240,9 @@ func assembleVariant(args M, trial *variant) (M, error) {
 			spec[k] = v
 		}
 	}
+	if spec["kind"] != "invent" && args["goal"] != nil {
+		return nil, invalid
+	}
 	dir, e := os.MkdirTemp("", "xel-assembly-")
 	if e != nil {
 		return nil, e
@@ -255,6 +262,19 @@ func assembleVariant(args M, trial *variant) (M, error) {
 			} else if spec["terminal"] == "drum" {
 				title = "Planetary winch"
 			}
+		}
+	} else if spec["kind"] == "invent" {
+		if prepare {
+			return nil, errors.New("An invented design already includes plates. Rebuild with correct to change its goal.")
+		}
+		for _, k := range []string{"lead", "maximum", "indexError", "sequence", "relief", "clearance"} {
+			if args[k] != nil {
+				return nil, invalid
+			}
+			delete(spec, k)
+		}
+		if title == "" {
+			title = "Path study"
 		}
 	} else if spec["kind"] == "custom" {
 		var items []map[string]any

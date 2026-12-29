@@ -61,8 +61,11 @@ export function bindMechanism(report, assembly) {
     report.summary = assembly.iris ? 'Turn the outer ring to drive the leaves.' : 'Input, carrier and gear mesh';
     return;
   }
+  if (assembly.evaluation?.network) report.view=[.36,-.84,1.58];
   report.notes = [assembly.limits];
-  report.summary = assembly.printInPlace
+  report.summary = assembly.evaluation?.network
+    ? 'One input drives all moving links. Use Motion to check the output path.'
+    : assembly.printInPlace
     ? 'Two captive wheel pairs. Drag Wheel rotation or press Play. Print the complete car roof down.'
     : assembly.poses
     ? 'Opposite threads move both jaws equally. Drag the opening slider or press Play. Test shows fit and assembly order.'

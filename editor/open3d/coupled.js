@@ -1,6 +1,8 @@
+import {networkPose,networkPanel} from './network.js';
 // The solver supplies the closed branch at each half degree. Compose child
 // transforms in the same parent order as the collision tests.
 export function coupledPose(result, values, M, V) {
+  if (result.network) return networkPose(result,values[0],M);
   const relative = new Map(), world = new Map();
   const move = v => M().makeTranslation(...v);
   const rotate = (axis,p,a) => move(p)
@@ -24,6 +26,7 @@ export function coupledPose(result, values, M, V) {
 }
 
 export function coupledPanel(e,values,{sub,btn,range,pair,esc,items}) {
+  if (e.network) return networkPanel(e,values[0],{sub,btn,range,pair,items});
   const sliders = spin => e.controls.map((s,i)=>{
     if ((s.type==='spin')!==spin) return '';
     const [min,max]=s.usable||s.range;
@@ -43,7 +46,7 @@ export function coupledPanel(e,values,{sub,btn,range,pair,esc,items}) {
     '<p>Solid = measured · Dashed = target</p>'+
     '<div class="between">'+btn('fitLoop','','View linkage','small')+btn('fitWhole','','Full assembly','small')+'</div>'):'';
   const audit=d ? sub('Design search',pair('Candidates',d.candidates.length)+
-    pair(d.parameter,d.initial+' → '+d.selected)+pair('Original peak error',d.baseline.toFixed(3)+'°')+
+    (Array.isArray(d.selected)?d.variables.map((k,i)=>pair(k,d.initial[i]+' → '+d.selected[i])).join(''):pair(d.parameter,d.initial+' → '+d.selected))+pair('Original peak error',d.baseline.toFixed(3)+'°')+
     pair('Fitted peak error',d.fitPeak.toFixed(3)+'°')+pair('Full travel error',d.peak.toFixed(3)+'°')+
     pair('Allowed error',d.tolerance+'°')):'';
   return focus+sub('Coupled motion' ,'<p>Move several controls together. Ranges include the specified stop margins.</p>'+

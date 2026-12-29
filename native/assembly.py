@@ -19,7 +19,10 @@ import vise, car, dfam, connectors
 
 
 def validate(q):
-    require(q["kind"] in ("vise", "custom", "car", "transmission", "iris"), "Unknown mechanism")
+    require(
+        q["kind"] in ("vise", "custom", "car", "transmission", "iris", "invent"),
+        "Unknown mechanism",
+    )
 
     def valid(v, a, b):
         return type(v) in (float, int) and math.isfinite(v) and a <= v <= b
@@ -29,6 +32,12 @@ def validate(q):
         "Specify XYZ bed dimensions",
     )
     require(valid(q["tolerance"], 0, 1), "Specify a per-surface tolerance of 0 to 1 mm")
+    if q["kind"] == "invent":
+        require(
+            set(q) <= {"kind", "goal", "tolerance", "bed"} and "goal" in q,
+            "Supply the motion goal without a predefined layout",
+        )
+        return
     if q["kind"] in ("transmission", "iris"):
         keys = {"kind", "process", "tolerance", "bed", "connections"}
         keys.update(
@@ -145,8 +154,11 @@ def run(q, auto):
     validate(q)
     design = None
     if "synthesis" in q:
-        require(q["kind"] == "custom" and "kinematics" in q, "Synthesis needs a custom motion graph")
+        require(
+            q["kind"] == "custom" and "kinematics" in q, "Synthesis needs a custom motion graph"
+        )
         from synthesis import optimize
+
         design = optimize(q)
     process = q.get("process")
     profile = connectors.profile(q) if "connections" in q else None
@@ -162,7 +174,12 @@ def run(q, auto):
         )
     is_vise = q["kind"] == "vise"
     drive = q["kind"] in ("transmission", "iris")
-    if drive:
+    invented = q["kind"] == "invent"
+    if invented:
+        import architect
+
+        parts, report = architect.design(q["goal"], live)
+    elif drive:
         import iris, transmission
 
         parts, report = (iris if q["kind"] == "iris" else transmission).design(q, auto)
@@ -272,6 +289,7 @@ def run(q, auto):
         report["evaluation"] = evaluate(tri, dict(report, spec=q), config)
         if design:
             from synthesis import certify
+
             report["evaluation"]["design"] = certify(q, report, design)
     if is_vise:
         live.emit("Checking synchronized jaw travel")
@@ -289,10 +307,12 @@ def run(q, auto):
     layout = (
         car.plate(tri, q["bed"])
         if q["kind"] == "car"
-        else plates(output, q["bed"], nested=bool(config))
+        else plates(output, q["bed"], nested=bool(config) or invented)
     )
     live.emit("Reopening assembly STEP for inspection")
-    report["probeAttempts"] = step_file(parts, config.get("colors", {}))
+    report["probeAttempts"] = step_file(
+        parts, report["colors"] if invented else config.get("colors", {})
+    )
     bounds = np.array([[t.min((0, 1)), t.max((0, 1))] for t in tri.values()])
     dims = bounds[:, 1].max(0) - bounds[:, 0].min(0)
     report.update(
@@ -325,6 +345,8 @@ def run(q, auto):
         note += " " + report["connectorLimits"]
     if config:
         note += " Motion and complex insertion checks use sampled mesh surfaces. Check between samples and verify stop strength."
+    if invented:
+        note += " Planar rigid links. Motion and insertion are sampled. Collar bonding, printed play, physical loads and friction require trials."
     report["limits"] = note
     Path("Report.json").write_text(json.dumps(report, indent=2, allow_nan=False), encoding="utf-8")
     manual = "Xel 3D Studio | Assembly guide\n\n" + "\n".join(

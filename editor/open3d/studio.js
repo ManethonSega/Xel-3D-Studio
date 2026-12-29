@@ -1,3 +1,4 @@
+import {diagram} from './network.js';
 import {coupledPose,coupledPanel,fitReadout} from './coupled.js';
 import {drivePanel,indicate,transmissionPose} from '../drives.js';
 import {printPanel} from '../dfam.js';
@@ -1780,6 +1781,9 @@ export function studio(document, data, host) {
         });
         return;
       }
+      case 'planView':
+        fit([0,0,1]);
+        return;
       case 'fitLoop': {
         const s=coupled.controls[coupled.design.control];
         const keep=new Set(s.parts);
@@ -1886,6 +1890,7 @@ export function studio(document, data, host) {
     if (k.startsWith('pose-') && coupled) {
       const i=Number(k.slice(5));
       values[i]=x;
+      if (coupled.network) $('routeView').innerHTML=diagram(coupled,x);
       if (coupled.design) $('fitReadout').innerHTML=fitReadout(coupled,values);
       poseMatrices=null;
       $('poseValue'+i).textContent=x+(coupled.controls[i].type==='slide'?' mm':'°');
