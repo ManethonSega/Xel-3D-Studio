@@ -11,7 +11,7 @@ const quantity = (id) => {
   return n;
 };
 const pages = (rows) => [...new Set(rows.map((r) => r.plate))].sort((a, b) => a - b);
-export function plates({ btn, get, request, prepare }) {
+export function plates({ workspace, btn, get, request, prepare }) {
   el('jobPanel').innerHTML = `
  <strong>Build plates</strong>
  <small id="jobVersion"></small>
@@ -213,6 +213,7 @@ export function plates({ btn, get, request, prepare }) {
           {
             type: 'text',
             text: JSON.stringify({
+              workspace: workspace(),
               project: model.project,
               revision: model.revision,
               job: version,

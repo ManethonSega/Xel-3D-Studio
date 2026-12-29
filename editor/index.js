@@ -489,6 +489,7 @@ const create = async (data) => {
 };
 const printerPanel = printer({ btn, request, edit, get: () => ({ m: current, parts, edited }) });
 const splitPanel = planner({
+  workspace: () => viewToken,
   btn,
   request,
   edit,
@@ -499,6 +500,7 @@ const splitPanel = planner({
   },
 });
 const jobPanel = plates({
+  workspace: () => viewToken,
   btn,
   request,
   get: () => ({ m: current, parts, dirty: pending(), split: splitPanel.result() }),

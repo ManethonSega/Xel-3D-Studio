@@ -1,6 +1,7 @@
 """Simulate MCP Apps host messages in a sandboxed iframe, never the Desktop client."""
 import workspace_check
 import base64
+import json
 import sys
 import design, cad_check, open3d_check, assembly_check, branding
 import structural_check, print_check, dfam_check, drive_check
@@ -25,6 +26,7 @@ view=server.request("resources/read",{"uri":uri})["contents"][0]["text"]
 saved = OUT / (scenario.__name__ + ".download" if design_test else "saved.step")
 
 
+workspaces=[]
 def host(request):
     method, p = request["method"], request["params"]
     if method == "ui/initialize":
@@ -35,6 +37,10 @@ def host(request):
         return {}
     if method == "ui/update-model-context":
         if scenario is workspace_check:workspace_check.contexts.append(p)
+        if scenario in (jobs,split_check):
+            text=p["content"][0]["text"]
+            data=json.loads(text[text.index("{"):])
+            workspaces.append(data)
         return {}
     assert method == "tools/call", method
     return server.request(method,p)
@@ -71,6 +77,12 @@ def check():
             try:
                 scenario.exercise(page,ui,initial,server,saved)
                 assert not errors,errors
+                if scenario in (jobs,split_check):
+                    key="plateCount" if scenario is jobs else "interference"
+                    updates=[d for d in workspaces if key in d]
+                    assert updates and all(d.get("workspace") for d in updates),f"Lost workspace on {key}"
+                    assert {d["workspace"] for d in updates} <= {d.get("workspace") for d in workspaces if key not in d}
+                    print("PASS panel identity retained through",key,len(updates))
             except Exception:
                 print(errors,ui.locator("body").inner_text()[:1000])
                 raise

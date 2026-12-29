@@ -64,7 +64,7 @@ function form() {
     });
   return p;
 }
-export function planner({ btn, request, edit, get, notify }) {
+export function planner({ workspace, btn, request, edit, get, notify }) {
   const wrap = el('splitLab');
   wrap.innerHTML =
     '<summary>Sections &amp; joints · <span id="splitTitle">Plan a split</span></summary>' +
@@ -289,6 +289,7 @@ export function planner({ btn, request, edit, get, notify }) {
           {
             type: 'text',
             text: JSON.stringify({
+              workspace: workspace(),
               project: m.project,
               revision: m.revision,
               label,
