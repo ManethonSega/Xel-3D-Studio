@@ -510,7 +510,7 @@ export function studio(document, data, host) {
       rad = Math.max(1, b.getSize(V()).length());
     const eye = dir ? V(...dir).normalize() : camera.position.clone().sub(controls.target).normalize();
     if (eye.lengthSq() === 0) eye.copy(V(...r.view));
-    if(dir) camera.up.copy(Math.abs(eye.z) > 0.999 ? V(0, eye.z > 0 ? 1 : -1, 0) : V(0, 0, 1));
+    if(dir || !r.roll) camera.up.copy(Math.abs(eye.z) > 0.999 ? V(0, eye.z > 0 ? 1 : -1, 0) : V(0, 0, 1));
     if(dir===r.view && r.roll) camera.up.applyAxisAngle(eye,-r.roll*Math.PI/180);
     camera.position.copy(c).addScaledVector(eye, rad * 4);
     controls.target.copy(c);
@@ -1112,6 +1112,7 @@ export function studio(document, data, host) {
       ${artCard(chosen,true)}
       <div class="artTools">${btn('compareArt','','Compare outlines')}${plan?btn('finEdit','','Breakaway fins'):''}</div>
       <p>${Math.round(chosen.aspectError*100)}% aspect difference · ${plan?plan.count+' print-only fins':'Clean plates'}</p>
+      ${(plan?.warnings||[]).map(t=>warn(t)).join('')}
       ${fit.features.map((f,i)=>`<p><b>${esc(f)}</b><br>${fit.feedback?esc((fit.feedback[i].match?'Matches · ':'Revise · ')+fit.feedback[i].why):'Pending visual review'}</p>`).join('')}
       <p>${fit.state==='Rebuild'?'Change the construction in chat. This revision missed the reference.':fit.visual?'Visual review recorded. Confirm physical fit before use.':'Review the comparison in chat before accepting.'}</p>
     </div>`);
@@ -1874,6 +1875,7 @@ export function studio(document, data, host) {
         const plan=r.mechanism.breakaway, spec=JSON.parse(r.mechanism.spec.art).breakaway;
         dialog('Breakaway fins',`<div class="artEdit"><p>${esc(plan.profile.printer)} · ${esc(plan.profile.material)} · ${plan.profile.calibrated?'Calibrated':'Trial settings'}</p>
           <label>Neck (mm)<input type="number" step=".05" id="finNeck" value="${plan.profile.neck}"></label>
+          <label><input id="finMeasured" type="checkbox"> I printed this neck and verified clean release for these settings</label>
           <label>Spacing (mm)<input type="number" min="5" max="40" id="finPitch" value="${plan.profile.pitch}"></label>
           <p>Each row gives X and Y in mm from the centre of the oriented part. Edit, add or delete rows. Blank removes all fins on the part. Automatic placement uses spacing instead.</p>
           ${Object.keys(spec.parts).map(k=>`<label>${esc(k)}<textarea data-fin="${esc(k)}" rows="4" style="color:#172e31;background:white;width:100%">${plan.contacts.filter(p=>p.part===k).map(p=>p.x+', '+p.y).join('\n')}</textarea></label>`).join('')}
@@ -1885,6 +1887,10 @@ export function studio(document, data, host) {
         const settings=JSON.parse(r.mechanism.spec.art).breakaway;
         settings.pitch=$('finPitch').valueAsNumber;
         settings.neck=$('finNeck').valueAsNumber;
+        if($('finMeasured').checked){
+          const {printer,material,nozzle,layer,neck}=settings;
+          settings.calibration=[...(settings.calibration||[]).slice(-63),{printer,material,nozzle,layer,neck,clean:true}];
+        }
         for(const box of $('dcontent').querySelectorAll('[data-fin]')){
           const part=settings.parts[box.dataset.fin];
           if (key==='finAuto') delete part.positions;

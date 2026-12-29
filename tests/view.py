@@ -1,5 +1,5 @@
-import reference_check
 """Simulate MCP Apps host messages in a sandboxed iframe, never the Desktop client."""
+import reference_check
 import creative_check
 import art_check
 import cam_check
@@ -26,7 +26,11 @@ scenarios={"--reference":reference_check,"--creative":creative_check,"--art":art
            "--sections":split_check, "--printer":print_check, "--design":design}
 scenario=next((v for k,v in scenarios.items() if k in sys.argv),None)
 design_test=scenario is not None
-initial=scenario.start(server) if design_test else server.call("show_plate")
+try:
+    initial=scenario.start(server) if design_test else server.call("show_plate")
+except Exception:
+    server.close()
+    raise
 uri=next(t["_meta"]["ui"]["resourceUri"] for t in server.request("tools/list",{})["tools"] if t["name"]=="open_studio")
 view=server.request("resources/read",{"uri":uri})["contents"][0]["text"]
 saved = OUT / (scenario.__name__ + ".download" if design_test else "saved.step")

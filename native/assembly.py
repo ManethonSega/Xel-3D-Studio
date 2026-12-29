@@ -502,9 +502,12 @@ def generate(q, auto, ctx=None):
             report["breakaway"] = plan(art["breakaway"], layout, output, parts, frames)
             from fins import verify
 
+            artwork.materials(layout, report["colors"], report["materials"])
             verify(report["breakaway"], q["bed"])
+            note += " " + " ".join(report["breakaway"]["warnings"])
             note += " Breakaway plates are optional alternatives with sacrificial fins. Keep the objects together. Inspect support coverage and necks in the slicer before printing."
-        artwork.materials(layout, report["colors"], report["materials"])
+        else:
+            artwork.materials(layout, report["colors"], report["materials"])
         ctx["metrics"], ctx["masks"] = artwork.views(
             tri, report["colors"], art, ctx["index"], ctx["reference"]
         )

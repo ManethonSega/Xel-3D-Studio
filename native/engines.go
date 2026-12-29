@@ -224,13 +224,28 @@ func provision() error {
 	if e = os.WriteFile(filepath.Join(stage, "ready"), engineLock, 0600); e != nil {
 		return e
 	}
-	if e = os.Rename(stage, home); e != nil {
+	if e = publishEngine(stage, home); e != nil {
 		if _, err := installed(); err != nil {
 			return e
 		}
 	}
 	os.RemoveAll(cache)
 	return nil
+}
+
+// Executable mappings and antivirus handles may briefly outlive the startup probe.
+// Retry the atomic rename only. Never remove an existing installation.
+func publishEngine(stage, home string) error {
+	for attempt := 0; ; attempt++ {
+		err := os.Rename(stage, home)
+		if err == nil || runtime.GOOS != "windows" || attempt >= 14 {
+			return err
+		}
+		if _, check := os.Stat(home); !os.IsNotExist(check) {
+			return err
+		}
+		time.Sleep(time.Duration(min(100*(attempt+1), 750)) * time.Millisecond)
+	}
 }
 
 // Setup continues between short MCP calls. A restarted server reuses verified downloads.
@@ -304,7 +319,7 @@ func slicerPath() (string, error) {
 	if e = extract(file, stage); e != nil {
 		return "", e
 	}
-	if e = os.Rename(stage, home); e != nil {
+	if e = publishEngine(stage, home); e != nil {
 		if _, err := os.Stat(bin); err != nil {
 			return "", e
 		}

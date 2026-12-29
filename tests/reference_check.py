@@ -28,6 +28,7 @@ def start(s):
         0 <= card[k] <= 1 for k in ("referenceOverlap", "exteriorOverlap", "voidError")
     )
     print(name, fit["state"], card, flush=True)
+    assert fit["outline"] and fit["state"] == "Review", fit
     (OUT / f"Match-{name}-outline.png").write_bytes(asset(s, fit["image"]))
     if name == "Coast":
         e = b["evaluation"]
@@ -75,6 +76,14 @@ def start(s):
         assert bool(fins.get("count")) == any(
             k.startswith("Breakaway/") for k in z.namelist()
         )
+        for trial in fins.get("trials", []):
+            for folder, k in [("Breakaway", "modeled"), ("Plates", "automatic")]:
+                outcome = trial[k]
+                assert (
+                    hashlib.sha256(z.read(folder + "/" + outcome["file"])).hexdigest()
+                    == outcome["sha256"]
+                )
+                assert outcome["layers"] > 0
         assert all(c["withdraw"] == "-Z" for c in fins.get("contacts", []))
     result = s.call(
         "assembly", action="review", project=m["project"], base=m["revision"]

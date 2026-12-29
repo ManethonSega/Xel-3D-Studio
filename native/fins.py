@@ -6,7 +6,6 @@ import numpy as np
 import fcl
 from mechanics import require
 from manufacture import write_plate
-from PIL import Image, ImageDraw
 
 
 def profile(cfg):
@@ -170,6 +169,8 @@ def plan(cfg, layout, output, solids, frames):
     )
     angle = cfg.get("angle", 45)
     require(20 <= angle <= 75, "Overhang angle is measured from vertical")
+    limit = cfg.get("bridgeLimit", 30)
+    require(3 <= limit <= 80, "Check the calibrated bridge limit")
     placements = []
     Path("Breakaway").mkdir(exist_ok=True)
     for idx, parts in enumerate(layout, 1):
@@ -213,6 +214,7 @@ def plan(cfg, layout, output, solids, frames):
             write_plate("Breakaway/Plate-%02d.3mf" % idx, parts, meshes)
     return dict(
         profile=p,
+        bridgeLimit=limit,
         contacts=placements,
         count=len(placements),
         angle=angle,
@@ -241,3 +243,22 @@ def verify(result, bed):
         )
         trials.append(dict(automatic=baseline, modeled=assisted))
     result["trials"] = trials
+    result["warnings"] = []
+    if not result["count"]:
+        result["warnings"].append(
+            "No reachable fin contacts found. Check orientation and slicer supports."
+        )
+    if not p["calibrated"]:
+        result["warnings"].append(
+            "Trial neck only. Calibrate for this printer and material."
+        )
+    if any(c["height"] > 40 * p["nozzle"] * 3.2 for c in result["contacts"]):
+        result["warnings"].append(
+            "Tall fins. Check stability, bed adhesion and brim before printing."
+        )
+    for trial in trials:
+        v = trial["modeled"]
+        if v["longestBridgeMove"] > result["bridgeLimit"]:
+            result["warnings"].append(
+                f"{v['file']} still has a {v['longestBridgeMove']:.1f} mm bridge move. Inspect in slicer or add supports."
+            )

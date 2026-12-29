@@ -36,7 +36,7 @@ def request(s, key):
         if targets:
             a["breakaway"] = dict(
                 printer="220 mm test bed",
-                material="PETG",
+                material=concept.get("materials", {}).get(next(iter(targets)), "PLA"),
                 layer=0.2,
                 nozzle=0.4,
                 pitch=8,
@@ -227,11 +227,21 @@ def request(s, key):
                     "add",
                     "circle(79).circle(74).extrude(12).translate((0,0,-8))",
                 ),
+                op(
+                    "Dial",
+                    "add",
+                    "circle(35).circle(30).extrude(4).translate((41,0,0))",
+                ),
+                op(
+                    "Dial",
+                    "add",
+                    "polyline([(68,-50),(81,-64),(101,-73),(101,-61),(89,-53),(80,-27),(80,27),(89,53),(101,61),(101,73),(81,64),(68,50),(66,0)]).close().extrude(14).translate((0,0,-10))",
+                ),
                 *[
                     op(
                         "Dial",
                         "add",
-                        f"polyline([(0,{s * 75}),(0,{s * 79}),(106,{s * 91}),(106,{s * 72}),(93,{s * 69}),(67,{s * 38}),(61,{s * 46}),(87,{s * 76}),(84,{s * 80})]).close().extrude(32).translate((0,0,-25))",
+                        f"polyline([(0,{s * 75}),(0,{s * 79}),(106,{s * 91}),(106,{s * 72}),(93,{s * 69}),(67,{s * 38}),(61,{s * 46}),(87,{s * 76}),(80,{s * 76})]).close().extrude(32).translate((0,0,-25))",
                     )
                     for s in (-1, 1)
                 ],
@@ -346,16 +356,6 @@ def request(s, key):
                     ],
                 ),
                 op("Canopy", "cut", "circle(12).extrude(19).translate((39,0,116))"),
-                op(
-                    "Body",
-                    "add",
-                    'ellipse(26,25).workplane(offset=15).ellipse(20,19).loft().edges(">Z").fillet(5).translate((76,0,53.8))',
-                ),
-                op(
-                    "Body",
-                    "cut",
-                    'box(18,40,23).edges("|Z").fillet(3).translate((83,0,63.9))',
-                ),
                 *[
                     op(
                         "Body",
@@ -368,7 +368,7 @@ def request(s, key):
                     op(
                         "Body",
                         "add",
-                        f'ellipse(29,15).workplane(offset=8).ellipse(27,14).workplane(offset=10).ellipse(21,8).loft().edges(">Z").fillet(4).translate((68,{y},53.9))',
+                        f'ellipse(29,13).workplane(offset=14).ellipse(22,9).loft().edges(">Z").fillet(3).translate((66,{y},53.9))',
                     )
                     for y in [-37, 37]
                 ],
