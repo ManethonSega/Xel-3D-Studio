@@ -388,15 +388,21 @@ export function plates({ workspace, btn, get, request, prepare }) {
     if (mode === 'manifest') return download(model, 'manifest', json, 'json');
     const plate = (group) => make3mf(group, items, engine, model.printer);
     if (mode === 'zip') {
-      const files = { 'manifest.json': json };
-      for (const i of manifest.plates)
-        files['Plate-' + i + '.3mf'] = plate(rows.filter((r) => r.plate === i));
-      return download(model, 'plates', zipSync(files, { level: 0 }), 'zip');
+      return download(model, 'plates', async (progress) => {
+        const files = { 'manifest.json': json };
+        for (const [index, i] of manifest.plates.entries()) {
+          progress('Preparing plate ' + (index + 1) + ' of ' + manifest.plates.length);
+          await new Promise((resolve) => setTimeout(resolve, 0));
+          files['Plate-' + i + '.3mf'] = plate(rows.filter((r) => r.plate === i));
+        }
+        progress('Packing plates');
+        return zipSync(files, { level: 0 });
+      }, 'zip');
     }
     return download(
       model,
       mode === 'reprint' ? 'replacement-' + rows[0].id : 'plate-' + rows[0].plate,
-      plate(rows),
+      () => plate(rows),
       '3mf',
     );
   }

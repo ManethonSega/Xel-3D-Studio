@@ -67,10 +67,18 @@ def picker(page, pid, path=None):
     edit, suggestion = edits[0]
     print("Native picker suggested", suggestion, flush=True)
     if path:
-        assert suggestion in (path.name,path.stem), (suggestion, path.name)
+        default = "Trail-108-R1"
+        assert suggestion in (default+path.suffix,default), (suggestion,path)
+        # Wait for the shell to finish populating its initial directory. Edit
+        # through EM_REPLACESEL so the picker also updates its filename model.
+        page.wait_for_timeout(900)
+        api.SendMessageW(edit, 0xB1, 0, -1)
         text = ctypes.create_unicode_buffer(str(path))
-        assert api.SendMessageW(edit, 12, 0, ctypes.addressof(text))
-        page.wait_for_timeout(200)
+        api.SendMessageW(edit, 0xC2, 1, ctypes.addressof(text))
+        page.wait_for_timeout(500)
+        names = [t for h,c,t in windows(hwnd) if h==edit]
+        assert names == [str(path)], (names,path)
+        print("Native picker filename before Save",names[0],flush=True)
     assert api.PostMessageW(hwnd, 273, 1 if path else 2, 0)
 
 
@@ -118,6 +126,12 @@ def exercise(page, ui, initial, server, saved):
         assert not z.testzip() and any(k.endswith(".3mf") for k in z.namelist())
     print("PASS ZIP, short name, narrow panel, host rejection and retry, unconfirmed location",flush=True)
     loc("saveLocal").click()
+    page.wait_for_function("() => !!window.resumeChunk")
+    assert loc("saveBar").evaluate("e => e.value===196608 && e.value<e.max")
+    expect(loc("saveStage")).to_have_text("Transferring")
+    snap("progress")
+    page.evaluate("() => window.resumeChunk()")
+    print("PASS progress reflects the first acknowledged 192 KiB",flush=True)
     if os.name!="nt":
         state("failed")
         expect(loc("saveAlert")).to_contain_text("unavailable")
@@ -129,7 +143,7 @@ def exercise(page, ui, initial, server, saved):
     snap("cancelled")
     expect(loc("saveFolder")).to_be_hidden()
     with tempfile.TemporaryDirectory(prefix="Xel Windows ") as root:
-        dest=Path(root)/"Modèles"
+        dest=Path(root).resolve()/"Modèles"
         dest.mkdir()
         for key,ext in [("assemblyZip","zip"),("exportStep","step"),("exportMesh","stl")]:
             if ext=="zip":
@@ -138,10 +152,11 @@ def exercise(page, ui, initial, server, saved):
                 choose(key)
                 loc("saveLocal").click()
             state("choosing")
-            target=dest/("Trail-108-R1."+ext)
+            target=dest/("Renamed model.stl" if ext=="stl" else "Trail-108-R1."+ext)
             picker(page,server.proc.pid,target)
             state("saved")
-            expect(loc("savePath")).to_have_value(str(target))
+            actual=Path(loc("savePath").input_value())
+            assert actual.name==target.name and actual.samefile(target),(actual,target)
             assert target.is_file() and target.stat().st_size>100
             if ext=="zip":
                 assert target.read_bytes()==saved.read_bytes()

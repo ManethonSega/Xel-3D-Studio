@@ -90,6 +90,8 @@ class Server:
 def workflow(s):
     tools = s.request("tools/list", {})["tools"]
     assert {t["name"] for t in tools} == {"export_file","live_build","workspace_event","present_design","show_plate","plate_job","plate_file","reopen_plate","open_revision","save_revision","project_list","design_model","design_asset","cad_part","cad_setup","open_studio","assembly","structural","improve"}
+    save = next(t for t in tools if t["name"]=="export_file")
+    assert save["_meta"]["ui"] == {"visibility":["app"]} and save["_meta"]["openai/widgetAccessible"]
     uri = next(t for t in tools if t["name"]=="open_studio")["_meta"]["ui"]["resourceUri"]
     entry = next(t for t in tools if t["name"]=="open_studio")["_meta"]["openai/ui"]
     assert {e["type"] for e in entry["entrypoints"]}=={"thread","global"}

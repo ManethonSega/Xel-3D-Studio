@@ -78,6 +78,18 @@ def check():
             body='<iframe sandbox="allow-scripts" style="border:0;width:100%;height:915px"></iframe>'
         ) if route.request.url == url else route.abort())
         page.goto(url)
+        if scenario is export_check:
+            # Hold the second chunk until the test captures the previous real acknowledgement.
+            page.evaluate("""() => {
+              const send = window.host;
+              window.host = async m => {
+                const p=m.params;
+                if(p?.name==='export_file' && p.arguments.action==='chunk' &&
+                   p.arguments.offset>0 && !window.resumeChunk)
+                  await new Promise(resolve => {window.resumeChunk=resolve});
+                return send(m);
+              };
+            }""")
         page.evaluate("""([html,initial])=>{
           const frame=document.querySelector('iframe');
           window.onmessage=async e=>{

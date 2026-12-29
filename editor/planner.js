@@ -477,7 +477,7 @@ export function planner({ workspace, btn, request, edit, get, notify }) {
     const { m } = safe();
     check(result && !risk.length, 'Check the sections before export');
     const o = result.output[chosen];
-    await download(m, draftName + '-' + o.name, stl([o.mesh], { kind: 'section' }), 'stl');
+    await download(m, draftName + '-' + o.name, () => stl([o.mesh], { kind: 'section' }), 'stl');
   }
   btn('downloadPiece', exportPiece);
   btn('exportSelected', exportPiece);
