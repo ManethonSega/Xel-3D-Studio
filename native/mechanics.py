@@ -42,7 +42,7 @@ def surfaces(s):
     return planes, cylinders
 
 
-def match(a, b, sa, sb, clearance=1.0):
+def match(a, b, sa, sb, clearance=1.0, oblique=False):
     """Find opposed, overlapping planar patches and nested coaxial cylindrical faces."""
     results = []
     for i, n, box, f in sa[0]:
@@ -72,7 +72,7 @@ def match(a, b, sa, sb, clearance=1.0):
                 )
     for i, n, o, r, inside, box, f in sa[1]:
         k = int(np.argmax(abs(n)))
-        if abs(n[k]) < 0.999999:
+        if not oblique and abs(n[k]) < 0.999999:
             continue
         for j, m, p, t, inner, other, g in sb[1]:
             if (
@@ -81,7 +81,14 @@ def match(a, b, sa, sb, clearance=1.0):
                 or np.linalg.norm(np.cross(n, p - o)) > 0.001
             ):
                 continue
-            overlap = min(box[1, k], other[1, k]) - max(box[0, k], other[0, k])
+            if oblique:
+                # Project the two circular rims onto a common axis. An XYZ
+                # bounding box overstates overlap on a diagonal journal.
+                u = [np.dot(v.toTuple(), n) for v in f.Vertices()]
+                v = [np.dot(pt.toTuple(), n) for pt in g.Vertices()]
+                overlap = min(max(u), max(v)) - max(min(u), min(v))
+            else:
+                overlap = min(box[1, k], other[1, k]) - max(box[0, k], other[0, k])
             gap = (r - t) if inside else (t - r)
             if overlap > 0.01 and -0.0001 <= gap <= clearance:
                 results.append(
@@ -99,11 +106,11 @@ def match(a, b, sa, sb, clearance=1.0):
     return results
 
 
-def features(solids, clearance=1.0):
+def features(solids, clearance=1.0, oblique=False):
     result = []
     info = {k: surfaces(s) for k, s in solids.items()}
     for a, b in itertools.combinations(solids, 2):
-        result.extend(match(a, b, info[a], info[b], clearance))
+        result.extend(match(a, b, info[a], info[b], clearance, oblique))
     return result
 
 

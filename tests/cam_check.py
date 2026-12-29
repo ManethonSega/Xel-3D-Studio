@@ -33,6 +33,21 @@ q3 = goal(
 )
 
 
+q4 = dict(
+    input=[99, 86, 40],
+    axis=[0.6, -0.8, 0],
+    envelope=[204, 208, 132],
+    seed=376,
+    error=0.42,
+    paths=[
+        [
+            [a, 95 + 0.35 * t, 170 + t, 97 - 0.28 * t]
+            for a, t in [(-70, -4), (-45, -2), (-20, 0), (0, 0), (20, 1.5), (55, 4), (75, 4)]
+        ]
+    ],
+)
+
+
 def audit(e, q):
     net = e["spatial"]
     c = net["chosen"]
@@ -95,8 +110,8 @@ def audit(e, q):
 
 
 def make(server, i):
-    q = [q1, q2, q3][i]
-    title = ["Dwell and lift", "Independent return", "Proportional slides"][i]
+    q = [q1, q2, q3, q4][i]
+    title = ["Dwell and lift", "Independent return", "Proportional slides", "Oblique input"][i]
     r = invoke(server, action="correct", kind="invent", goal=q, title=title)
     m = r["structuredContent"]
     assert m.get("saved") and m["passed"], str(m)[:680]
@@ -123,8 +138,15 @@ def make(server, i):
     assert len(a["pairs"]) == math.comb(len(a["components"]), 2)
     assert all(v["overlap"] < 1e-5 for v in a["pairs"])
     assert len([j for j in a["joints"] if j["kind"] == "spherical"]) == 2 * len(q["paths"])
+    assert any(
+        set(mate["parts"]) == {"Tower", "Pinion"}
+        and abs(mate["gap"] - 0.32) < 0.001
+        and abs(mate["engagement"] - 12) < 0.001
+        and abs(sum(a * b for a, b in zip(mate["axis"], q["axis"]))) > 0.99999
+        for mate in a["mates"]
+    )
     files(server, m)
-    path = OUT / ("Cam-" + ["Dwell", "Return", "Shared"][i] + ".zip")
+    path = OUT / ("Cam-" + ["Dwell", "Return", "Shared", "Oblique"][i] + ".zip")
     path.write_bytes(b"".join(asset(server, k) for k in a["archive"]))
     assert hashlib.sha256(path.read_bytes()).hexdigest() == a["archiveHash"]
     with zipfile.ZipFile(path) as z:
@@ -190,6 +212,14 @@ def exercise(page, ui, initial, server, saved):
     assert test(shared) == [0, 0]
     loc("#pose-0").fill("65")
     snap("Shared")
+    oblique = make(server, 3)
+    page.evaluate(
+        """params=>document.querySelector("iframe").contentWindow.postMessage({jsonrpc:"2.0",method:"ui/notifications/tool-result",params},'*')""",
+        oblique,
+    )
+    assert test(oblique) == [0]
+    loc("#pose-0").fill("45")
+    snap("Oblique")
     act("planView")
     page.set_viewport_size({"width": 850, "height": 900})
     expect(loc("#outputs")).to_be_visible()

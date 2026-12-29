@@ -547,7 +547,7 @@ def verify(q, c, rows, t, parts, report, bindings, assembly):
         require(v < 1e-5, "Assembly overlap " + a + " / " + b)
         pairs.append(dict(pair=[a, b], overlap=float(v)))
     report["pairs"] = pairs
-    report["mates"] = [m for m in features(parts) if m["kind"] == "coaxial"]
+    report["mates"] = [m for m in features(parts, oblique="cam" in c) if m["kind"] == "coaxial"]
     if "cam" in c:
         for shaft, bearing in [
             ("Base", "Crown"),
