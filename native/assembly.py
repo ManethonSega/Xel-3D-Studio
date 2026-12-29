@@ -20,7 +20,7 @@ import vise, car, dfam, connectors
 
 def validate(q):
     require(
-        q["kind"] in ("vise", "custom", "car", "transmission", "iris", "invent"),
+        q["kind"] in ("vise", "custom", "car", "transmission", "iris", "invent", "form"),
         "Unknown mechanism",
     )
 
@@ -32,6 +32,9 @@ def validate(q):
         "Specify XYZ bed dimensions",
     )
     require(valid(q["tolerance"], 0, 1), "Specify a per-surface tolerance of 0 to 1 mm")
+    if q["kind"] == "form":
+        require(set(q) <= {"kind", "bed", "tolerance"}, "Check design inputs")
+        return
     if q["kind"] == "invent":
         require(
             set(q) <= {"kind", "goal", "tolerance", "bed"} and "goal" in q,
@@ -99,7 +102,7 @@ def validate(q):
             )
 
 
-def step_file(parts, colors):
+def step_file(parts, colors, curved=False):
     assy = cq.Assembly(name="Xel")
     for k, s in parts.items():
         color = (0.95, 0.43, 0.09) if k.endswith("Pad") or k == "Wheel" else (0.12, 0.34, 0.39)
@@ -139,6 +142,19 @@ def step_file(parts, colors):
         raise ValueError("ParCAD could not inspect the assembly after two attempts. " + failure)
     parsed = json.loads(probe.stdout)["solids"]
     volumes = sorted(s.Volume() for s in parts.values())
+    # Trimmed B-spline faces can change the default quadrature after STEP
+    # exchange. Compare the independent readers on the same STEP and use
+    # adaptive integration for the before/after source check.
+    if curved:
+        require(
+            np.allclose(
+                sorted(s.Volume(1.0e-7) for s in parts.values()),
+                sorted(s.Volume(1.0e-7) for s in reopened),
+                rtol=1.0e-5,
+            ),
+            "Curved solid volume changed in STEP",
+        )
+        volumes = sorted(s.Volume() for s in reopened)
     for check in [sorted(s.Volume() for s in reopened), sorted(x["volume_mm3"] for x in parsed)]:
         require(
             len(check) == len(volumes) and np.allclose(volumes, check, rtol=1.0e-5),
@@ -148,10 +164,31 @@ def step_file(parts, colors):
 
 
 def run(q, auto):
+    if "art" in q:
+        from artwork import explore
+
+        return explore(q, auto, generate)
+    require(
+        not any(k in q for k in ("pick", "reference")) and q["kind"] != "form",
+        "Supply a design brief",
+    )
+    return generate(q, auto)
+
+
+def generate(q, auto, ctx=None):
     if q["kind"] == "part":
         return dfam.single(q)
     live.emit("Validating assembly constraints")
-    validate(q)
+    validate({k: v for k, v in q.items() if k not in ("art", "pick", "reference")})
+    decorate = None
+    if ctx:
+        import artwork
+
+        art, style = ctx["art"], ctx["style"]
+
+        def decorate(parts):
+            artwork.paint(parts, art, style, q["kind"])
+
     design = None
     if "synthesis" in q:
         require(
@@ -178,7 +215,20 @@ def run(q, auto):
     spatial_fit = invented and isinstance(q.get("goal"), dict) and "paths" in q["goal"]
     rotations = {}
     cam_fit = invented and isinstance(q.get("goal"), dict) and "axis" in q["goal"]
-    if cam_fit:
+    if q["kind"] == "form":
+        parts = {}
+        report = dict(
+            colors={},
+            motions={},
+            driver={},
+            sequence=[],
+            joints=[],
+            mates=[],
+            pairs=[],
+            corrections=[],
+        )
+        artwork.validate_parts(parts, report, art, style, "form")
+    elif cam_fit:
         import camdrive
 
         parts, report, rotations = camdrive.design(q["goal"], live)
@@ -194,13 +244,21 @@ def run(q, auto):
         import iris, transmission
 
         parts, report = (iris if q["kind"] == "iris" else transmission).design(q, auto)
+        if ctx:
+            art["_radius"] = report["iris"]["diameter"] / 2
+            old = set(parts)
+            artwork.validate_parts(parts, report, art, style, "iris")
+            for k in sorted(set(parts) - old):
+                report["orient"][k] = "+Z"
+                report["insertion"].append(k)
+                report["removal"].insert(0, k)
     elif q["kind"] == "car":
         parts, report = car.design(q, auto)
     elif is_vise:
         parts, spacer, q, trace = vise.design(q, auto)
     else:
         parts, report = custom(
-            q["components"], q["sequence"], q["tolerance"], auto, "kinematics" in q
+            q["components"], q["sequence"], q["tolerance"], auto, "kinematics" in q, decorate
         )
     if profile:
         live.emit("Sizing connectors and checking insertion")
@@ -242,6 +300,17 @@ def run(q, auto):
         validate_controls(config, {v["name"] for v in q["components"]})
         normals.update(config.get("up", {}))
         report.setdefault("colors", {}).update(config.get("colors", {}))
+    if ctx:
+        artwork.dress(parts, report, art, style)
+        for k, up in art.get("orient", {}).items():
+            require(
+                k in parts
+                and k not in normals
+                and up in ("+Z", "-Z")
+                and (not drive or k not in old),
+                "Invalid print axis override",
+            )
+            normals[k] = up
     for k in ("STEP", "STL", "Plates"):
         Path(k).mkdir()
     tri = {}
@@ -262,7 +331,8 @@ def run(q, auto):
             live.emit(name, t, add=len(tri) > 1, done=len(tri), total=len(parts))
         lo = t.min((0, 1))
         hi = t.max((0, 1))
-        names.append(dict(name=name, center=((hi + lo) / 2).tolist(), volume=obj.Volume()))
+        volume = obj.Volume(1.0e-7) if ctx else obj.Volume()
+        names.append(dict(name=name, center=((hi + lo) / 2).tolist(), volume=volume))
         cq.exporters.export(obj, "STEP/" + name + ".step")
         if q["kind"] == "car":
             continue
@@ -294,7 +364,7 @@ def run(q, auto):
             if name in normals:
                 t = dfam.orient(t, dict(up=normals[name], swap=False))
             output[name] = printable(name, t, is_vise)
-        require(abs(output[name][2] / obj.Volume() - 1) < 0.01, "Unexpected mesh volume " + name)
+        require(abs(output[name][2] / volume - 1) < 0.01, "Unexpected mesh volume " + name)
     if config:
         from motion import evaluate
 
@@ -324,7 +394,7 @@ def run(q, auto):
     )
     live.emit("Reopening assembly STEP for inspection")
     report["probeAttempts"] = step_file(
-        parts, report["colors"] if invented else config.get("colors", {})
+        parts, report["colors"] if invented or ctx else config.get("colors", {}), curved=bool(ctx)
     )
     bounds = np.array([[t.min((0, 1)), t.max((0, 1))] for t in tri.values()])
     dims = bounds[:, 1].max(0) - bounds[:, 0].min(0)
@@ -364,6 +434,13 @@ def run(q, auto):
         note += " Sampled spatial motion with ideal gear ratios and free ball joint roll. Bond the split shells, guide feet and caps as described. Test printed socket retention, friction, backlash and strength."
     elif invented:
         note += " Planar rigid links. Motion and insertion are sampled. Collar bonding, printed play, physical loads and friction require trials."
+    if ctx:
+        live.emit("Rendering checked geometry")
+        artwork.materials(layout, report["colors"], report["materials"])
+        ctx["metrics"], ctx["masks"] = artwork.views(
+            tri, report["colors"], art, ctx["index"], ctx["reference"]
+        )
+        note += " Verify material assignments and fit in the slicer. Base materials are labels, not printer settings."
     report["limits"] = note
     Path("Report.json").write_text(json.dumps(report, indent=2, allow_nan=False), encoding="utf-8")
     manual = "Xel 3D Studio | Assembly guide\n\n" + "\n".join(

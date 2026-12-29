@@ -132,7 +132,7 @@ def printable_feature(fn,args):
     return cq.Workplane("XZ").polyline(pts+[(0,wall)]).close().extrude(-depth)
 
 
-def build(engine, program, params, sketches, frames=None):
+def build(engine, program, params, sketches, frames=None, return_solid=False):
     pc = engine == "parcad"
     require(pc or engine == "cadquery", "Choose parcad or cadquery")
     env = {name(k): number(v) for k, v in params.items()}
@@ -229,6 +229,8 @@ def build(engine, program, params, sketches, frames=None):
         run_pc("part.js", "--step", str(STEP), "--out", "views", "--size", "128", "--timeout", "20")
     else:
         require(isinstance(obj, cq.Workplane) and obj.solids().size() == 1, "Expected one solid named part")
+        if return_solid:
+            return obj.solids().val()
         cq.exporters.export(obj, str(STEP))
     if sketches:
         obj = cq.importers.importStep(str(STEP))

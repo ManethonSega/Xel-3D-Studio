@@ -1091,6 +1091,50 @@ export function studio(document, data, host) {
   }
   const dropHeight = () => Math.min(25, span * 0.12),
     pushSpeed = () => Math.min(0.35, Math.sqrt(span * 0.0008));
+  const art = r.mechanism?.artwork;
+  const chosen = art?.concepts[art.chosen-1];
+  function artCard(c, active, full=false) {
+    if (!c.image) return warn(c.name+' · '+c.reason);
+    const caption = c.referenceOverlap == null ? 'Outline fill '+Math.round(c.fill*100)+'%' : 'Reference overlap '+Math.round(c.referenceOverlap*100)+'%';
+    return `<article class="artCard ${active?'artActive':''}">
+      <button class="artImage" data-act="compareArt" aria-label="Compare concepts"><img alt="${esc(c.name)} · three CAD views" src="${host.previews.get(c.image)}"></button>
+      <div class="artLabel"><strong>${esc(c.name)}</strong><small>${esc(caption)} · W/H ${c.aspect}</small>
+      ${c.flag?warn(c.flag):''}
+      ${full?'':active?'<b>✓ Current design</b>':btn('chooseArt:'+c.index,'','Use this design','flat')}</div></article>`;
+  }
+  function artPanel() {
+    return sub('Design concepts', `<div id="concepts">
+      <p>${esc(art.brief)}</p>
+      ${art.concepts.map(c=>artCard(c,c===chosen)).join('')}
+      <div class="artTools">${btn('compareArt','','Compare')}${btn('editArt','','Refine')}</div>
+      ${art.critique?'<p>'+esc(art.critique)+'</p>':''}
+      <small>${art.automatic?'Closest to the shape targets':'Selected manually'} · All views from CAD</small>
+      </div>`, esc(r.version));
+  }
+  function editArt() {
+    const d=JSON.parse(r.mechanism.spec.art), c=d.concepts[art.chosen-1];
+    const fields=Object.entries({...d.parameters,...c.parameters}).map(([k,v])=>
+      `<label>${esc(k)}<input data-param="${esc(k)}" type="number" step="any" value="${v}"></label>`).join('');
+    dialog('Refine '+chosen.name,`<div class="artEdit">${fields}
+      <label>Part<select id="artPart">${Object.keys(chosen.colors).map(k=>'<option>'+esc(k)+'</option>').join('')}</select></label>
+      <label>Colour<input type="color" id="artColor"></label>
+      <label>Material label<input maxlength="28" id="artStock"></label>
+      <label>Design note<input maxlength="420" id="artNote" value="${esc(art.critique)}"></label>
+      <p>Optional front silhouette on a plain background. A new picture replaces the reference in this revision.</p>
+      <input type="file" id="artFile" accept="image/png,image/jpeg">
+      ${btn('saveArt','','Recheck and save revision','primary')}</div>`);
+    const update=()=>{const k=$('artPart').value;$('artColor').value=chosen.colors[k];$('artStock').value=chosen.materials[k]};
+    $('artPart').onchange=update;
+    update();
+  }
+  function revise(i, edits, file) {
+    if(changed()) return toast('Finish pending edits first');
+    $('dialog').close();
+    perform(async()=>{
+      toast('Building shapes and rechecking the assembly…',600000);
+      await host.choose(i,edits,file);
+    });
+  }
   function renderPanel() {
     const prev = panel.parentElement.scrollTop;
     let body = '';
@@ -1140,6 +1184,7 @@ export function studio(document, data, host) {
         );
       body +=
         (Object.keys(r.params).length || parts.some((p) => p.cad) ? parameterPanel() : '') + partsPanel();
+      if (art) body=artPanel()+body;
     }
     if (tab === 'try') {
       const choices = [
@@ -1773,6 +1818,23 @@ export function studio(document, data, host) {
         renderPanel();
         updateScene();
         return;
+      case 'chooseArt': return revise(Number(id));
+      case 'editArt': return editArt();
+      case 'saveArt': return revise(art.chosen,{
+        params:[...$('dcontent').querySelectorAll('[data-param]')].map(el=>[el.dataset.param,el.valueAsNumber]),
+        part:$('artPart').value, color:$('artColor').value, material:$('artStock').value, note:$('artNote').value
+      },$('artFile').files[0]);
+      case 'compareArt':
+        dialog('Compare shapes',`<div class="artGrid">${art.reference?'<article class="artCard"><img style="width:100%;aspect-ratio:1.5;object-fit:contain" alt="Reference" src="'+host.previews.get(art.reference)+'"><div class="artLabel">Reference · front</div></article>':''}${art.concepts.map(c=>artCard(c,c===chosen,true)).join('')}</div>
+          <p>Axonometric, front and top views. Each shape is fitted to the frame. Outline scores measure proportions, not artistic quality.</p>
+          ${r.revision>1?btn('priorArt','','Compare with previous revision'):''}`);
+        return;
+      case 'priorArt':
+        $('dialog').close();
+        return perform(async()=>{
+          const prev=await host.previous();
+          dialog('R'+(r.revision-1)+' and '+r.version,`<div class="artGrid">${artCard(prev.concepts[prev.chosen-1],false,true)}${artCard(chosen,true,true)}</div>`);
+        });
       case 'jointRebuild': {
         if(changed()) return toast('Finish pending edits first');
         const style=$('jointStyle').value, coupon=$('jointCoupon').value==='1';

@@ -13,7 +13,7 @@ import (
 	"time"
 )
 
-//go:embed assembly.py spatial.py camdrive.py bevel.py architect.py motion.py synthesis.py cad.py connectors.py mechanics.py vise.py manufacture.py car.py dfam.py transmission.py gears.py linkage.py iris.py
+//go:embed artwork.py assembly.py spatial.py camdrive.py bevel.py architect.py motion.py synthesis.py cad.py connectors.py mechanics.py vise.py manufacture.py car.py dfam.py transmission.py gears.py linkage.py iris.py
 var assemblyFiles embed.FS
 
 func assemblySchema() M {
@@ -45,8 +45,9 @@ func assemblySchema() M {
 			"nozzle": num, "layer": num, "modulus": num, "limit": num, "strain": num,
 			"shear": num, "pull": num, "torque": num, "coupon": M{"type": "boolean"},
 			"sites": M{"type": "array", "minItems": 1, "maxItems": 8, "items": site}}},
-		"action":  M{"type": "string", "enum": []string{"build", "correct", "test", "prepare", "status", "open"}},
-		"kind":    M{"type": "string", "enum": []string{"vise", "custom", "car", "transmission", "iris", "invent"}},
+		"action": M{"type": "string", "enum": []string{"build", "correct", "test", "prepare", "status", "open", "review"}},
+		"kind":   M{"type": "string", "enum": []string{"vise", "custom", "car", "transmission", "iris", "invent", "form"}},
+		"art":    M{"type": "string", "maxLength": 65536, "description": "Run 21 JSON design brief with features, protected regions, visual targets, concepts and material palettes."}, "pick": M{"type": "integer", "minimum": 0, "maximum": 4}, "reference": str,
 		"project": str, "base": M{"type": "integer", "minimum": 1}, "title": str, "job": str,
 		"ratio": num, "terminal": M{"type": "string", "enum": []string{"drum", "flange"}}, "direct": M{"type": "boolean"}, "backstop": M{"type": "boolean"}, "pull": num, "radius": num, "modulus": num, "allowable": num, "efficiency": num, "diameter": num, "backlash": num, "aperture": num, "blades": M{"type": "integer", "enum": []int{6, 8, 10}},
 		"components": M{"type": "array", "minItems": 2, "maxItems": 12, "items": M{"type": "object", "properties": props, "additionalProperties": false, "required": []string{"name", "project", "revision"}}},
@@ -73,6 +74,25 @@ var pendingAssembly *assemblyTask
 
 func assemblyCall(args M) (M, error) {
 	action := arg(args, "action")
+	if action == "review" {
+		r, e := designRoot()
+		if e != nil {
+			return nil, e
+		}
+		defer r.Close()
+		var n int
+		if len(args) != 3 || unpack(args["base"], &n) != nil {
+			return nil, invalid
+		}
+		m, e := loadModel(r, arg(args, "project"), n)
+		if e != nil {
+			return nil, e
+		}
+		if m.Mechanism["artwork"] == nil {
+			return nil, invalid
+		}
+		return designImages(r, cadResult(M{"project": m.Project, "revision": n, "artwork": m.Mechanism["artwork"]}), m.Mechanism)
+	}
 	if action == "open" {
 		if len(args) != 2 {
 			return nil, invalid
@@ -250,7 +270,28 @@ func assembleVariant(args M, trial *variant) (M, error) {
 		return nil, e
 	}
 	defer os.RemoveAll(dir)
-	if spec["kind"] == "transmission" || spec["kind"] == "iris" {
+	if spec["art"] != nil {
+		if prepare || trial != nil || len(source.Pins) > 0 || source.Split != nil || len(arg(spec, "art")) > 65536 {
+			return nil, invalid
+		}
+		if id := arg(spec, "reference"); id != "" {
+			b, e := readAsset(r, id)
+			if e != nil {
+				return nil, e
+			}
+			if e = os.WriteFile(filepath.Join(dir, "reference.png"), b, 0600); e != nil {
+				return nil, e
+			}
+		}
+	}
+	if spec["kind"] == "form" {
+		for _, k := range []string{"lead", "clearance", "maximum", "indexError", "sequence", "relief"} {
+			delete(spec, k)
+		}
+		if title == "" {
+			title = "Form study"
+		}
+	} else if spec["kind"] == "transmission" || spec["kind"] == "iris" {
 		if project == "" {
 			for _, k := range []string{"lead", "clearance", "maximum", "indexError", "sequence", "relief"} {
 				delete(spec, k)
@@ -303,7 +344,7 @@ func assembleVariant(args M, trial *variant) (M, error) {
 			if er = os.WriteFile(filepath.Join(dir, fmt.Sprintf("input%d.step", i)), b, 0600); er != nil {
 				return nil, er
 			}
-			if spec["synthesis"] != nil {
+			if spec["synthesis"] != nil || spec["art"] != nil {
 				recipe, err := json.Marshal(M{"program": m.CAD.Program, "parameters": m.CAD.Parameters, "checks": m.CAD.Checks, "engine": m.CAD.Engine, "sketches": m.CAD.Sketches})
 				if err != nil {
 					return nil, err
@@ -390,7 +431,7 @@ func assembleVariant(args M, trial *variant) (M, error) {
 		}
 	}
 	payload, e := json.Marshal(M{"spec": spec, "correct": action == "correct"})
-	if e != nil || len(payload) > 16384 {
+	if e != nil || len(payload) > 98304 {
 		return nil, invalid
 	}
 	modules, _ := assemblyFiles.ReadDir(".")
@@ -403,7 +444,11 @@ func assembleVariant(args M, trial *variant) (M, error) {
 			return nil, er
 		}
 	}
-	ctx, cancel := engineContext(10 * time.Minute)
+	limit := 10 * time.Minute
+	if spec["art"] != nil {
+		limit = 30 * time.Minute
+	}
+	ctx, cancel := engineContext(limit)
 	defer cancel()
 	cmd := exec.CommandContext(ctx, eng.python, "-I", "assembly.py", eng.parcad, slicer)
 	cmd.Dir = dir
@@ -429,9 +474,28 @@ func assembleVariant(args M, trial *variant) (M, error) {
 	if json.Unmarshal(lines[len(lines)-1], &report) != nil {
 		return nil, errors.New("Missing assembly result")
 	}
+	if gallery, ok := report["artwork"].(M); ok {
+		cards, ok := gallery["concepts"].([]any)
+		if !ok {
+			return nil, invalid
+		}
+		for i, v := range cards {
+			card := v.(M)
+			if card["image"] == nil {
+				continue
+			}
+			b, err := os.ReadFile(filepath.Join(dir, fmt.Sprintf("concept%d.png", i+1)))
+			if err != nil || digest(b) != arg(card, "image") {
+				return nil, invalid
+			}
+			if _, err = assetCall(M{"blob": base64.StdEncoding.EncodeToString(b)}); err != nil {
+				return nil, err
+			}
+		}
+	}
 	report["saved"] = false
 	if action == "test" || report["passed"] != true {
-		return cadResult(report), nil
+		return designImages(r, cadResult(report), report)
 	}
 	filename := "Assembly.step"
 	if single {
@@ -463,7 +527,7 @@ func assembleVariant(args M, trial *variant) (M, error) {
 		report["saved"] = false
 		report["project"] = project
 		report["revision"] = base
-		return cadResult(report), nil
+		return designImages(r, cadResult(report), report)
 	}
 	req := M{"action": "create", "kind": "solid", "format": "step", "asset": digest(step), "title": title, "dimensions": report["dimensions"]}
 	if project != "" {
@@ -478,6 +542,34 @@ func assembleVariant(args M, trial *variant) (M, error) {
 	data["saved"] = true
 	data["passed"] = true
 	result["content"] = cadResult(M{"project": data["project"], "revision": data["revision"], "report": report})["content"]
+	return designImages(r, result, report)
+}
+
+func designImages(r *os.Root, result, report M) (M, error) {
+	gallery, ok := report["artwork"].(M)
+	if !ok {
+		return result, nil
+	}
+	cards, ok := gallery["concepts"].([]any)
+	if !ok {
+		return nil, invalid
+	}
+	content := result["content"].([]M)
+	for _, v := range cards {
+		card, ok := v.(M)
+		if !ok {
+			return nil, invalid
+		}
+		if card["image"] == nil {
+			continue
+		}
+		b, e := readAsset(r, arg(card, "image"))
+		if e != nil {
+			return nil, e
+		}
+		content = append(content, M{"type": "text", "text": fmt.Sprintf("Concept %v. %s. CAD axonometric, front and top.", card["index"], arg(card, "name"))}, M{"type": "image", "mimeType": "image/png", "data": base64.StdEncoding.EncodeToString(b)})
+	}
+	result["content"] = content
 	return result, nil
 }
 func storeAssembly(report M, step, archive []byte) error {

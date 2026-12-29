@@ -166,7 +166,7 @@ def center_shaft(parts, component, tolerance, trace):
     parts[name] = obj.translate(tuple(delta))
 
 
-def custom(components, sequence, tolerance, auto, coupled=False):
+def custom(components, sequence, tolerance, auto, coupled=False, decorate=None):
     parts = {}
     directions = {}
     for i, c in enumerate(components):
@@ -180,6 +180,8 @@ def custom(components, sequence, tolerance, auto, coupled=False):
             obj = obj.rotate((0, 0, 0), (x, y, z), d)
         parts[name] = obj.translate(tuple(c.get("offset", [0, 0, 0])))
         directions[name] = c.get("insert")
+    if decorate:
+        decorate(parts)
     require(set(sequence) == set(parts) and len(sequence) == len(parts), "List each instance once")
     trace = []
     if auto:

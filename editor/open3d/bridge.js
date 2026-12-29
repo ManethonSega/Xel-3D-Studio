@@ -9,7 +9,7 @@ import studioPage from './viewer.html';
 import studioStyle from './viewer.css';
 import replayPage from './canvas.html';
 import replayStyle from './canvas.css';
-import { check } from '../geometry.js';
+import { check, encode, read, upload } from '../geometry.js';
 import { download } from '../packing.js';
 
 const palette = ['#298c81', '#cf7745', '#527f9f', '#7d719c', '#76994f'];
@@ -107,7 +107,13 @@ function adapt(m, parts, split) {
         ? 'Checked STEP · ' + checks.length + ' checks passed. Rebuilding resets section plans.'
         : 'Xel design. Surface measurements use the display mesh.',
   };
-  if (m.mechanism && !split) bindMechanism(report, m.mechanism);
+  if (m.mechanism && !split) {
+    bindMechanism(report, m.mechanism);
+    if (m.mechanism.artwork) {
+      report.view = JSON.parse(m.mechanism.spec.art).eye || [1.1,-1.7,.93];
+      report.summary = m.mechanism.limits;
+    }
+  }
   return { meshes, report, fields: [] };
 }
 
@@ -201,7 +207,45 @@ export async function openStudio(m, parts, split, mode, api) {
     document.getElementById('studioHost')?.remove();
     document.getElementById('root').hidden = false;
   }
+  const previews = new Map();
+  async function loadImages(art) {
+    if (art?.reference && !previews.has(art.reference)) {
+      const bytes=await read(art.reference);
+      previews.set(art.reference,'data:image/'+(bytes[0]===137?'png':'jpeg')+';base64,'+encode(bytes));
+    }
+    for (const c of art?.concepts || []) {
+      if (c.image && !previews.has(c.image))
+        previews.set(c.image, 'data:image/png;base64,' + encode(await read(c.image)));
+    }
+  }
+  if (!play) await loadImages(m.mechanism?.artwork);
   const host = {
+    previews,
+    async previous() {
+      const prior = (await call('assembly', { action:'review', project:m.project, base:m.revision-1 })).structuredContent.artwork;
+      await loadImages(prior);
+      return prior;
+    },
+    async choose(pick, edits, file) {
+      check(m.revision===m.base && !split && !m.pins?.length, 'Open the latest unmarked revision first');
+      const design = JSON.parse(m.mechanism.spec.art);
+      if (edits) {
+        const c = design.concepts[pick-1];
+        for (const [k,v] of edits.params) {
+          check(Number.isFinite(v), 'Use a number for '+k);
+          (c.parameters ??= {})[k] = v;
+        }
+        (c.colors ??= {})[edits.part] = edits.color;
+        (c.materials ??= {})[edits.part] = edits.material;
+        design.critique = edits.note;
+      }
+      const params = {action:'correct', ...head(), pick, art:JSON.stringify(design)};
+      if (file) params.reference = await upload(new Uint8Array(await file.arrayBuffer()));
+      let next = (await call('assembly',params)).structuredContent;
+      while (next.ready===false) next=(await call('assembly',{action:'status',job:next.job})).structuredContent;
+      check(next.saved,next.reason || 'Could not verify this choice');
+      await host.improved(next);
+    },
     async leave(target) {
       if (['timeline', 'studio', 'sections'].includes(target)) {
         return api.open(target);
