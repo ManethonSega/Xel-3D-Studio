@@ -5,21 +5,30 @@
 
 # Xel 3D Studio
 
-**Mechanical Design · Version 0.16.1 · ChatGPT Desktop on Windows x64**
+**Mechanical Design · Version 0.17.0 · ChatGPT Desktop on Windows x64**
 
 Design at full size, check fit, estimate component stress and deflection, reinforce a part, split a model and arrange compatible pieces on multiple plates. CAD computation, files and project history stay on the PC. Xel requires **no additional AI subscription or API key**, CAD installation, external viewer or Xel cloud server. ChatGPT's ordinary plan limits still apply.
 
 ## Start or continue a design
 
-Select Xel in a fresh ChatGPT Desktop chat on Windows. Check for **0.16.1** in the header. Opening Xel resumes the most recently viewed or saved local design. On a new PC, **Projects** offers **New design**, **Import model**, **Open design** and **Printer & material**. Click **Projects** to see up to three recent designs. **Calibration** opens the plate tool only when requested.
+Select Xel in a fresh ChatGPT Desktop chat on Windows. Check for **0.17.0** in **About**. Opening Xel resumes the most recently viewed or saved local design. On a new PC, **Projects** offers **New design**, **Import model**, **Open design** and **Printer & material**. Click **Projects** to see up to three recent designs. **Calibration** opens the plate tool only when requested.
 
-![Projects showing three saved models and the Continue last design button](docs/screenshots/Workspace-projects.png)
+### Watch a build
 
-Try asking Xel to do several steps in one request.
+> Make a print-in-place toy car with captive wheels. Check the motion and show me the finished model.
 
-> Make an axle guide with an 8 mm circular through-hole. Check the bore, rebuild if necessary, then show the final design.
+For a new design request, Xel asks ChatGPT to open one workspace at the start. The request appears first. Once the CAD engine produces a solid, you can rotate it while Xel builds the rest. The log shows real operations and counts, such as the second of three components. A quick change can finish before you see a draft. Simple shapes may go straight to the saved result.
 
-Xel keeps calculations in the background. When ChatGPT supplies a live workspace identifier, Xel sends the finished revision to that panel. Without one it requests one final view. Save a draft before switching projects. A pending result will not replace an unsaved edit. ChatGPT controls the actual tabs, including any left open by an older version. [See exactly what was tested on Windows](#run-13).
+![Xel assembling the roadster while the local CAD worker checks the STEP](docs/screenshots/Live-roadster.png)
+
+- **Inspect a draft.** Drag to orbit, Shift + drag to pan and scroll to zoom. Select a **3D** milestone to inspect an earlier shape, then choose **Return to latest** to follow the build again.
+- **Pause or cancel.** Xel waits for the current operation to reach a checkpoint. Resume a paused worker within 30 minutes. Cancellation before saving preserves the previous revision. The controls disappear once saving begins.
+- **Check the result.** The saved model replaces the draft in the same workspace. Select **Build log** to revisit the [chassis](docs/screenshots/Live-chassis.png) or a [dimension correction](docs/screenshots/Live-correction.png). Preview meshes are temporary. Use the saved design for export.
+- **Continue in chat.** Ask for a change in the same conversation. Xel uses the current workspace ID when available. If local edits are pending, return to the workspace and save or reset them before switching. A failed operation leaves the last saved design available.
+
+![The saved car in Studio with wheel controls and access to the build log](docs/screenshots/Live-result.png)
+
+ChatGPT controls native tabs. Xel can reuse a connected panel, but it cannot close old tabs or guarantee how Desktop will display a tool response. [Windows test coverage and limits](#run-14) · [Recent projects](docs/screenshots/Workspace-projects.png)
 
 ## Find your way around Xel
 
@@ -244,7 +253,7 @@ The [CAD tool](native/cad.go) supports **preview** without saving, **build** to 
 
 ## Try the panel and printer workflow
 
-Update the private **Xel 3D Studio** plugin in ChatGPT Desktop on Windows if offered. Start a fresh local chat with Xel selected. Ask it to create a **600 × 400 × 8 mm panel with four 8 mm holes, 20 mm inset, PLA, a rectangular 220 × 220 × 250 mm bed, a 5 mm margin per side and a 5 mm piece gap**. Keep the model flat. Check for **0.16.1** at the top of the panel. This public repository does not grant access to the private plugin.
+Update the private **Xel 3D Studio** plugin in ChatGPT Desktop on Windows if offered. Start a fresh local chat with Xel selected. Ask it to create a **600 × 400 × 8 mm panel with four 8 mm holes, 20 mm inset, PLA, a rectangular 220 × 220 × 250 mm bed, a 5 mm margin per side and a 5 mm piece gap**. Keep the model flat. Check for **0.17.0** in **About**. This public repository does not grant access to the private plugin.
 
 | Tab | What to do |
 |---|---|
@@ -361,6 +370,8 @@ These layouts are controlled examples. The plugin records the material and load 
 
 ## Storage and recovery
 
+- Xel keeps temporary build data under `%LOCALAPPDATA%\Xel 3D Studio\Projects\Designs` in folders named `live-<run>`. A new build removes temporary run folders older than 24 hours. Individual mesh previews are limited to 4 MiB and the combined preview budget is 24 MiB per run. Larger stages can show text only. The original STEP and saved revisions use their existing storage rules.
+
 - A local `last-view` marker records project recency. Opening a design does not create a revision. Xel resumes a saved design, so save edits before closing the panel. Existing projects keep their geometry when the plugin updates.
 
 - Xel stores structural reports in `Designs/studies` and result fields in `Designs/assets` under the project store. Keep both when backing up. A report references the project ID, revision, STEP hash and field hash. An old study can be viewed on its original revision. Only the current revision accepts a new solve.
@@ -375,6 +386,20 @@ These layouts are controlled examples. The plugin records the material and load 
 - Each full-size design revision can have a local plate job. The plugin publishes checksummed checkpoints using hard links on the local filesystem. Use a project location supporting hard links, such as a local NTFS volume. Reopening verifies geometry identity and placements. A stale panel cannot replace a newer checkpoint. Keep the entire Designs directory when backing up mixed jobs.
 
 ## Verification
+
+### Run 14
+
+[Source](https://github.com/ManethonSega/Xel-3D-Studio/commit/73960baf57240db834acec20479e2be61f6382de) · [Windows regression run](https://github.com/ManethonSega/Xel-3D-Studio/actions/runs/52493419924) · [Live build test](tests/live_check.py) · [Workspace test](tests/workspace_check.py)
+
+**How the workspace stays open.** Only one of the 18 tools declares a display. For the first build, `open_studio` with `mode=live` returns a workspace ID and an operation ID called `run`. Subsequent operations use `live_build` with `action=start` and the same workspace. Pass the new run to one supported CAD, assembly, analysis, reinforcement or design operation. Call `live_build` with `action=status` until ready. A separate local worker lets the panel receive updates while the calculation runs. Mesh bytes travel through the app-only frame request. The final project and revision open automatically when there are no pending edits.
+
+**Windows test.** The packaged Windows executable ran in two processes with an Edge panel in a simulated chat host. A draft was visible before the car finished. The panel received the chassis, rear axle and front axle, then opened the saved assembly. The test exercised pause, resume, cancellation, failure recovery, a second CAD correction trial, a narrow viewport and protection of an unsaved edit. One browser page and one embedded Xel frame remained open. A second workspace could not retrieve the first workspace's preview. The four Run 14 screenshots above came from [this Windows run](https://github.com/ManethonSega/Xel-3D-Studio/actions/runs/52493419924/artifacts/18134120328).
+
+**Additional local checks.** In a second simulated host with model context updates disabled, Xel created a design and showed revisions 2 and 3 in the same frame using the ID from the initial response. Xel also streamed the nine-part vise, corrected a ParCAD shaft guide and tested two reinforcement options for a CadQuery bracket. With the same illustrative 20 N load, the selected 11 mm rib reduced estimated peak stress from 6.46 to 2.14 MPa. Xel reopened the saved study. This is a numerical screening example. No print or physical load test was performed.
+
+**Desktop boundary.** The test drives Xel inside a simulated chat host. A signed-in ChatGPT Desktop session on the target PC was unavailable. The remaining check is to request a design followed by two edits in one Desktop conversation, observe the first draft before completion and confirm the same native tab is reused throughout. The test host cannot establish native tab behavior or the timing of GPT tool selection.
+
+**Release verification.** All three Windows jobs passed, including all 56 workflow steps. The private 0.17.0 release was downloaded and checked against the prepared 14-file package. Its 12 public package files matched the Windows build after accounting for private author metadata and the gzip platform header on two identical WebAssembly payloads. The two compatibility manifests were checked separately. Windows executable SHA-256 is `200da63b49fff18bae859a908ffc39a264146d5412084761de557bb0b9ba4d1c`.
 
 ### 0.16.1 dropdown contrast
 
@@ -403,7 +428,7 @@ The test opens the speedster's component list, checks all 30 options across the 
 
 **Release check.** All three Windows jobs passed. The private 0.16.0 release was downloaded again and all 14 files matched the prepared package, with manifests compared as parsed JSON. The Projects and printer screenshots show the packaged interface in local Chromium. The DfAM screenshots came from the Windows run.
 
-**Windows scope.** The workflow runs the packaged Windows executable, checks plugin discovery and drives the real workspace in an instrumented Edge host. It cannot certify how ChatGPT Desktop manages native tabs. To reproduce the remaining check, start a fresh Desktop chat with 0.16.0, open Xel, ask for a design and two revisions in the same chat and compare the Xel tab count before and after each request. Check that the last saved project returns on reopening. The expected count with live panel context is one. The plugin cannot close earlier tabs. No physical prints were tested.
+**Run 13 Windows scope.** The workflow runs the packaged Windows executable, checks plugin discovery and drives the real workspace in an instrumented Edge host. It cannot certify how ChatGPT Desktop manages native tabs. To reproduce the remaining check, start a fresh Desktop chat with 0.16.0, open Xel, ask for a design and two revisions in the same chat and compare the Xel tab count before and after each request. Check that the last saved project returns on reopening. The expected count with live panel context is one. The plugin cannot close earlier tabs. No physical prints were tested.
 
 **Test models.** The car is Xel's built-in speedster. In a separate local test, Xel generated three successive revisions with teardrop, diamond and round decorative wheel openings. Reopening each Chassis STEP in Open CASCADE confirmed two cylindrical Ø7.9 mm axle bores at X = ±27 mm. All three slices reported zero support paths in the bearing regions. No existing user car file was changed. A long slicer extrusion may include supported infill, so inspect flagged paths separately from the measured axle span.
 
@@ -678,7 +703,7 @@ The reference panel exceeded the usable rectangle by 390 mm in X and 190 mm in Y
 
 The Run 2 Windows executable matched its tested build. Its SHA-256 is `be6af86ddd2fae3e23a202719b6d31b2575d75849357ba8ef8da5052563a2128`.
 
-**Developer checks.** Use Go 1.26.4, Python 3.12 and Node.js with npm. Run `python native/build.py`, then `python tests/workflow.py`, `python tests/cad_check.py`, `python tests/view.py --cad`, `python tests/view.py --studio`, `python tests/projects.py`, `python tests/loader.py`, `python tests/view.py`, `python tests/view.py --design`, `python tests/view.py --printer`, `python tests/view.py --sections` `python tests/view.py --interface`, `python tests/view.py --jobs`, `python tests/view.py --cases` and `python tests/geometry.py`. The UI tests use Playwright and lib3mf 2.5.0. On Windows the CAD tests provision isolated engine copies. For Linux development only, install CadQuery 2.7.0 for the active Python and set `XEL_TEST_PARCAD` to the absolute path of the extracted ParCAD 0.0.95 CLI with its companion worker. The [Windows workflow](.github/workflows/run0.yml) installs test dependencies and packages the plugin. The [lockfile](editor/package-lock.json) pins build and viewer dependencies. The package includes Go and editor notices, the compressed STEP reader and Manifold 3.3.2 for section geometry. The runtime loads these components locally. To rebuild with another compatible reader, update the pinned occt-import-js package and lockfile, then rerun the build.
+**Developer checks.** Use Go 1.26.4, Python 3.12 and Node.js with npm. Run `python native/build.py`, then `python tests/workflow.py`, `python tests/view.py --live`, `python tests/view.py --workspace`, `python tests/cad_check.py`, `python tests/view.py --cad`, `python tests/view.py --studio`, `python tests/projects.py`, `python tests/loader.py`, `python tests/view.py`, `python tests/view.py --design`, `python tests/view.py --printer`, `python tests/view.py --sections` `python tests/view.py --interface`, `python tests/view.py --jobs`, `python tests/view.py --cases` and `python tests/geometry.py`. The UI tests use Playwright and lib3mf 2.5.0. On Windows the CAD tests provision isolated engine copies. For Linux development only, install CadQuery 2.7.0 for the active Python and set `XEL_TEST_PARCAD` to the absolute path of the extracted ParCAD 0.0.95 CLI with its companion worker. The [Windows workflow](.github/workflows/run0.yml) installs test dependencies and packages the plugin. The [lockfile](editor/package-lock.json) pins build and viewer dependencies. The package includes Go and editor notices, the compressed STEP reader and Manifold 3.3.2 for section geometry. The runtime loads these components locally. To rebuild with another compatible reader, update the pinned occt-import-js package and lockfile, then rerun the build.
 
 The CAD worker runs as the current user with a temporary working directory, a limited environment and a timeout. It is not an OS sandbox. The local server starts fixed calibration build and measurement roles with temporary working directories, restricted environment variables and a timeout. They run with the current user's OS permissions. The Design editor runs in the embedded panel. Inputs are parsed as data. File transfers use the local plugin, with no external CAD service or metered AI backend. Chat prompts, dimensions and view captions can be visible to ChatGPT.
 
@@ -842,6 +867,10 @@ Implemented in 0.15.0. [Run 12 verification](#run-12) covers a two-speed planeta
 ### Run 13. Preserve functional geometry and reuse the workspace
 
 Version 0.16.0 separates printer limits from design intent, makes reshaping optional and resumes local projects. [Run 13 verification](#run-13) distinguishes Windows plugin testing from the remaining live Desktop check.
+
+### Run 14. Follow a build in one workspace
+
+Version 0.17.0 adds local worker progress, draft meshes, checkpoint controls and a build log. [Run 14 verification](#run-14) records what the Windows tests covered.
 
 ### Later. Deliver a reproducible build package
 
