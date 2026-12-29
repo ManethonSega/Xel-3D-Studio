@@ -5,13 +5,13 @@
 
 # Xel 3D Studio
 
-**Mechanical Design · Version 0.19.0 · ChatGPT Desktop on Windows x64**
+**Mechanical Design · Version 0.20.0 · ChatGPT Desktop on Windows x64**
 
 Design at full size, check fit, estimate component stress and deflection, reinforce a part, split a model and arrange compatible pieces on multiple plates. CAD computation, files and project history stay on the PC. Xel requires **no additional AI subscription or API key**, CAD installation, external viewer or Xel cloud server. ChatGPT's ordinary plan limits still apply.
 
 ## Start or continue a design
 
-Select Xel in a fresh ChatGPT Desktop chat on Windows. Check for **0.19.0** in **About**. Opening Xel resumes the most recently viewed or saved local design. On a new PC, **Projects** offers **New design**, **Import model**, **Open design** and **Printer & material**. Click **Projects** to see up to three recent designs. **Calibration** opens the plate tool only when requested.
+Select Xel in a fresh ChatGPT Desktop chat on Windows. Check for **0.20.0** in **About**. Opening Xel resumes the most recently viewed or saved local design. On a new PC, **Projects** offers **New design**, **Import model**, **Open design** and **Printer & material**. Click **Projects** to see up to three recent designs. **Calibration** opens the plate tool only when requested.
 
 ### Watch a build
 
@@ -29,6 +29,50 @@ For a new design request, Xel asks ChatGPT to open one workspace at the start. T
 ![The saved car in Studio with wheel controls and access to the build log](docs/screenshots/Live-result.png)
 
 ChatGPT controls native tabs. Xel can reuse a connected panel, but it cannot close old tabs or guarantee how Desktop will display a tool response. [Windows test coverage and limits](#run-14) · [Recent projects](docs/screenshots/Workspace-projects.png)
+
+## Test coupled motion
+
+> Check the steering linkage through at least 21° either way. Find where the parts first touch and leave a 2° margin. Spin each wheel with the steering turned, open both doors and lift the roof. Show me which parts limit travel.
+
+In a **custom assembly**, open **Test → Motion**. Set a position, then move another control. The first stays where you left it. A rotating member follows its carrier, with its own rotation applied about the moving axis. **Reset position** returns all controls to the assembled state. Use **Joints** to inspect individual retainers and **Mechanism** to review assembly order.
+
+![Coast 130 in the Windows Motion panel, with steering, doors and roof controls](docs/screenshots/Coupled-Coast.png)
+
+[See the moving assembly and Windows results](#run-16) · [Solver](native/motion.py) · [Rebuild the test](tests/coupled_check.py)
+
+### What Xel solves
+
+ChatGPT supplies ordinary checked solids, the intended connections, a motion graph and minimum travel. Xel measures pivots on the actual parts, closes planar loops, composes child motion, searches for travel limits and checks the moving meshes. The solver runs locally with the existing CAD runtime. No extra AI subscription, API key or Xel server is required.
+
+| Joint or input | What to provide | What Xel does |
+| --- | --- | --- |
+| Planar four-bar | Ground, input, coupler and output in loop order | Finds four parallel pivot axes in the assembly, keeps the original branch and solves the other two angles for each input |
+| Hinge | Parent and child with one shared axis | Measures the axis from coaxial faces and tests angular travel |
+| Slide | Parent, child and XYZ direction | Normalizes the direction and checks linear motion in mm |
+| Rotating connector | A connector site with signed travel | Carries the pin with the base and the sleeve with the rotating member |
+| Fixed connector | A connector site with zero travel | Moves the parts together and allows multiple fixed fasteners on the same pair |
+
+<details>
+<summary>Control format for a custom assembly</summary>
+
+Add the following field to the existing custom assembly request. Substitute the actual component names and travel requirements.
+
+```json
+{
+  "kinematics": {
+    "controls": [
+      {"type":"fourbar","label":"Input angle","parts":["Stand","Arm","Bar","Follower"],"range":[-40,40],"required":[-15,15],"margin":2},
+      {"type":"slide","label":"Extension","parts":["Follower","Guide"],"axis":[0,1,0],"range":[0,12]}
+    ]
+  }
+}
+```
+
+Use one to five controls. Ranges include zero and use half-degree or half-mm increments. Each moving part has one parent. Declare rotating connector sites only once. Their controls appear automatically. Optional `up` and `colors` maps under `kinematics` specify signed print axes and hex colors per source component.
+
+Without `required`, the entire requested range must pass. With a narrower required range, Xel stops at first sampled contact or loss of closure and backs off by the specified margin, at least one sample. The build fails if the remaining travel falls short. The combined check also rejects interference between motions that pass separately. See `Report.json` in the manufacturing ZIP for the control graph, sampled stops, closure error and counts.
+
+</details>
 
 ## Choosing a connector
 
@@ -51,7 +95,7 @@ Under **Test → Joints**, select a joint to inspect its size, clearance, load a
 
 ### Give Xel a choice
 
-For a custom assembly, specify one to eight sites on checked single-solid components. Each moving member needs a separate site on a stationary base, access from the entry face and room for the retainer behind the base. Use the six signed XYZ directions. The three grip lengths are member thickness, axial gap and base thickness in mm. Travel is relative to the shaft, signed 360° for full rotation, 10° through 320° in either direction for a stopped hinge, or 0° for a locked connection. Loads are per site in N and N·mm.
+For a custom assembly, specify one to eight sites on checked single-solid components. Each rotating member needs a separate site, access from the entry face and room for the retainer behind the base. The base can ride on a linkage in coupled motion. A connector member cannot also serve as a connector base. Use the six signed XYZ directions. The three grip lengths are member thickness, axial gap and base thickness in mm. Travel is relative to the shaft, signed 360° for full rotation, 10° through 320° in either direction for a stopped hinge, or 0° for a locked connection. Loads are per site in N and N·mm.
 
 <details>
 <summary>Example connection settings for two positioned solids</summary>
@@ -322,7 +366,7 @@ The [CAD tool](native/cad.go) supports **preview** without saving, **build** to 
 
 ## Try the panel and printer workflow
 
-Update the private **Xel 3D Studio** plugin in ChatGPT Desktop on Windows if offered. Start a fresh local chat with Xel selected. Ask it to create a **600 × 400 × 8 mm panel with four 8 mm holes, 20 mm inset, PLA, a rectangular 220 × 220 × 250 mm bed, a 5 mm margin per side and a 5 mm piece gap**. Keep the model flat. Check for **0.19.0** in **About**. This public repository does not grant access to the private plugin.
+Update the private **Xel 3D Studio** plugin in ChatGPT Desktop on Windows if offered. Start a fresh local chat with Xel selected. Ask it to create a **600 × 400 × 8 mm panel with four 8 mm holes, 20 mm inset, PLA, a rectangular 220 × 220 × 250 mm bed, a 5 mm margin per side and a 5 mm piece gap**. Keep the model flat. Check for **0.20.0** in **About**. This public repository does not grant access to the private plugin.
 
 | Tab | What to do |
 |---|---|
@@ -455,6 +499,36 @@ These layouts are controlled examples. The plugin records the material and load 
 - Each full-size design revision can have a local plate job. The plugin publishes checksummed checkpoints using hard links on the local filesystem. Use a project location supporting hard links, such as a local NTFS volume. Reopening verifies geometry identity and placements. A stale panel cannot replace a newer checkpoint. Keep the entire Designs directory when backing up mixed jobs.
 
 ## Verification
+
+### Run 16
+
+[Windows run 52530788981](https://github.com/ManethonSega/Xel-3D-Studio/actions/runs/52530788981) · [Tested code](https://github.com/ManethonSega/Xel-3D-Studio/commit/57d1864b3380fcfceccd57bc19ce290e754c7342) · [Coast 130 design inputs](tests/fixtures/coast130.json) · [Independent constraint cases](tests/motion_test.py)
+
+The Windows workflow passed all six jobs. The coupled test built nine CAD source designs through the packaged Xel tools, positioned twelve components, added six snap pins and six sleeves, then reopened the saved revision. The fixture contains the product geometry and requested joints. No Coast model, part list, predicted stops or motion frames are embedded in the solver.
+
+| Coast 130 check | Windows result |
+| --- | --- |
+| Assembly | 24 parts, 276 static pairs, 2,506 insertion pair samples |
+| Parallel steering | First link to body contact at ±24°. Usable input ±22°. Maximum numerical closure error 1.68e-14 mm |
+| Doors | Opening contact at 82.5° each. Left travel from 0 to −80°, right from 0 to +80° |
+| Removable canopy | 48 mm of vertical extraction checked |
+| Four wheels | Full revolutions at three steering positions, 864 independent rotation checks |
+| Combined motion | 1,080 synchronized poses and 189 combinations of steering, door and extraction positions |
+| Full motion search | 2,659 sampled states and 419,508 moving pair tests, including the stop searches |
+| Edge workspace | Eight sliders, visible motion, reset, switching to Joints and back, and a narrow layout check |
+| Export | Assembled STEP, 24 individual solids and two 3MF plates on a 220 × 220 × 250 mm bed |
+
+![Door and roof movement with the steering turned, rendered by Xel on Windows](docs/screenshots/Coupled-Lift.png)
+
+![Wheel controls and measured motion checks on Windows](docs/screenshots/Coupled-Travel.png)
+
+An independent Open CASCADE read of the Windows archive verified positive volumes for all assembly and individual solids. Strict lib3mf opened both plates. The first holds the frame and body, the second the other 22 pieces. Each appears once, with at least 5 mm of plate margin and spacing. Mesh volumes agree with the solids to within 1%.
+
+The numerical suite checks a non-parallelogram linkage in the YZ plane, branch continuity, an unreachable input, ambiguous and nonparallel pivots, conflicting and cyclic parents, invalid ranges and a collision caused only by combined travel.
+
+**Limits.** Windows tests used the packaged executable and Edge with a simulated chat host. A signed-in Desktop session and physical prints were outside this test. The loop error is a numerical residual. It says nothing about manufacturing tolerance. Coast has parallel steering, so the two front wheels turn together without an Ackermann angle difference. Xel samples geometry and does not guarantee continuous clearance between samples. Snap fatigue, friction, load capacity and real print fit remain unverified. The solver supports the constraint types above and requires a supplied graph.
+
+To repeat on Windows, follow the [workflow](.github/workflows/run0.yml) for Go, Python and test dependencies. Run `python native/build.py`, `python tests/motion_test.py` and `python tests/view.py --coupled`. The test writes `build/Coast-130.zip` and three screenshots. The executable SHA-256 for 0.20.0 is `0e64ff6201ca25ce71154da4956d1457649b6395a9b05f08a9790571695506b0`.
 
 ### Run 15
 
@@ -855,12 +929,13 @@ Xel 3D Studio is one interactive plugin for **ChatGPT Desktop on Windows**. The 
 | [CadQuery 2.7.0](https://pypi.org/project/cadquery/2.7.0/) | Workplane modelling, STEP validation and geometric gauges | Integrated private Python runtime and pinned wheels. |
 | [Open3DBuilds](https://github.com/limin112/Open3DBuilds/tree/1086cc4c4dc6f7a3936d0eb2235c5d1f3f8c191e) | Studio and Canvas, selection, measurements, sketches, sections and replay | Integrated locally. Xel retains project storage, CAD checks, printer settings and plate exports. |
 | [scikit-fem 12.0.2](https://pypi.org/project/scikit-fem/12.0.2/) and [SciPy 1.17.0](https://pypi.org/project/scipy/1.17.0/) | Local finite elements, sparse factorization and eigenvalue analysis | Pinned wheels with upstream license files. No system solver installation. |
+| [python-fcl 0.7.0.11](https://pypi.org/project/python-fcl/0.7.0.11/) | Sample moving surface intersections using FCL | Pinned Windows wheel with upstream license |
 | [Shapely 2.1.2](https://pypi.org/project/shapely/2.1.2/) and [GEOS](https://libgeos.org/) | Test gear flanks, intersect moving sections and measure the iris aperture. | Pinned Windows wheel with upstream license notices. |
 | [PrusaSlicer 2.8.1](https://github.com/prusa3d/PrusaSlicer/tree/version_2.8.1) | Verify support volumes, material use, bridges and bearing access on generated plates. | Unmodified local command-line slicer downloaded on first comparison. |
 | [CLI-CAD](https://github.com/andrewimm/cli-cad/tree/4189adae221d898b20d20b4332011723e11a311f) | Local load cases, static analysis, refinement and diagnostic plots | Adapt the calculations to run locally without requiring a separate installation. Add a separate buckling study. |
 | [Aircad plugin](https://github.com/aircadinc/aircad-plugin/tree/ac721455d457fcd2356e557904989e5336487701) | Draft review, repeatable commands and dimensioned drawings | Reimplement the needed operations locally. Its public connector does not include the hosted CAD engine. |
 
-ParCAD, CadQuery, Shapely, scikit-fem and SciPy are runtime dependencies downloaded on first use with their upstream notices. Open3DBuilds interface components ship with the plugin. CLI-CAD and Aircad remain research references. [OpenAI’s plugin documentation](https://help.openai.com/en/articles/20001256-plugins-in-chatgpt) and the [interactive UI specification](https://developers.openai.com/apps-sdk/build/chatgpt-ui) inform Run 0. [Claude 3D Builds](https://support.claude.com/en/articles/19151300-get-started-with-claude-3d-builds) is the workflow benchmark.
+ParCAD, CadQuery, Shapely, python-fcl, scikit-fem and SciPy are runtime dependencies downloaded on first use with their upstream notices. Open3DBuilds interface components ship with the plugin. CLI-CAD and Aircad remain research references. [OpenAI’s plugin documentation](https://help.openai.com/en/articles/20001256-plugins-in-chatgpt) and the [interactive UI specification](https://developers.openai.com/apps-sdk/build/chatgpt-ui) inform Run 0. [Claude 3D Builds](https://support.claude.com/en/articles/19151300-get-started-with-claude-3d-builds) is the workflow benchmark.
 
 ## Designing one part across many plates
 
@@ -914,7 +989,10 @@ The runs proceed in order. Each finishes with one integrated demonstration, a sh
 | 11 | Print-aware geometry, orientation, support reduction and real slicer verification | 6 through 10 |
 | 12 | Planetary drives and ring-operated irises | 6 through 11 |
 | 13 | Preserve functional geometry and reuse the active workspace | 6 through 12 |
-| Later | Drawings, packaging and physical qualification | 6 through 13 |
+| 14 | Live progress and geometry in one workspace | 13 |
+| 15 | Load-aware connectors and joint controls | 8, 11, 14 |
+| 16 | Coupled motion and travel verification | 8, 14, 15 |
+| Later | Drawings, packaging and physical qualification | 6 through 16 |
 
 ### Run 0. Prove the desktop workflow and cost boundary
 
@@ -999,6 +1077,10 @@ Version 0.17.0 adds local worker progress, draft meshes, checkpoint controls and
 ### Run 15. Choose connections from motion, space and loads
 
 Version 0.19.0 adds parametric snap retainers, direct bores, replaceable hubs, keyed joints, load estimates, fit coupons and the **Test → Joints** controls. [Windows acceptance results](#run-15) include the six assemblies and the cases Xel rejected.
+
+### Run 16. Solve coupled motion
+
+Version 0.20.0 adds measured planar constraints, nested transforms, collision-limited motion and independent sliders in **Test → Motion**. [Windows acceptance](#run-16) uses Coast 130 and a separate unequal linkage.
 
 ### Later. Deliver a reproducible build package
 
