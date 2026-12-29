@@ -168,4 +168,79 @@ def exercise(page, ui, initial, server, saved):
         )
         snap(suffix)
         act("close")
+    if key in ("Coast", "Iris"):
+        act("tab:try")
+        if key == "Coast":
+            act("trial:coupled")
+            loc("#pose-0").fill("21")
+            loc("#pose-1").fill("-60")
+            expect(loc("#poseValue0")).to_have_text("21°")
+            expect(loc("#poseValue1")).to_have_text("-60°")
+        else:
+            act("trial:drive")
+            loc("#travel").fill("0")
+            expect(loc("#apertureNow")).to_have_text("Ø 0.0 mm")
+            loc("#travel").press("End")
+            expect(loc("#apertureNow")).to_have_text("Ø 28.0 mm")
+        snap("-motion")
+    elif key in ("Clock", "Driver"):
+        value = "640" if key == "Clock" else "15"
+        loc("#travel").fill(value)
+        expect(loc("#travel")).to_have_value(value)
+        snap("-motion")
+    elif key == "Lamp":
+        directions(server, page, loc, act)
     print("PASS Studio", key, flush=True)
+
+
+def directions(server, page, loc, act):
+    shapes = [
+        "rect(28,16).extrude(t)",
+        "polygon(3,34).extrude(t)",
+        "circle(12).circle(6).extrude(t)",
+    ]
+    art = dict(
+        brief="Study a small badge",
+        aspect=1.5,
+        creative=dict(count=8, preference="restrained"),
+        concepts=[
+            dict(
+                name="Profile " + str(i),
+                features=[briefs.op("Badge", "new", shape)],
+                ranges=dict(t=[6, 20]),
+            )
+            for i, shape in enumerate(shapes)
+        ],
+    )
+    for n in (7, 13, 12, 8):
+        art["creative"]["count"] = n
+        reply = invoke(
+            server, action="correct", title="Profile test", kind="form", art=json.dumps(art)
+        )
+        m = reply["structuredContent"]
+        if n in (7, 13):
+            assert not m.get("saved") and "8 to 12" in m["reason"]
+        else:
+            assert m.get("saved"), str(m)[:230]
+            studio = m["mechanism"]["artwork"]["studio"]
+            assert len(studio["studies"]) == n and studio["provisional"]
+    page.evaluate(
+        """params=>document.querySelector("iframe").contentWindow.postMessage({jsonrpc:"2.0",method:"ui/notifications/tool-result",params},'*')""",
+        reply,
+    )
+    expect(loc("#artMood")).to_have_value("restrained")
+    loc("#artMood").select_option("expressive")
+    act("resampleArt")
+    expect(loc("#version")).to_contain_text("R2", timeout=300000)
+    new = server.call("assembly", action="open", project=m["project"])["structuredContent"]
+    info = new["mechanism"]["artwork"]["studio"]
+    assert (
+        info["preference"] == "expressive"
+        and new["revision"] == 2
+        and info["selected"] != studio["selected"]
+    )
+    assert new["dimensions"]["height"] > m["dimensions"]["height"]
+    files(server, new)
+    print(
+        "PASS 8 and 12 studies, bad counts rejected and UI preference changes geometry", flush=True
+    )

@@ -119,6 +119,9 @@ def shortlist(art):
             ]
         )
         score = float(max(overlaps) + np.mean(overlaps) * 0.45 + preference * 0.45)
+        # Outside balanced mode, meet the requested direction first among
+        # admissible trios. Let shape separation break any remaining tie.
+        score = (0.0 if mood == "balanced" else float(preference), score)
         if best is None or score < best[0]:
             best = (score, trio, overlaps)
     require(best, "Need three visually distinct constructions. Change profiles or operations.")
