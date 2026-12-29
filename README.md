@@ -5,13 +5,13 @@
 
 # Xel 3D Studio
 
-**Mechanical Design · Version 0.24.0 · ChatGPT Desktop on Windows x64**
+**Mechanical Design · Version 0.25.0 · ChatGPT Desktop on Windows x64**
 
-Generate a bevel gear drive, cam and spatial linkage from motion targets, design at full size, check fit, estimate component stress and deflection, reinforce a part, split a model and arrange compatible pieces on multiple plates. CAD computation, files and project history stay on the PC. Xel requires **no additional AI subscription or API key**, CAD installation, external viewer or Xel cloud server. ChatGPT's ordinary plan limits still apply.
+Develop visual concepts from a brief, compare them in 3D, refine the geometry and retest the design. Generate a bevel gear drive, cam and spatial linkage from motion targets, design at full size, check fit, estimate component stress and deflection, reinforce a part, split a model and arrange compatible pieces on multiple plates. CAD computation and project history stay on the PC. Xel returns requested previews and reports to ChatGPT. Xel requires **no additional AI subscription or API key**, CAD installation, external viewer or Xel cloud server. ChatGPT's ordinary plan limits still apply.
 
 ## Start or continue a design
 
-Select Xel in a fresh ChatGPT Desktop chat on Windows. Check for **0.24.0** in **About**. Opening Xel resumes the most recently viewed or saved local design. On a new PC, **Projects** offers **New design**, **Import model**, **Open design** and **Printer & material**. Click **Projects** to browse the full local gallery. **Calibration** opens the plate tool only when requested.
+Select Xel in a fresh ChatGPT Desktop chat on Windows. Check for **0.25.0** in **About**. Opening Xel resumes the most recently viewed or saved local design. On a new PC, **Projects** offers **New design**, **Import model**, **Open design** and **Printer & material**. Click **Projects** to browse the full local gallery. **Calibration** opens the plate tool only when requested.
 
 ### Find older projects
 
@@ -37,6 +37,33 @@ For a new design request, Xel asks ChatGPT to open one workspace at the start. T
 ![The saved car in Studio with wheel controls and access to the build log](docs/screenshots/Live-result.png)
 
 ChatGPT controls native tabs. Xel can reuse a connected panel, but it cannot close old tabs or guarantee how Desktop will display a tool response. [Windows test coverage and limits](#run-14) · [Local projects](docs/screenshots/Workspace-gallery.png)
+
+## Design something beautiful that works
+
+Ask Xel for a functional product and a visual direction in the same request. For example, try “Design a small tabletop object that casts leaf-shaped shadows. Give me two distinct silhouettes, leave room for my 40 × 12 mm battery light, and choose one after inspecting the CAD.”
+
+![The Windows workspace showing the twisted lamp shade and two design directions](docs/screenshots/Art-Lamp.png)
+
+**ChatGPT develops the design.** It interprets a photo, drawing or written brief, proposes distinct shapes, identifies dimensions that need confirmation and critiques the actual CAD views. It can sketch concepts through included image generation when available. The local process runs without an AI service, API key or extra subscription. When image generation is unavailable, use Xel's automatic CAD views. ChatGPT plan limits apply. Xel sends the requested CAD previews back to the conversation for inspection.
+
+**Xel builds and checks the geometry.** It tries up to four proposals per request, checks each candidate before ranking it and returns the reasons for rejected shapes. The front view faces along Y. Automatic selection favours the requested width-to-height ratio, silhouette fill and optional reference overlap. Close reference matches trigger a warning. A colour change alone cannot count as a second shape. These comparisons cannot judge beauty, establish originality or infer dimensions from a picture.
+
+1. Open **Design** in a project with concepts. Choose **Compare** for axonometric, front and top views rendered from each candidate. The views are fitted independently. Refer to dimensions for scale.
+2. Select **Use this design** to override the automatic choice. Use **Refine** to edit exposed numeric parameters, part colour, material label or a design note. Add an optional PNG or JPEG up to 8 MiB and 12 megapixels. A single front silhouette on a contrasting plain background works best.
+3. Choose **Recheck and save revision**. The parts, fit checks and declared motion tests rebuild together. A failed selection leaves the last saved revision in place. In **Compare**, choose **Compare with previous revision** to inspect both shapes.
+4. Export the **Manufacturing ZIP** for assembly STEP, individual STEP and STL files, plate 3MFs, instructions, checks, editable design inputs, material assignments and the accepted CAD previews. 3MF base materials describe colour and stock. Confirm filament, extruder, orientation and supports in the slicer.
+
+| Compare proposals | Inspect the revised shade |
+| --- | --- |
+| ![A sketch and real CAD projections in the comparison dialog](docs/screenshots/Art-Lamp-compare.png) | ![The ten-rib and nine-rib revisions side by side](docs/screenshots/Art-History.png) |
+
+### Authoring a design from chat
+
+Use the [design workflow](xel-3d-studio/skills/xel-plate/SKILL.md) with one live workspace. Pass an encoded JSON brief as `art` to `assembly` with `action=correct`. Start with `kind=form` for new solids, `custom` for versioned components with existing connections and controls, or `iris` to extend the existing diaphragm. Use `pick=0` for automatic ranking or a one-based candidate number. Use `assembly` with `action=review`, project and base revision to retrieve the stored CAD views without rebuilding.
+
+- Specify `brief`, target `aspect`, optional `fill`, common features, and a `concepts` array with numeric parameter overrides, features, colours and materials. The bounded CAD expression reader handles profiles, rounded edges and boolean features. Fluted lofts add varying radius, amplitude and twist. Repeat additions or cuts for raised textures and engraving.
+- Existing parts are locked by default. Allow changes only inside specified boxes in assembly coordinates. Use solid or empty gauges for mating geometry and access. Define motion checks explicitly. Static clearance alone cannot establish that an assembly works.
+- Reuse the current project and base for another iteration. The saved design retains the construction inputs. The manufacturing package includes the custom part programs where available. Keep the local project for direct edits and history.
 
 ## Generate a bevel drive and a cam from motion goals
 
@@ -561,7 +588,7 @@ The [CAD tool](native/cad.go) supports **preview** without saving, **build** to 
 
 ## Try the panel and printer workflow
 
-Update the private **Xel 3D Studio** plugin in ChatGPT Desktop on Windows if offered. Start a fresh local chat with Xel selected. Ask it to create a **600 × 400 × 8 mm panel with four 8 mm holes, 20 mm inset, PLA, a rectangular 220 × 220 × 250 mm bed, a 5 mm margin per side and a 5 mm piece gap**. Keep the model flat. Check for **0.24.0** in **About**. This public repository does not grant access to the private plugin.
+Update the private **Xel 3D Studio** plugin in ChatGPT Desktop on Windows if offered. Start a fresh local chat with Xel selected. Ask it to create a **600 × 400 × 8 mm panel with four 8 mm holes, 20 mm inset, PLA, a rectangular 220 × 220 × 250 mm bed, a 5 mm margin per side and a 5 mm piece gap**. Keep the model flat. Check for **0.25.0** in **About**. This public repository does not grant access to the private plugin.
 
 | Tab | What to do |
 |---|---|
@@ -694,6 +721,31 @@ These layouts are controlled examples. The plugin records the material and load 
 - Each full-size design revision can have a local plate job. The plugin publishes checksummed checkpoints using hard links on the local filesystem. Use a project location supporting hard links, such as a local NTFS volume. Reopening verifies geometry identity and placements. A stale panel cannot replace a newer checkpoint. Keep the entire Designs directory when backing up mixed jobs.
 
 ## Verification
+
+### Run 21
+
+[Windows test run](https://github.com/ManethonSega/Xel-3D-Studio/actions/runs/52614931078) · [Tested code](https://github.com/ManethonSega/Xel-3D-Studio/commit/1867bc31a27f20bfdc111571946944c8fe622a28) · [Product inputs](tests/art_briefs.py) · [Acceptance tests](tests/art_check.py)
+
+All eleven Windows jobs passed. The packaged Xel executable built two shapes for each of three briefs. Edge exercised the actual embedded interface with a simulated ChatGPT host. These checks cover Windows x64, the stdio process, CAD engines and panel. They do not establish behaviour in a particular signed-in Desktop session. The three product briefs live under tests. GPT supplied the design directions, geometry inputs and critique. Xel handled the builds, measurements, ranking and regression checks. CI replays the inputs without calling an AI service.
+
+| Design | Checked result | Parts / plates | Windows views |
+| --- | --- | ---: | --- |
+| Coast 130 V2 | Saltwater coupe and Dune scout. The selected car retains the original steering, four rolling snap-fit wheels, two doors and removable roof. Overall length is 207 mm. | 24 / 2 | [Compare](docs/screenshots/Art-Coast-compare.png) · [Motion](docs/screenshots/Art-Coast-motion.png) |
+| Iris jar V6 | Reeded porcelain and Tidal chalice. Six leaves retract from the 28 mm mouth. A separate collar bonds under the fixed lid and screws onto the vessel. | 13 / 5 | [Compare](docs/screenshots/Art-Iris-compare.png) · [Open](docs/screenshots/Art-Iris-motion.png) |
+| Luma desk lamp | Dawn spiral and Lantern bloom. The removable shade uses a fluted loft. The second revision changes ten ribs to nine and deepens the copper trim colour. | 3 / 2 per revision | [Design](docs/screenshots/Art-Lamp.png) · [History](docs/screenshots/Art-History.png) |
+
+| Coast 130 V2 | Iris jar V6 |
+| --- | --- |
+| ![Coast with sculpted front fairings and alternate roof designs](docs/screenshots/Art-Coast.png) | ![Iris jar with a threaded collar, fluted grip and brass-coloured control ring](docs/screenshots/Art-Iris.png) |
+
+**What was measured**
+
+- The Coast study reuses the Run 16 component sources. Both designs passed the coupled solver. The selected version checked 276 part pairs, 1,080 coupled poses and 864 independent rolling samples. The panel test moved the steering and one door. Printed snap retention, friction and durability still need trials.
+- The jar uses the existing diaphragm solver. Xel checked 241 forward and return poses and sampled 145 positions along three turns of screw removal. The projected opening varied from zero to 615.72 mm². The interior has a flat floor and a wider chamber below the neck. The iris clears the mouth. The opening is narrower than the chamber. **Inspect supports and bridge paths**, particularly the vessel shoulder on plate 2. A long slicer extrusion is not a measurement of free air span. Check thread fit, collar bonding, support removal and operation on a print.
+- The lamp test used a plain-background sketch. R1 front silhouettes overlapped it by about 90% and 71% after cropping and rescaling. The selected 159 mm housing fits an assumed 40 mm diameter, 12 mm tall battery LED puck in CAD. Electronics, thermal performance, stability and illumination remain untested.
+- Xel reopened the STEP assemblies and checked their volumes. Strict lib3mf reads verified manifold oriented meshes. The tests compared saved and returned preview hashes, reloaded earlier geometry, exercised selection and preserved the last good revision after a failed gauge. An additional independent read of the exported assemblies checked the mouth, floor, light cavity and per-object 3MF colour and material records.
+
+Windows executable SHA-256 for 0.25.0 is `f41380f7bccce4c3936b6dceda60d6a4c7cfdb6bb76596867d0d0f92e7683388`.
 
 ### Run 20
 
@@ -1385,6 +1437,10 @@ Version 0.23.0 adds motion-driven gear trees, inclined sliders and ball-jointed 
 ### Run 20. Combine bevel gears, cams and spatial links
 
 Version 0.24.0 adds motion-driven face cams, shared and independent rocker layouts, diagonal shaft checks and refitting for pin clearance. [Windows acceptance](#run-20) covers four motion goals.
+
+### Run 21. Develop and compare industrial designs
+
+Version 0.25.0 adds local CAD concept rendering, visual comparison, part-level materials, editable forms and rechecking after design edits. [Windows acceptance](#run-21).
 
 ### Later. Deliver a reproducible build package
 
