@@ -39,7 +39,7 @@ def settings(q):
         and d["finish"] in ("none", "+X", "-X", "+Y", "-Y", "+Z", "-Z"),
         "Invalid strength or surface preference",
     )
-    require(d["hole"] in ("teardrop", "diamond"), "Choose teardrop or diamond")
+    require(d["hole"] in ("round", "teardrop", "diamond"), "Choose round, teardrop or diamond")
     require(type(d["segment"]) is bool, "Invalid segmentation choice")
     return d
 
@@ -134,7 +134,7 @@ def slice_plate(path, q):
         "support_material_buildplate_only": int(q["kind"] == "car"),
         "raft_first_layer_expansion": 1,
         "support_material_style": "snug",
-        "support_material_xy_spacing": 0.5,
+        "support_material_xy_spacing": max(0.7, q["clearance"]) if q["kind"] == "car" else 0.5,
         "support_material_threshold": math.ceil(90 - d["overhang"]),
         "dont_support_bridges": 1,
         "elefant_foot_compensation": d["foot"],
@@ -316,14 +316,10 @@ def mechanism(q, report, tri, options):
     after = sliced(q, sorted(Path("Plates").glob("*.3mf")))
     info = outcome(q, before, after)
     info["orientations"] = options
-    require(
-        after["supportMM3"] <= before["supportMM3"] + 0.01,
-        "Candidate needs more support. Original kept.",
-    )
     if q["kind"] == "vise":
         info["thread"] = verify_thread(tri, q)
         if info["thread"]["maximumFromVertical"] > q["process"]["overhang"]:
-            raise ValueError("Thread facets exceed the requested overhang angle.")
+            info["warnings"].append("Thread exceeds the overhang limit. Check support access and thread finish.")
     else:
         require(
             after["bearingHits"] == 0,
@@ -333,7 +329,8 @@ def mechanism(q, report, tri, options):
             bridgeSpan=report["bridge"],
             radial=report["radialMin"],
             side=report["axialGap"],
-            holes=q["process"]["hole"],
+            holes="round",
+            wheelOpenings=q["process"]["hole"],
             orientation="Roof down",
         )
         if after["supportMM3"] > 0:

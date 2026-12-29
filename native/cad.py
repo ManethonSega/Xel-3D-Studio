@@ -100,10 +100,12 @@ def apply_sketch(obj, s):
 def printable_feature(fn,args):
     # Horizontal holes follow +Y. Local Z points away from the build plate.
     if fn=="printHole":
-        require(len(args)==3 and args[0] in ("teardrop","diamond"),"Choose teardrop or diamond, radius and length")
+        require(len(args)==3 and args[0] in ("round","teardrop","diamond"),"Choose round, teardrop or diamond, radius and length")
         kind,r,length=args
         require(0<number(r)<=1000 and 0<number(length)<=5000,"Invalid bore")
         w=cq.Workplane("XZ")
+        if kind=="round":
+            return w.circle(r).extrude(-length)
         a=r/math.sqrt(2)
         if kind=="teardrop":
             outline=w.moveTo(-a,a).threePointArc((0,-r),(a,a)).lineTo(0,2*a)

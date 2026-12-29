@@ -75,6 +75,8 @@ function btn(id, fn) {
   el(id).onclick = task(fn);
 }
 function mode(design) {
+  window.xelStarted = true;
+  el('landing').hidden = true;
   panel.hidden = !design;
   el('plates').hidden = design;
   el('designMode').classList.toggle('primary', design);
@@ -121,6 +123,7 @@ function values() {
 function context() {
   if (!caps.updateModelContext || !current) return;
   const text = JSON.stringify({
+    workspace: viewToken,
     project: current.project,
     revision: current.revision,
     kind: current.kind,
@@ -444,6 +447,7 @@ async function show(m, retain = false) {
   if (splitPanel.pending()) jobPanel.invalidate();
   else await jobPanel.open(m);
   changeTab(changed ? 'design' : panel.dataset.tab);
+  await eventCall('seen',{project:m.project}).catch(()=>{});
   context();
   status(
     (splitPanel.pending()
@@ -567,7 +571,11 @@ window.openDesign = task(async (m) => {
   await show(m);
   if (m.studioMode) await enterStudio(m.studioMode);
 });
-el('plateMode').onclick = () => mode(false);
+window.showCalibration = () => mode(false);
+el('plateMode').onclick = () => {
+  mode(false);
+  if (!job) el('new').click();
+};
 btn('designMode', async () => {
   mode(true);
   if (!current) {
@@ -855,4 +863,121 @@ btn('recordFeedback', async () => {
   await observations();
   for (const id of ['feedbackNote', 'feedbackDelta', 'feedbackPhoto']) el(id).value = '';
   status('Observation saved on R' + q.base);
+});
+
+// A panel is addressable only via the context provided by that panel.
+// Background model and status calls never return a UI resource.
+let viewToken, timerView, closed = false, delivered, cards = [];
+const eventCall = async (action, data = {}) =>
+  (await call('workspace_event', { action, ...data })).structuredContent;
+async function syncView() {
+  if (closed) return;
+  try {
+    if (document.hidden || working || !el('plates').hidden) return;
+    if (!viewToken) {
+      viewToken = (await eventCall('connect')).workspace;
+      if (current) context();
+      else await rpc('ui/update-model-context', {content:[{type:'text',
+        text: JSON.stringify({workspace:viewToken})}]});
+    }
+    const next = await eventCall('receive', {workspace:viewToken});
+    if (next.expired) viewToken = null;
+    if (next.request) delivered = next;
+    if (delivered && !working && !pending() && el('plates').hidden) {
+      const offer = delivered;
+      const model = offer.study ? (await call('structural',{action:'open',project:offer.request.project,
+        base:offer.request.revision,study:offer.study})).structuredContent : await request(offer.request);
+      if (working || pending() || !el('plates').hidden) return;
+      if (offer.mode !== 'design') model.studioMode = offer.mode;
+      delivered = null;
+      await window.openDesign(model);
+    }
+  } catch {
+    // A disconnected host must not erase a local draft or relaunch Studio.
+  } finally {
+    if (!closed) timerView = setTimeout(syncView, 6000);
+  }
+}
+window.startXel = () => { if (caps.updateModelContext) syncView(); };
+window.stopXel = () => {
+  closed = true;
+  clearTimeout(timerView);
+  if (viewToken) eventCall('close',{workspace:viewToken}).catch(()=>{});
+};
+async function previewCards(rows) {
+  for (const [row, canvas] of rows) {
+    if (!canvas.isConnected || el('landing').hidden) return;
+    try {
+      const m = await request({action:'open', project:row.project, revision:row.revision});
+      const mesh = await geometry(m);
+      if (canvas.isConnected && !el('landing').hidden) viewport(canvas, null, true).set(m,mesh);
+    } catch { canvas.hidden = true; }
+  }
+}
+async function landing(resume) {
+  window.xelStarted = true;
+  el('plates').hidden = panel.hidden = true;
+  el('landing').hidden = false;
+  el('designMode').classList.remove('primary');
+  el('plateMode').classList.remove('primary');
+  el('recentCards').replaceChildren();
+  el('resumeLast').hidden = true;
+  el('welcome').textContent = 'Reading local designs…';
+  let note = '';
+  try {
+    cards = (await request({action:'list'})).designs;
+    if (resume && cards.length && !current) {
+      try {
+        await show(await request({action:'open', project:cards[0].project}));
+        return;
+      } catch {
+        note = 'Could not load the last design. Choose a project below.';
+        panel.hidden = true;
+        el('landing').hidden = false;
+      }
+    }
+    const rows = [];
+    for (const row of cards.slice(0,3)) {
+      const button = document.createElement('button');
+      const canvas = document.createElement('canvas');
+      const title = document.createElement('strong');
+      const detail = document.createElement('small');
+      title.textContent = row.title;
+      detail.textContent = 'R' + row.revision + ' · ' + (nameOf[row.kind] || row.kind) +
+        (row.base !== row.revision ? ' · recovered' : '');
+      canvas.setAttribute('aria-hidden','true');
+      button.append(canvas, title, detail);
+      button.onclick = task(() => openCard(row));
+      el('recentCards').append(button);
+      rows.push([row,canvas]);
+    }
+    previewCards(rows);
+    el('resumeLast').hidden = !cards.length;
+    el('welcome').textContent = note || (cards.length ?
+      'Saved on this PC. Open design lists all local projects.' :
+      'No saved designs yet. Create a part or import a STEP, STL, OBJ, 3MF, DXF or SVG file.');
+  } catch(e) { el('welcome').textContent = e.message; }
+}
+async function openCard(row) {
+  if (!row) return;
+  try { await showFrom({action:'open',project:row.project}); }
+  catch(e) { el('welcome').textContent = e.message; }
+}
+window.launchXel = task(landing);
+btn('homeMode', async () => {guard(); await landing(false);});
+btn('resumeLast', () => openCard(cards[0]));
+function filesHome() { mode(true); toggleFiles(true); }
+el('startNew').onclick = () => {filesHome();el('newDesign').click();};
+el('importLocal').onclick = () => {filesHome();el('bring').click();};
+el('allProjects').onclick = () => {filesHome();el('listModels').click();};
+btn('lastPrinter',async () => {
+  if (!current && cards.length) await openCard(cards[0]);
+  if (!current) {
+    el('welcome').textContent = 'Create or import a design first. Printer settings are saved per project.';
+    return;
+  }
+  mode(true);
+  changeTab('prepare');
+  el('printer').open = true;
+  el('pr-x').focus();
 });

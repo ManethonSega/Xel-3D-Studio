@@ -15,8 +15,9 @@ const labels = {
   density: 'Density g/cm³',
   shrink: 'Shrink %',
   overhang: 'Limit ° from vertical',
+  bridgeLimit: 'Bridge limit (mm)',
 };
-const optional = ['density', 'shrink', 'overhang'];
+const optional = ['density', 'shrink', 'overhang', 'bridgeLimit'];
 export function requireField(input, valid, message) {
   if (valid) return;
   for (let node = input.parentElement; node; node = node.parentElement)
@@ -72,6 +73,7 @@ export function readPrinter() {
     else if (k === 'density')
       requireField(input, v > 0 && v <= 100, 'Density must be above 0 and at most 100 g/cm³.');
     else if (k === 'shrink') requireField(input, v >= 0 && v < 100, 'Enter shrinkage from 0 to below 100%.');
+    else if (k === 'bridgeLimit') requireField(input, v >= 3 && v <= 80, 'Enter a tested span from 3 to 80 mm.');
     else if (k === 'overhang') requireField(input, v >= 0 && v <= 90, 'Enter an angle from 0 to 90°.');
     else requireField(input, v >= 0 && v <= 100000, 'Enter 0 to 100000 mm.');
     p[k] = v;

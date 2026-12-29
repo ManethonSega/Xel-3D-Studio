@@ -8,6 +8,7 @@ export function connectPrint(m, data, split) {
   r.printKind = m.cad ? 'part' : m.mechanism.spec.kind;
   r.printResult = m.mechanism?.dfam;
   r.nozzle = m.printer?.nozzle ?? 0.4;
+  r.bridgeLimit = m.printer?.bridgeLimit ?? 30;
   r.overhang = m.printer?.overhang ?? 45;
   let bundle = m.mechanism;
   data.printPackage = () => packageDownload({ ...m, mechanism: bundle });
@@ -66,7 +67,8 @@ export function printPanel(r, { sub, btn, selectField, inputField, pair, items, 
           pair('Filament', (d.after.filamentMM / 1000).toFixed(2) + ' m') +
           pair('Print plates', d.after.plates.length) +
           (car
-            ? pair('Axle bridge', d.bridgeSpan.toFixed(1) + ' mm') +
+            ? pair('Axle bores', d.holes === 'round' ? 'Circular' : 'Legacy relief') +
+              pair('Axle bridge', d.bridgeSpan.toFixed(1) + ' mm') +
               pair('Bearing support paths', d.after.bearingHits ?? 'Review')
             : d.thread
               ? pair('Thread depth', d.thread.depth + ' mm') +
@@ -102,16 +104,20 @@ export function printPanel(r, { sub, btn, selectField, inputField, pair, items, 
     '</p>' +
     inputField('dfLayer', 'Layer height', p.layer ?? 0.2, 'mm', 0.1, 0.32, 0.02) +
     inputField('dfFoot', 'Elephant foot', p.foot ?? 0.15, 'mm', 0, 0.35, 0.05) +
-    inputField('dfSpan', 'Bridge limit', p.bridgeLimit ?? 22, 'mm', 3, 80, 1) +
+    inputField('dfSpan', 'Bridge limit', r.bridgeLimit, 'mm', 3, 80, 1) +
+    inputField('dfAngle', 'Overhang from vertical', r.overhang, '°', 30, 60, 1) +
+    (single ? '' : '<label class="splitOption"><input id="dfAdapt" type="checkbox">' +
+      (car ? 'Allow body and wheel width changes' : 'Allow matched thread redesign') + '</label>') +
     (car
       ? selectField(
           'dfHole',
-          'Bore roof',
+          'Decorative wheel openings',
           [
+            ['round', 'Round'],
             ['teardrop', 'Teardrop'],
             ['diamond', 'Diamond'],
           ],
-          p.hole ?? 'teardrop',
+          'round',
         )
       : selectField('dfAxis', 'Load axis', axis, p.loadAxis ?? 'none') +
         selectField('dfFace', 'Finish face', face, p.finish ?? 'none')) +
@@ -122,8 +128,8 @@ export function printPanel(r, { sub, btn, selectField, inputField, pair, items, 
     (single
       ? 'Compare orientations and optional cuts. The original solid stays intact.'
       : car
-        ? 'Reshape the body and wheel openings. Keep both axles captive.'
-        : 'Adapt both thread profiles and recheck all jaw positions.') +
+        ? 'Axle bores stay round. Keep supports clear of the moving parts.'
+        : 'Keep both threads unless redesign is selected. Verify support removal.') +
     ' First use downloads PrusaSlicer locally.</p>' +
     '<div class="actions">' +
     btn('sliceCheck', '', single ? 'Compare slices' : 'Slice & save revision', 'solid') +

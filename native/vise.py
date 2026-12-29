@@ -184,7 +184,9 @@ def design(q, fix):
     # engagement from the exported tessellations, including reverse phase.
     depth = 1.8
     if "process" in q:
-        depth = min(1.65, lead * 0.220 * math.tan(math.radians(q["process"]["overhang"])))
+        d = q["process"]
+        depth = (min(1.65, lead * 0.220 * math.tan(math.radians(d["overhang"])))
+                 if d.get("adapt", True) else d.get("threadDepth", 1.8))
         require(
             depth > params["clearance"] + 0.58, "Angle too restrictive for positive thread engagement"
         )

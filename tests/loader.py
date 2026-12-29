@@ -76,7 +76,7 @@ def check(codex, broken):
         tools=found["tools"]
         assert not found.get("toolsError"), found.get("toolsError")
         assert {"show_plate","plate_job","plate_file","reopen_plate","save_revision","open_revision","project_list","design_model","design_asset","cad_part","cad_setup","open_studio","assembly","structural","improve"} <= set(tools)
-        meta=tools["show_plate"]["_meta"]
+        meta=tools["open_studio"]["_meta"]
         assert {e["type"] for e in meta["openai/ui"]["entrypoints"]}=={"global","thread"}
         assert any(r["uri"]==meta["ui"]["resourceUri"] and r["mimeType"]=="text/html;profile=mcp-app"
                    for r in found["resources"])

@@ -83,6 +83,8 @@ def speedster(top, web):
 
 
 def relief_hole(x, y, z, r, depth, kind):
+    if kind == "round":
+        return cylinder(x, y, z, r, depth)
     # Local -Z is up on the plate. Tangency keeps the entire circular gauge.
     a = r / math.sqrt(2)
     tip = 2 * a
@@ -155,8 +157,16 @@ def design(q, auto):
             d["bridgeLimit"] >= 18,
             "Captive axle needs at least 18 mm of verified bridging. Never split the rotors.",
         )
-        half = min(12.0, (d["bridgeLimit"] - 1.6) / 2)
-        body = rally(top, web, half)
+        if d.get("adapt", True):
+            half = min(12.0, (d["bridgeLimit"] - 1.6) / 2)
+            body = rally(top, web, half)
+        else:
+            span = d.get("bodySpan", 25.6)
+            require(18 <= span <= 25.6 + 1e-6, "Invalid source axle span")
+            require(span <= d["bridgeLimit"] + 1e-6,
+                    f"Axle span {span:g} mm exceeds the limit. Verify bridging or allow body adaptation.")
+            half = (span - 1.6) / 2
+            body = rally(top, web, half) if "bodySpan" in d else speedster(top, web)
     elif toy:
         body = speedster(top, web)
     else:
@@ -177,11 +187,12 @@ def design(q, auto):
                 )
             )
     for x in (-27, 27):
-        body = body.cut(
-            relief_hole(x, -13, radius, R + gap, 26, d["hole"])
-            if d
-            else cylinder(x, -13, radius, R + gap, 26)
-        )
+        # A bearing is never a decorative cut. Check the complete supporting annulus.
+        bore = cylinder(x, -13, radius, R + gap, 26)
+        body = body.cut(bore)
+        ring = cylinder(x, -half + .8, radius, R + gap + .15, 2 * half - 1.6).cut(bore)
+        require(ring.cut(body.val()).Volume() < 1e-5,
+                "Incomplete circular axle wall")
     require(len(body.solids().vals()) == 1, "Detached body feature")
     body = body.val().Solids()[0]
     solids = {"Chassis": body}
@@ -244,6 +255,7 @@ def design(q, auto):
         radialMin=gap,
         axialGap=0.8,
         bridge=2 * half + 1.6,
+        axleBores=dict(profile="round", count=2, diameter=2*(R+gap), wallChecked=.15),
         rotation=360,
         printInPlace=True,
         driver=dict(label="Wheel rotation", unit="°", span=360, initial=0, seconds=4, loop=True),

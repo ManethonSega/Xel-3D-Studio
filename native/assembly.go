@@ -29,8 +29,8 @@ func assemblySchema() M {
 		"ratio": num, "terminal": M{"type": "string", "enum": []string{"drum", "flange"}}, "direct": M{"type": "boolean"}, "backstop": M{"type": "boolean"}, "pull": num, "radius": num, "modulus": num, "allowable": num, "efficiency": num, "diameter": num, "backlash": num, "aperture": num, "blades": M{"type": "integer", "enum": []int{6, 8, 10}},
 		"components": M{"type": "array", "minItems": 2, "maxItems": 12, "items": M{"type": "object", "properties": props, "additionalProperties": false, "required": []string{"name", "project", "revision"}}},
 		"sequence":   M{"type": "array", "maxItems": 12, "items": str}, "bed": vec(3), "tolerance": num,
-		"layer": num, "bridgeLimit": num, "foot": num, "segment": M{"type": "boolean"},
-		"hole":     M{"type": "string", "enum": []string{"teardrop", "diamond"}},
+		"adapt": M{"type": "boolean"}, "overhang": num, "layer": num, "bridgeLimit": num, "foot": num, "segment": M{"type": "boolean"},
+		"hole":     M{"type": "string", "enum": []string{"round", "teardrop", "diamond"}},
 		"loadAxis": str, "finish": str,
 		"lead": num, "clearance": num, "maximum": num, "indexError": num, "relief": num,
 	}
@@ -103,7 +103,7 @@ func assembleVariant(args M, trial *variant) (M, error) {
 		return nil, errors.New("Select a saved assembly or CAD solid")
 	}
 	for k := range args {
-		special := k == "layer" || k == "foot" || k == "bridgeLimit" || k == "hole" || k == "loadAxis" || k == "finish" || k == "segment"
+		special := k == "adapt" || k == "overhang" || k == "layer" || k == "foot" || k == "bridgeLimit" || k == "hole" || k == "loadAxis" || k == "finish" || k == "segment"
 		if prepare && !special && k != "project" && k != "base" && k != "action" || !prepare && special {
 			return nil, invalid
 		}
@@ -156,18 +156,39 @@ func assembleVariant(args M, trial *variant) (M, error) {
 			}
 			if (spec["kind"] == "iris" || spec["kind"] == "transmission") && m.Printer != nil {
 				spec["process"].(M)["nozzle"] = pr.Nozzle
+				if pr.BridgeLimit != nil {
+					spec["process"].(M)["bridgeLimit"] = *pr.BridgeLimit
+				}
 				if pr.Overhang != nil {
 					spec["process"].(M)["overhang"] = *pr.Overhang
 				}
 			}
 			if prepare {
-				opts := M{"nozzle": pr.Nozzle, "layer": .2, "foot": .15, "overhang": 45, "bridgeLimit": 22, "hole": "teardrop", "finish": "none", "loadAxis": "none", "segment": false}
+				opts := M{"nozzle": pr.Nozzle, "layer": .2, "foot": .15, "overhang": 45, "bridgeLimit": 30, "hole": "round", "adapt": false, "finish": "none", "loadAxis": "none", "segment": false}
+				if pr.BridgeLimit != nil {
+					opts["bridgeLimit"] = *pr.BridgeLimit
+				}
 				if pr.Overhang != nil {
 					opts["overhang"] = *pr.Overhang
 				}
 				for k, v := range args {
 					if _, exists := opts[k]; exists {
 						opts[k] = v
+					}
+				}
+				if _, ok := opts["adapt"].(bool); !ok {
+					return nil, invalid
+				}
+				if opts["hole"] != "round" && spec["kind"] != "car" {
+					return nil, errors.New("Only decorative wheel openings allow relief")
+				}
+				// Carry the actual dimensions of an already adapted model across re-slices.
+				if prior, ok := spec["process"].(M); ok && !opts["adapt"].(bool) {
+					if spec["kind"] == "car" && (prior["adapt"] != false || prior["bodySpan"] != nil) {
+						opts["bodySpan"] = m.Mechanism["bridge"]
+					}
+					if spec["kind"] == "vise" && spec["flankDepth"] != nil {
+						opts["threadDepth"] = spec["flankDepth"]
 					}
 				}
 				spec["process"] = opts
@@ -209,7 +230,7 @@ func assembleVariant(args M, trial *variant) (M, error) {
 			for _, k := range []string{"lead", "clearance", "maximum", "indexError", "sequence", "relief"} {
 				delete(spec, k)
 			}
-			spec["process"] = M{"nozzle": .4, "layer": .2, "foot": .15, "overhang": 45, "bridgeLimit": 22, "hole": "teardrop", "finish": "none", "loadAxis": "none", "segment": false}
+			spec["process"] = M{"nozzle": .4, "layer": .2, "foot": .15, "overhang": 45, "bridgeLimit": 30, "hole": "round", "adapt": false, "finish": "none", "loadAxis": "none", "segment": false}
 		}
 		if title == "" {
 			title = "Planetary transmission"

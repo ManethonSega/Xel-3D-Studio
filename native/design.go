@@ -11,7 +11,9 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"sort"
 	"strings"
+	"time"
 )
 
 //go:embed bundle.gen.js
@@ -397,9 +399,16 @@ func modelWithCAD(a M, cad *cadData, asset string, mechanism M, improvements ...
 				continue
 			}
 			if m, head, e := latest(r, f.Name()); e == nil {
-				rows = append(rows, M{"project": m.Project, "title": m.Title, "revision": m.Revision, "base": head, "kind": m.Kind})
+				var stamp int64
+				for _, path := range []string{filepath.Join(revisionDir(m.Project, m.Revision), "model.json"), filepath.Join(m.Project, "last-view")} {
+					if stat, err := r.Stat(path); err == nil {
+						stamp = max(stamp, stat.ModTime().UnixMilli())
+					}
+				}
+				rows = append(rows, M{"project": m.Project, "title": m.Title, "revision": m.Revision, "base": head, "kind": m.Kind, "recent": stamp})
 			}
 		}
+		sort.SliceStable(rows, func(i, j int) bool { return rows[i]["recent"].(int64) > rows[j]["recent"].(int64) })
 		return M{"structuredContent": M{"designs": rows}, "content": []M{{"type": "text", "text": fmt.Sprintf("%d local designs", len(rows))}}}, nil
 	}
 	var m model
@@ -458,7 +467,7 @@ func modelWithCAD(a M, cad *cadData, asset string, mechanism M, improvements ...
 			}
 			s := standard()
 			s.X, s.Y, s.Z = bed[0], bed[1], bed[2]
-			if (len(improvements) == 0 && spec["process"]==nil) || m.Printer == nil {
+			if (len(improvements) == 0 && spec["process"] == nil) || m.Printer == nil {
 				m.Printer = &s
 			}
 		}
@@ -577,4 +586,133 @@ func modelWithCAD(a M, cad *cadData, asset string, mechanism M, improvements ...
 	data["base"] = head
 	m.printReport(data)
 	return M{"structuredContent": data, "content": []M{{"type": "text", "text": fmt.Sprintf("%s · %s · R%d · %v mm · project %s", m.Title, m.Kind, m.Revision, m.Dimensions, m.Project)}}}, nil
+}
+
+// Desktop can route panel and model calls through different local processes.
+// A random panel token, supplied in this conversation's context, addresses
+// one short-lived inbox. Never broadcast the last result to every open tab.
+func workspaceEvent(name string, a M) (M, error) {
+	r, e := designRoot()
+	if e != nil {
+		return nil, e
+	}
+	defer r.Close()
+	now := time.Now()
+	id := arg(a, "workspace")
+	op := arg(a, "action")
+	if name == "present_design" {
+		op = "present"
+	} else if op == "present" {
+		return nil, invalid
+	}
+	if op == "connect" {
+		entries, _ := os.ReadDir(r.Name())
+		for _, f := range entries {
+			if strings.HasPrefix(f.Name(), "panel-") && identifier.MatchString(strings.TrimPrefix(f.Name(), "panel-")) {
+				if st, err := f.Info(); err == nil && now.Sub(st.ModTime()) > time.Minute {
+					r.Remove(f.Name())
+					r.Remove("next-" + strings.TrimPrefix(f.Name(), "panel-"))
+				}
+			}
+		}
+		id = token()
+		if e = durable(r, "panel-"+id, []byte("active")); e != nil {
+			return nil, e
+		}
+		return cadResult(M{"workspace": id}), nil
+	}
+	if op == "seen" {
+		project := arg(a, "project")
+		if !identifier.MatchString(project) {
+			return nil, invalid
+		}
+		if _, _, e = latest(r, project); e != nil {
+			return nil, e
+		}
+		// Recency metadata is independent of every immutable revision.
+		tmp := project + "/" + token()
+		if e = durable(r, tmp, []byte("view")); e != nil {
+			return nil, e
+		}
+		if e = r.Rename(tmp, project+"/last-view"); e != nil {
+			r.Remove(tmp)
+			return nil, e
+		}
+		return cadResult(M{"ok": true}), nil
+	}
+	if !identifier.MatchString(id) {
+		return nil, invalid
+	}
+	panel, next := "panel-"+id, "next-"+id
+	switch op {
+	case "present":
+		st, err := r.Stat(panel)
+		if err != nil || now.Sub(st.ModTime()) > time.Minute {
+			return cadResult(M{"queued": false}), nil
+		}
+		q := M{"action": "open", "project": a["project"]}
+		if rev, ok := a["revision"]; ok {
+			q["revision"] = rev
+		}
+		mode := arg(a, "mode")
+		if mode == "" {
+			mode = "studio"
+		}
+		if mode != "studio" && mode != "timeline" && mode != "design" {
+			return nil, invalid
+		}
+		result, e := modelCall(q)
+		if e != nil {
+			return nil, e
+		}
+		q["revision"] = result["structuredContent"].(M)["revision"]
+		if a["study"] != nil {
+			if mode != "studio" {
+				return nil, invalid
+			}
+			if _, e = analyze(M{"action": "open", "project": q["project"], "base": q["revision"], "study": a["study"]}); e != nil {
+				return nil, e
+			}
+		}
+		b, _ := json.Marshal(M{"request": q, "mode": mode, "study": a["study"]})
+		tmp := "pending-" + token()
+		defer r.Remove(tmp)
+		if e = durable(r, tmp, b); e != nil {
+			return nil, e
+		}
+		if e = r.Rename(tmp, next); e != nil {
+			return nil, e
+		}
+		return cadResult(M{"queued": true}), nil
+	case "close":
+		r.Remove(panel)
+		r.Remove(next)
+	case "receive":
+		st, err := r.Stat(panel)
+		if err != nil || now.Sub(st.ModTime()) > time.Minute {
+			r.Remove(next)
+			return cadResult(M{"expired": true}), nil
+		}
+		if now.Sub(st.ModTime()) > 15*time.Second {
+			if e = r.Chtimes(panel, now, now); e != nil {
+				return nil, e
+			}
+		}
+		if _, err = r.Stat(next); err == nil {
+			tmp := "receive-" + token()
+			if e = r.Rename(next, tmp); e != nil {
+				return nil, e
+			}
+			defer r.Remove(tmp)
+			data, e := readBounded(r, tmp)
+			var msg M
+			if e != nil || json.Unmarshal(data, &msg) != nil {
+				return nil, invalid
+			}
+			return cadResult(msg), nil
+		}
+	default:
+		return nil, invalid
+	}
+	return cadResult(M{"ok": true}), nil
 }

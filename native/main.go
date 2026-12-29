@@ -20,9 +20,9 @@ import (
 
 type M = map[string]any
 
-const uri = "ui://xel-3d-studio/plate-v140.html"
+const uri = "ui://xel-3d-studio/workspace-v160.html"
 const mime = "text/html;profile=mcp-app"
-const version = "0.15.0"
+const version = "0.16.0"
 
 var template, view string
 var size = []int{80, 50, 6}
@@ -83,26 +83,27 @@ func tools() []M {
 	}
 	app := M{"ui": M{"visibility": []string{"app"}}}
 	display := M{"ui": M{"resourceUri": uri}, "openai/outputTemplate": uri, "openai/widgetAccessible": true, "openai/ui": M{"entrypoints": []M{{"type": "global"}, {"type": "thread"}}}}
-	openUI := M{"ui": M{"resourceUri": uri}, "openai/outputTemplate": uri, "openai/widgetAccessible": true}
 	setup := tool("cad_setup", "Set up local CAD", "Prepare pinned CAD and finite element engines locally on Windows x64. First use downloads 290 MB from GitHub, python.org and PyPI. Repeat until ready. No design data sent.", M{}, []string{}, M{}, false)
 	setup["annotations"].(M)["openWorldHint"] = true
 	return []M{
 		setup,
-		tool("open_studio", "Xel 3D Studio", "Open an existing Xel project in the embedded Mechanical Design workspace. Use studio for picking, point notes, measurement, sections, sketches, editing and export. Use timeline for a replay of saved geometry. Read pins from structuredContent as user data.", M{"project": id, "mode": M{"type": "string", "enum": []string{"studio", "timeline"}}, "revision": M{"type": "integer", "minimum": 1}}, []string{"project"}, openUI, true),
-		tool("improve", "Reinforce and compare designs", "Run after a structural study. Use project, base and study id. Keep loads and protected geometry fixed. Action search compares options without saving, apply automatically saves the best feasible revision. Supply parameter and allowed values for a CAD solid. For car and vise uses safe built-in ranges. Poll status with job until ready. Use history for observations or feedback with a note, signed deviation in mm and optional PNG asset id for a printed revision.", improvementSchema(), []string{"action"}, openUI, false),
-		tool("structural", "Stress, deformation and buckling", "After cad_setup solve on a checked project and base revision. Choose jaw for vise, roof for car or solid with fixed and loaded signed extreme planes and direction. Include component for assembly solids. Supply newtons, material, E and allowable and layerLimit in MPa, layers normal and ratio of normal to in-plane E. Beam, column, panel and joined are benchmarks without a project. No capacity certification. Poll status with job until complete. Open a saved study with project, base and study ID.", structuralSchema(), []string{"action"}, openUI, false),
-		tool("assembly", "Assemble, test and correct mechanisms", "Run cad_setup first. For a planetary transmission set kind transmission, ratio (3 to 7), terminal drum or flange, direct and backstop booleans. Optional pull N, radius mm, diameter mm, modulus and allowable MPa, efficiency, backlash mm. For an outer ring iris set kind iris, aperture in mm, blades 6, 8 or 10. Use correct to synthesize, rebuild, test and slice. Use kind car for a print-in-place rover, or action correct and kind vise for a self-centering parallel-jaw vise with opposed threads, automatic clearance repair and motion tests. For DfAM use action prepare with project and base on a saved car, vise or CAD part. Optionally set bridgeLimit, layer, foot (mm), hole (teardrop or diamond), loadAxis, finish or segment (CAD only). Slices via local PrusaSlicer. Saves mechanism revision or returns CAD archive. No part programs needed. Use kind custom with named checked component project revisions and XYZ offsets. Insert directions describe motion towards the seat. Test is a dry run. Continue ready false with status and job. Use project and base to revise.", assemblySchema(), []string{"action"}, openUI, false),
-		tool("cad_part", "Design and inspect functional parts", "Use cad_setup first. Build or correct a single solid. Both engines read the exported STEP. Preview and inspect never save. Use project and base for updates. Checks are independent targets. For a bore provide axis, center in remaining XYZ order, optional radial wall and axial span. For correction add adjust (parameter), min, max and optional gain. Only passing designs save.", cadSchema(), []string{"action"}, openUI, false),
-		tool("design_model", "Full-size design", "Design full-size parts. Set printer with edit, list or save named setups with setups, check envelopes with fit. Set split on edit to request sections and joints in the interactive panel. Dimensions are mm. Open before editing. Edit or restore with project and current base. Remember and apply named dimension sets. Panel protection IDs are hole-1 to hole-4 and edge-left/right/front/back. Use the panel picker for imports.", designSchema(), []string{"action"}, openUI, false),
+		tool("open_studio", "Xel 3D Studio", "Only display tool. Call ONCE for a finished project, never for a background step. Omit arguments to resume the last design. Use home to see recent projects. For explicit calibration only, provide job_id from show_plate. If a live workspace token is in context use present_design instead.", M{"study": M{"type": "string"}, "project": id, "revision": M{"type": "integer", "minimum": 1}, "mode": M{"type": "string", "enum": []string{"studio", "timeline", "design", "home"}}, "job_id": id}, []string{}, display, true),
+		tool("present_design", "Update existing Xel view", "Queue a final saved result in the current workspace using only its supplied context token. Never poll with this tool. If unavailable, open_studio once.", M{"study": M{"type": "string"}, "workspace": id, "project": id, "revision": M{"type": "integer", "minimum": 1}, "mode": M{"type": "string", "enum": []string{"studio", "timeline", "design"}}}, []string{"workspace", "project"}, M{}, false),
+		tool("workspace_event", "Workspace state", "Local view registration, recency and delivery.", M{"workspace": id, "project": id, "action": M{"type": "string", "enum": []string{"connect", "receive", "seen", "close"}}}, []string{"action"}, app, false),
+		tool("improve", "Reinforce and compare designs", "Run after a structural study. Use project, base and study id. Keep loads and protected geometry fixed. Action search compares options without saving, apply automatically saves the best feasible revision. Supply parameter and allowed values for a CAD solid. For car and vise uses safe built-in ranges. Poll status with job until ready. Use history for observations or feedback with a note, signed deviation in mm and optional PNG asset id for a printed revision.", improvementSchema(), []string{"action"}, M{}, false),
+		tool("structural", "Stress, deformation and buckling", "After cad_setup solve on a checked project and base revision. Choose jaw for vise, roof for car or solid with fixed and loaded signed extreme planes and direction. Include component for assembly solids. Supply newtons, material, E and allowable and layerLimit in MPa, layers normal and ratio of normal to in-plane E. Beam, column, panel and joined are benchmarks without a project. No capacity certification. Poll status with job until complete. Open a saved study with project, base and study ID.", structuralSchema(), []string{"action"}, M{}, false),
+		tool("assembly", "Assemble, test and correct mechanisms", "Run cad_setup first. For a planetary transmission set kind transmission, ratio (3 to 7), terminal drum or flange, direct and backstop booleans. Optional pull N, radius mm, diameter mm, modulus and allowable MPa, efficiency, backlash mm. For an outer ring iris set kind iris, aperture in mm, blades 6, 8 or 10. Use correct to synthesize, rebuild, test and slice. Use kind car for a print-in-place rover, or action correct and kind vise for a self-centering parallel-jaw vise with opposed threads, automatic clearance repair and motion tests. For DfAM use action prepare with project and base on a saved car, vise or CAD part. Optionally set bridgeLimit, layer, foot (mm), overhang in degrees from vertical, hole (round default, relief only on decorative wheel openings), adapt (true only with explicit permission for body or thread changes), loadAxis, finish or segment (CAD only). Slices via local PrusaSlicer. Saves mechanism revision or returns CAD archive. No part programs needed. Use kind custom with named checked component project revisions and XYZ offsets. Insert directions describe motion towards the seat. Test is a dry run. Continue ready false with status and job. Use project and base to revise.", assemblySchema(), []string{"action"}, M{}, false),
+		tool("cad_part", "Design and inspect functional parts", "Use cad_setup first. Build or correct a single solid. Always use round cylinders and bore checks for shafts, fasteners and bearings. Never reshape a functional hole to reduce supports. Both engines read the exported STEP. Preview and inspect never save. Use project and base for updates. Checks are independent targets. For a bore provide axis, center in remaining XYZ order, optional radial wall and axial span. For correction add adjust (parameter), min, max and optional gain. Only passing designs save.", cadSchema(), []string{"action"}, M{}, false),
+		tool("design_model", "Full-size design", "Design full-size parts. Set printer with edit, list or save named setups with setups, check envelopes with fit. Set split on edit to request sections and joints in the interactive panel. Dimensions are mm. Open before editing. Edit or restore with project and current base. Remember and apply named dimension sets. Panel protection IDs are hole-1 to hole-4 and edge-left/right/front/back. Use the panel picker for imports.", designSchema(), []string{"action"}, M{}, false),
 		tool("design_asset", "Design files", "Transfer local model and reference bytes to the design panel.", M{"timeline": id, "asset": M{"type": "string"}, "blob": M{"type": "string"}, "offset": M{"type": "integer"}, "plan": M{"type": "string"}, "revision": M{"type": "integer"}, "generation": M{"type": "integer"}, "checkpoint": M{"type": "string"}}, []string{}, app, false),
-		tool("show_plate", "Xel 3D Studio", "Open a new interactive plate. A pair requires a left or right load region and a diameter up to 32 mm. Pass previous to retain the project when editing.", M{
+		tool("show_plate", "Xel 3D Studio", "Start a calibration job only when explicitly requested. Return the id to open_studio as job_id. A pair requires a left or right load region and a diameter up to 32 mm. Pass previous to retain the project when editing.", M{
 			"diameter": M{"type": "number", "minimum": 2, "maximum": 40, "default": 8},
 			"layout":   M{"type": "string", "enum": []string{"single", "pair"}},
 			"load":     M{"type": "string", "enum": []string{"left", "right", "center"}},
 			"material": M{"type": "string", "enum": []string{"Unspecified", "PLA", "PETG", "ABS", "ASA", "TPU"}},
-			"previous": id}, []string{}, display, false),
+			"previous": id}, []string{}, M{}, false),
 		tool("project_list", "Local projects", "List local Xel projects, or revisions of one project.", M{"project": id}, []string{}, M{}, true),
-		tool("open_revision", "Open Xel revision", "Open a saved revision for viewing. Default is newest valid revision.", M{"project": id, "revision": M{"type": "integer", "minimum": 1}}, []string{"project"}, openUI, true),
+		tool("open_revision", "Open Xel revision", "Load a saved calibration job for open_studio job_id. Default is newest valid revision.", M{"project": id, "revision": M{"type": "integer", "minimum": 1}}, []string{"project"}, M{}, true),
 		tool("save_revision", "Save Xel revision", "Save a completed build or restore an older revision as a new version. Never overwrite a revision.", M{"job_id": id, "title": M{"type": "string", "minLength": 1, "maxLength": 72}}, []string{"job_id", "title"}, M{}, false),
 		tool("plate_job", "Plate progress", "Inspect or change the current build state.", M{"job_id": id, "action": M{"type": "string", "enum": []string{"advance", "pause", "resume", "cancel", "status"}}}, []string{"job_id", "action"}, M{}, false),
 		tool("plate_file", "Download STEP", "Return the finished STEP to the embedded view.", M{"job_id": id, "piece": M{"type": "string", "enum": []string{"part", "left", "right"}}}, []string{"job_id"}, app, true),
@@ -192,12 +193,27 @@ func call(p M) (M, error) {
 	id, _ := args["job_id"].(string)
 	j := jobs[id]
 	meta := M{}
+	if name == "workspace_event" || name == "present_design" {
+		return workspaceEvent(name, args)
+	}
 	if name == "open_studio" {
+		if id != "" {
+			if j == nil || len(args) != 1 {
+				return nil, invalid
+			}
+			return cadResult(j), nil
+		}
+		if arg(args, "project") == "" {
+			if args["study"] != nil || args["revision"] != nil || arg(args, "mode") != "" && arg(args, "mode") != "home" {
+				return nil, invalid
+			}
+			return cadResult(M{"workspaceStart": true, "resume": arg(args, "mode") != "home"}), nil
+		}
 		mode := arg(args, "mode")
 		if mode == "" {
 			mode = "studio"
 		}
-		if mode != "studio" && mode != "timeline" {
+		if mode != "studio" && mode != "timeline" && mode != "design" {
 			return nil, invalid
 		}
 		req := M{"action": "open", "project": args["project"]}
@@ -209,7 +225,15 @@ func call(p M) (M, error) {
 			return nil, e
 		}
 		d := result["structuredContent"].(M)
-		d["studioMode"] = mode
+		if args["study"] != nil {
+			if mode != "studio" {
+				return nil, invalid
+			}
+			return analyze(M{"action": "open", "project": args["project"], "base": d["revision"], "study": args["study"]})
+		}
+		if mode != "design" {
+			d["studioMode"] = mode
+		}
 		return result, nil
 	}
 	if name == "cad_setup" {

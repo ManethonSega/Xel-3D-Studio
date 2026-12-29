@@ -1,7 +1,7 @@
 import { centers } from './geometry.js';
 // An orthographic depth buffer also stores the triangle under each pointer pixel.
 // This keeps picking and sectioning available without a GPU or a WebGL context.
-export function viewport(canvas, picked) {
+export function viewport(canvas, picked, thumbnail = false) {
   const ctx = canvas.getContext('2d');
   let model,
     parts = [],
@@ -145,6 +145,7 @@ export function viewport(canvas, picked) {
     cancelAnimationFrame(frame);
     frame = requestAnimationFrame(render);
   }
+  if (thumbnail) return { set(m, p) { model=m; parts=p; zoom=1.15; render(); } };
   new ResizeObserver(paint).observe(canvas);
   canvas.onpointerdown = (e) => {
     drag = [e.clientX, e.clientY, az, el, panX, panY, panning || e.shiftKey || e.button === 1];

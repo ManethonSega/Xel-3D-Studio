@@ -1,4 +1,5 @@
 """Simulate MCP Apps host messages in a sandboxed iframe, never the Desktop client."""
+import workspace_check
 import base64
 import sys
 import design, cad_check, open3d_check, assembly_check, branding
@@ -14,12 +15,12 @@ from workflow import OUT, ROOT, Server
 storage=tempfile.TemporaryDirectory(prefix="Xel panel test ")
 os.environ["LOCALAPPDATA"]=storage.name
 server=Server()
-scenarios={"--drives":drive_check,"--dfam":dfam_check,"--structure":structural_check,"--branding":branding,"--assembly":assembly_check,"--studio":open3d_check,"--cad":cad_check, "--cases":packing_cases, "--interface":interface, "--jobs":jobs,
+scenarios={"--workspace":workspace_check,"--drives":drive_check,"--dfam":dfam_check,"--structure":structural_check,"--branding":branding,"--assembly":assembly_check,"--studio":open3d_check,"--cad":cad_check, "--cases":packing_cases, "--interface":interface, "--jobs":jobs,
            "--sections":split_check, "--printer":print_check, "--design":design}
 scenario=next((v for k,v in scenarios.items() if k in sys.argv),None)
 design_test=scenario is not None
 initial=scenario.start(server) if design_test else server.call("show_plate")
-uri=next(t["_meta"]["ui"]["resourceUri"] for t in server.request("tools/list",{})["tools"] if t["name"]=="show_plate")
+uri=next(t["_meta"]["ui"]["resourceUri"] for t in server.request("tools/list",{})["tools"] if t["name"]=="open_studio")
 view=server.request("resources/read",{"uri":uri})["contents"][0]["text"]
 saved = OUT / (scenario.__name__ + ".download" if design_test else "saved.step")
 
@@ -33,6 +34,7 @@ def host(request):
         saved.write_bytes(base64.b64decode(p["contents"][0]["resource"]["blob"]))
         return {}
     if method == "ui/update-model-context":
+        if scenario is workspace_check:workspace_check.contexts.append(p)
         return {}
     assert method == "tools/call", method
     return server.request(method,p)

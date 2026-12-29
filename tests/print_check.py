@@ -25,7 +25,7 @@ def exercise(page,ui,initial,server,saved):
     assert fit([190,100,1],x=120,y=220,orientation='flat')['selected']==1
     assert fit([215,110,40],orientation='any')['selected']>1
     assert not fit([215,110,40],orientation='flat')['fits']
-    for p in [dict(nozzle=0),dict(margin=110),dict(exclude=[[0,0,500,40]]),dict(shape='oval'),dict(overhang=91),dict(shrink=-1),dict(density=0)]:
+    for p in [dict(nozzle=0),dict(margin=110),dict(exclude=[[0,0,500,40]]),dict(shape='oval'),dict(bridgeLimit=2),dict(bridgeLimit=81),dict(overhang=91),dict(shrink=-1),dict(density=0)]:
         server.call('design_model',bad=True,action='fit',sizes=[[1,1,1]],printer=p)
     print('PASS 1 mm height, corner, exclusion, translated placement, footprint, margins, rotations and allowances')
     project=m['project']
@@ -43,7 +43,7 @@ def exercise(page,ui,initial,server,saved):
     loc('pr-x').fill('810')
     loc('pr-material').fill('PETG')
     loc('pr-grade').fill('Test grade')
-    for k,v in [('overhang',44),('shrink',1.2),('density',1.25),('nozzle',5)]:loc('pr-'+k).fill(str(v))
+    for k,v in [('bridgeLimit',27),('overhang',44),('shrink',1.2),('density',1.25),('nozzle',5)]:loc('pr-'+k).fill(str(v))
     loc('pieceMaterials').fill('S1=PETG; S2=PLA')
     click('checkFit');expect(loc('fitTitle')).to_contain_text('Envelope fits')
     expect(loc('screen')).to_contain_text('Thin nominal feature')
@@ -51,15 +51,16 @@ def exercise(page,ui,initial,server,saved):
     expect(loc('rev')).to_have_text('R2')
     new=cmd(server,'open',project=project)
     assert new['dimensions']==m['dimensions'] and new['printer']['pieces']=={'S1':'PETG','S2':'PLA'}
+    assert new['printer']['bridgeLimit']==27
     assert new['printer']['density']==1.25 and new['printer']['y']==810
     loc('pr-material').fill('ASA');click('applyPrinter')
     after=cmd(server,'open',project=project)
     assert new['dimensions']==after['dimensions'] and new['fit']==after['fit']
     assert new['studyKey']!=after['studyKey'] and after['materialStudies'].startswith('Outdated')
-    assert all(after['printer'][k] is None for k in ['density','shrink','overhang'])
+    assert all(after['printer'][k] is None for k in ['density','shrink','overhang','bridgeLimit'])
     expect(loc('properties')).to_contain_text('unknown')
     click('allSetups');click('useSetup')
-    assert loc('pr-material').input_value()=='PETG'
+    assert loc('pr-material').input_value()=='PETG' and loc('pr-bridgeLimit').input_value()=='27'
     click('applyPrinter')
     client=Server()
     try:

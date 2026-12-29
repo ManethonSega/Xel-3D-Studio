@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Xel 3D Studio | Calibration plate</title>
+<title>Xel 3D Studio | Workspace</title>
 <style>
 *{box-sizing:border-box}body{margin:0;color:#142e38;background:#fff;font:14px/1.45 "Segoe UI",sans-serif}
 main{padding:16px;max-width:1160px;margin:auto}header,.row,.toolbar,.stats{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
@@ -46,11 +46,29 @@ select{font:inherit;background:white;color:inherit;padding:7px;border:1px solid 
 [hidden]{display:none!important}
 #summary{font-size:12px;color:#536b74;margin-top:8px}
 #historyNote{display:block;margin-top:7px}
+#landing{padding:10px 0 30px}
+#landing .intro{padding:clamp(16px,4vw,36px);background:radial-gradient(#bed9d5 0.8px,transparent 1px) right/18px 18px,linear-gradient(112deg,#eef8f7,#e2f1f0);border-radius:16px}
+#landing .intro small{color:#08665c;font-weight:700;letter-spacing:1.6px}
+#landing h1{font-size:clamp(25px,4vw,36px);letter-spacing:-1px;margin:6px 0 22px}
+#recentBar{justify-content:space-between;margin:24px 0 14px}
+#recentBar h2{margin:0;font-size:18px}
+#recentCards{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(224px,100%),1fr));gap:16px}
+#recentCards button{min-width:0;padding:0 0 12px;text-align:left;overflow:hidden;border-radius:12px;max-width:380px}
+#recentCards canvas{cursor:pointer;height:160px;background:#eff4f5;pointer-events:none;margin-bottom:12px}
+#recentCards strong,#recentCards small{padding:0 15px;display:block;text-overflow:ellipsis;white-space:nowrap;overflow:hidden}
+#recentCards small,#welcome{font-weight:400;color:#516973;margin-top:5px}
+#welcome{margin-top:20px}
 </style></head>
 <body><main id="root">
-<header><div class="brand"><span data-xel-mark></span><b data-xel-name></b></div><small>LOCAL &nbsp; / &nbsp; 0.15.0</small>
-<div class="row" id="workspaceSwitch"><button data-about>About</button><button id="designMode">Design</button><button id="plateMode" class="primary">STEP plates</button></div></header>
-<!--designer--><div id="plates">
+<header><div class="brand"><span data-xel-mark></span><b data-xel-name></b></div><small>LOCAL &nbsp; / &nbsp; 0.16.0</small>
+<div class="row" id="workspaceSwitch"><button data-about>About</button><button id="designMode">Design</button><button id="homeMode">Projects</button><button id="plateMode" title="Printer calibration and STEP test plates">Calibration</button></div></header>
+<section id="landing">
+<div class="intro"><small>LOCAL WORKSPACE</small><h1>Your projects</h1>
+<div class="row"><button id="startNew" class="primary">New design</button><button id="importLocal">Import model</button><button id="allProjects">Open design</button><button id="lastPrinter">Printer &amp; material</button></div></div>
+<div class="row" id="recentBar"><h2>Recent designs</h2><button id="resumeLast" hidden>Continue last design</button></div>
+<div id="recentCards"></div><p role="status" id="welcome">Connecting to Xel…</p>
+</section>
+<!--designer--><div id="plates" hidden>
 <div class="row" id="projectbar">
 <input aria-label="Project name" maxlength="72" id="name" value="Calibration plate">
 <span id="version">Unsaved</span>
@@ -275,16 +293,18 @@ window.addEventListener('message',e=>{
  if(m.id!==undefined&&pending.has(m.id)&&!m.method){pending.get(m.id)(m);pending.delete(m.id);return}
  if(m.method==='ui/notifications/tool-result'&&m.params?.structuredContent){
   const info=m.params.structuredContent;
-  if(info.kind){window.openDesign(info);return}
+  window.xelStarted=true;
+  if(info.workspaceStart){window.launchXel(info.resume);return}
+  if(info.kind && info.project && info.revision){window.openDesign(info);return}
   if(!info.id)return;
-  $('plateMode').click();
+  window.showCalibration();
   $('dia').value=info.diameter;
   run(async()=>update((await call('plate_job',{job_id:info.id,action:'status'})).structuredContent))
  }
  if(m.method==='ui/notifications/host-context-changed')insets(m.params);
- if(m.method==='ui/resource-teardown'){clearTimeout(timer);parent.postMessage({jsonrpc:'2.0',id:m.id,result:{}},'*')}
+ if(m.method==='ui/resource-teardown'){clearTimeout(timer);window.stopXel?.();parent.postMessage({jsonrpc:'2.0',id:m.id,result:{}},'*')}
 });
-rpc('ui/initialize',{protocolVersion:'2026-01-26',appInfo:{name:'xel-3d-studio',version:'0.15.0'},appCapabilities:{availableDisplayModes:['inline','fullscreen']}})
+rpc('ui/initialize',{protocolVersion:'2026-01-26',appInfo:{name:'xel-3d-studio',version:'0.16.0'},appCapabilities:{availableDisplayModes:['inline','fullscreen']}})
 .then(r=>{
  caps=r.hostCapabilities||{};insets(r.hostContext);ready=true;
  const desktop=r.hostInfo?.version?.match(/^(\d+)\.(\d+)\.(\d+)/);
@@ -292,6 +312,8 @@ rpc('ui/initialize',{protocolVersion:'2026-01-26',appInfo:{name:'xel-3d-studio',
   $('root').insertAdjacentHTML('afterbegin','<p class="error">Update ChatGPT Desktop to enable the latest panel controls.</p>');
  }
  send('ui/notifications/initialized');controls();
+ window.startXel?.();
+ setTimeout(()=>{if(!window.xelStarted)window.launchXel(true)},750);
  new ResizeObserver(()=>send('ui/notifications/size-changed',{height:Math.ceil($('root').getBoundingClientRect().height)})).observe($('root'))
-}).catch(e=>message(e.message,true));
+}).catch(e=>{$('welcome').textContent=e.message;message(e.message,true)});
 </script></body></html>

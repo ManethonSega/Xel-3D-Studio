@@ -160,7 +160,7 @@ def run(q, auto):
     for name, obj in parts.items():
         require(obj.isValid() and obj.Volume() > 0, "Invalid component " + name)
         tri[name] = mesh_of(obj)
-        if process and is_vise and (name == "Screw" or name.endswith("Jaw")):
+        if process and is_vise and q["flankDepth"] < 1.8 and (name == "Screw" or name.endswith("Jaw")):
             tri[name] = dfam.threaded_skin(name, tri[name], q)
         t = tri[name]
         lo = t.min((0, 1))

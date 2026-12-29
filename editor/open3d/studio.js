@@ -1629,10 +1629,11 @@ export function studio(document, data, host) {
       case 'sliceCheck': {
         if(changed())return toast('Rebuild pending edits first');
         const q={};
-        for(const [k,id] of [['layer','dfLayer'],['foot','dfFoot'],['bridgeLimit','dfSpan']]){
+        for(const [k,id] of [['layer','dfLayer'],['foot','dfFoot'],['bridgeLimit','dfSpan'],['overhang','dfAngle']]){
           if(!$(id).reportValidity())return;
           q[k]=$(id).valueAsNumber;
         }
+        if($('dfAdapt')) q.adapt=$('dfAdapt').checked;
         if($('dfHole')) q.hole=$('dfHole').value;
         if($('dfAxis')) {q.loadAxis=$('dfAxis').value;q.finish=$('dfFace').value;}
         if($('dfSplit')) q.segment=$('dfSplit').checked;

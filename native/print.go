@@ -27,6 +27,7 @@ type setup struct {
 	Grade       string            `json:"grade"`
 	Density     *float64          `json:"density"`
 	Shrink      *float64          `json:"shrink"`
+	BridgeLimit *float64          `json:"bridgeLimit"`
 	Overhang    *float64          `json:"overhang"`
 	Pieces      map[string]string `json:"pieces"`
 }
@@ -39,7 +40,7 @@ func setupSchema() M {
 	for _, k := range strings.Fields("x y z margin nozzle spacing brim support raft") {
 		fields[k] = M{"type": "number", "minimum": 0}
 	}
-	for _, k := range strings.Fields("density shrink overhang") {
+	for _, k := range strings.Fields("density shrink overhang bridgeLimit") {
 		fields[k] = M{"type": []string{"number", "null"}}
 	}
 	for _, k := range strings.Fields("material grade") {
@@ -69,6 +70,9 @@ func (s setup) validate() error {
 			return bad
 		}
 	}
+	if s.BridgeLimit != nil && (*s.BridgeLimit < 3 || *s.BridgeLimit > 80) {
+		return bad
+	}
 	if !titleOK(s.Material) || s.Grade != "" && !titleOK(s.Grade) || s.Density != nil && (*s.Density <= 0 || *s.Density > 100) || s.Shrink != nil && (*s.Shrink < 0 || *s.Shrink >= 100) || s.Overhang != nil && (*s.Overhang < 0 || *s.Overhang > 90) {
 		return bad
 	}
@@ -86,6 +90,7 @@ func (s *setup) patch(p M) error {
 		s.Density = nil
 		s.Shrink = nil
 		s.Overhang = nil
+		s.BridgeLimit = nil
 		if p["grade"] == nil {
 			s.Grade = ""
 		}

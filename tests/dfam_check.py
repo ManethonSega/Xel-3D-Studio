@@ -60,7 +60,7 @@ def verify(data, case, src):
                 report["printInPlace"] and report["rotation"] == 360 and len(report["components"]) == 3
             )
             assert report["radialMin"] >= 0.7 and report["axialGap"] >= 0.8 and count == 1
-            assert d["bridgeSpan"] <= 22 and a["bearingHits"] == 0 and d["holes"] == "teardrop"
+            assert d["bridgeSpan"] <= 22 and a["bearingHits"] == 0 and d["holes"] == "round" and d["wheelOpenings"]=="round"
         elif case == "vise":
             assert count == 11 and len(report["pairs"]) == 36 and report["poses"] == 113
             assert report["radialMin"] > 0.3 and report["endMargin"] > 3
@@ -130,7 +130,11 @@ def exercise(page, ui, initial, server, saved):
         expect(loc("#version")).to_have_text("R1")
         act("tab:try")
         act("trial:dfam")
-        expect(loc("#dfSpan")).to_have_value("22")
+        expect(loc("#dfSpan")).to_have_value("30")
+        expect(loc("#dfAdapt")).not_to_be_checked()
+        if case=="car":
+            expect(loc("#dfHole")).to_have_value("round")
+        loc("#dfAdapt").check()
         if case == "car":
             loc("#dfSpan").fill("12")
             act("sliceCheck")
