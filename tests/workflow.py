@@ -11,15 +11,18 @@ import zipfile
 
 ROOT = Path(__file__).resolve().parents[1]
 OUT = ROOT / "build"
-FILES = ["assets/xel.svg", "assets/xel-dark.svg", "occt.wasm.gz","sections.wasm.gz","EDITOR-LICENSES.txt","plugin.json", "mcp.json", "workspace.html", "xel.exe", "plate.step.in", "GO-LICENSE.txt", "skills/xel-plate/SKILL.md"]
+FILES = ["assets/xel.svg", "assets/xel-dark.svg", "occt.wasm.gz","sections.wasm.gz","EDITOR-LICENSES.txt","plugin.json", "mcp.json", "workspace.html", "xel.exe", "plate.step.in", "GO-LICENSE.txt", "skills/xel-plate/SKILL.md","skills/xel-creative/SKILL.md"]
 
 
 def package():
     OUT.mkdir(exist_ok=True)
     path = OUT / "xel-3d-studio.zip"
-    with zipfile.ZipFile(path, "w", zipfile.ZIP_DEFLATED) as z:
+    # Parallel acceptance clients can build the same archive concurrently.
+    staging=path.with_suffix("."+str(os.getpid())+".tmp")
+    with zipfile.ZipFile(staging, "w", zipfile.ZIP_DEFLATED) as z:
         for name in FILES:
             z.write((OUT if name in ("xel.exe","occt.wasm.gz","sections.wasm.gz","EDITOR-LICENSES.txt") else ROOT / "xel-3d-studio") / name, name)
+    os.replace(staging,path)
     with zipfile.ZipFile(path) as z:
         assert not z.testzip() and sorted(z.namelist()) == sorted(FILES)
         manifest = json.loads(z.read("plugin.json"))
@@ -97,7 +100,7 @@ def workflow(s):
     assert {e["type"] for e in entry["entrypoints"]}=={"thread","global"}
     discover = s.request("server/discover",{})
     assert discover["resultType"]=="complete" and "2026-07-28" in discover["supportedVersions"]
-    assert discover["_meta"]["io.modelcontextprotocol/serverInfo"]["version"]=="0.25.0"
+    assert discover["_meta"]["io.modelcontextprotocol/serverInfo"]["version"]=="0.26.0"
     view = s.request("resources/read", {"uri":uri})["contents"][0]
     assert view["mimeType"] == "text/html;profile=mcp-app" and "ui/initialize" in view["text"]
     s.call("show_plate", bad=True, diameter=41)

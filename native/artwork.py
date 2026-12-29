@@ -55,6 +55,10 @@ def thread(op, p):
 
 
 def form(op, p):
+    if op.get("type") in ("spur", "saw"):
+        from creative import gear
+
+        return gear(op, p)
     if op.get("type") == "helix":
         return thread(op, p)
     if op.get("type") == "flute":
@@ -376,6 +380,11 @@ def explore(q, auto, build):
     import copy
 
     art = json.loads(q["art"])
+    studio, cards = None, []
+    if "creative" in art:
+        import creative
+
+        studio, cards = creative.prepare(q, art)
     choices = art["concepts"]
     pick = q.get("pick", 0)
     require(
@@ -403,9 +412,10 @@ def explore(q, auto, build):
         "Short assembly instructions required",
     )
     ref = reference("reference.png") if q.get("reference") else None
-    cards = []
     outlines = []
     for i, style in enumerate(choices, 1):
+        if studio and pick and i != pick:
+            continue
         try:
             title = style["name"]
             require(isinstance(title, str) and 1 <= len(title) <= 55, "Short concept name required")
@@ -438,8 +448,14 @@ def explore(q, auto, build):
             outlines.append(ctx["masks"])
             shutil.copyfile("Assembly.step", f"choice{i}.step")
             shutil.copyfile("Print.zip", f"choice{i}.zip")
-            cards.append(card)
+            if studio and pick:
+                require(cards[i - 1]["image"] != card["image"], "No visible change in CAD renders")
+                cards[i - 1] = card
+            else:
+                cards.append(card)
         except Exception as exc:
+            if studio:
+                raise ValueError(f"{i} {style.get('name')}: {exc}") from exc
             cards.append(
                 dict(name=str(style.get("name", "Invalid"))[:55], index=i, reason=str(exc)[:155])
             )
@@ -449,7 +465,7 @@ def explore(q, auto, build):
                     shutil.rmtree(folder)
     viable = [c for c in cards if "image" in c and (not pick or c["index"] == pick)]
     require(viable, "No accepted concept. " + " | ".join(str(c.get("reason", "")) for c in cards))
-    best = min(viable, key=lambda c: c["deviation"])
+    best = viable[0] if studio else min(viable, key=lambda c: c["deviation"])
     i = best["index"]
     shutil.copyfile(f"choice{i}.step", "Assembly.step")
     with (
@@ -461,10 +477,16 @@ def explore(q, auto, build):
             brief=art["brief"],
             concepts=cards,
             chosen=i,
-            automatic=not pick,
+            automatic=not pick and not studio,
             critique=art.get("critique", ""),
             reference=q.get("reference"),
         )
+        if studio:
+            studio["provisional"]=studio["round"]<2
+            if studio["round"]:
+                studio["history"][-1]["after"]=best["image"]
+            report["artwork"]["studio"] = studio
+            out.write("Studies.png")
         for k in src.namelist():
             if k != "Report.json":
                 out.writestr(k, src.read(k))

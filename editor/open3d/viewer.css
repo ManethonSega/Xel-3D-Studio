@@ -1366,3 +1366,12 @@ dialog:has(.artGrid) {width:min(1120px,94vw)}
 .artEdit {display:grid;gap:12px;margin-top:16px}
 .artEdit label {display:grid;align-items:center;grid-template-columns:40% 60%;overflow-wrap:anywhere}
 .artEdit input,.artEdit select {width:100%;min-width:0}
+.xelReview {display:grid;gap:12px;font-size:14px;line-height:1.55}
+.xelReview p {margin:0;color:#3d5354}
+.xelReview .reviewBadge {color:#11685e;background:#e6f4f0;border-radius:6px;padding:8px 10px;font-weight:650}
+.xelReview summary {cursor:pointer;font-weight:650}
+.xelReview details p {margin:10px 0}
+.xelReview details b {display:block;text-transform:capitalize;color:#183636}
+.xelReview select {display:block;width:100%;margin-top:5px;text-transform:capitalize}
+.reviewSheet img {display:block;width:min(100%,664px);margin:auto}
+dialog:has(.reviewSheet) {width:min(720px,94vw)}

@@ -213,7 +213,9 @@ export async function openStudio(m, parts, split, mode, api) {
       const bytes=await read(art.reference);
       previews.set(art.reference,'data:image/'+(bytes[0]===137?'png':'jpeg')+';base64,'+encode(bytes));
     }
-    for (const c of art?.concepts || []) {
+    const history=art?.studio?.history || [];
+    const images=art?.studio?[{image:art.studio.sheet},...history.map(h=>({image:h.before}))]:[];
+    for (const c of [...images,...(art?.concepts || [])]) {
       if (c.image && !previews.has(c.image))
         previews.set(c.image, 'data:image/png;base64,' + encode(await read(c.image)));
     }
@@ -225,6 +227,14 @@ export async function openStudio(m, parts, split, mode, api) {
       const prior = (await call('assembly', { action:'review', project:m.project, base:m.revision-1 })).structuredContent.artwork;
       await loadImages(prior);
       return prior;
+    },
+    async resample(preference) {
+      check(m.revision===m.base && !split && !m.pins?.length, 'Open the latest unmarked revision first');
+      const images=m.mechanism.artwork.concepts.map(c=>c.image);
+      let next=(await call('assembly',{action:'correct', ...head(),appraisal:JSON.stringify({images,preference})})).structuredContent;
+      while(next.ready===false) next=(await call('assembly',{action:'status',job:next.job})).structuredContent;
+      check(next.saved,next.reason || 'Could not verify the new direction');
+      await host.improved(next);
     },
     async choose(pick, edits, file) {
       check(m.revision===m.base && !split && !m.pins?.length, 'Open the latest unmarked revision first');

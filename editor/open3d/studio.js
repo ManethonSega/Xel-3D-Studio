@@ -1102,7 +1102,26 @@ export function studio(document, data, host) {
       ${c.flag?warn(c.flag):''}
       ${full?'':active?'<b>✓ Current design</b>':btn('chooseArt:'+c.index,'','Use this design','flat')}</div></article>`;
   }
+  const review = art?.studio;
   function artPanel() {
+    if(review) {
+      const pairs = review.pairs || [];
+      const last = review.history.at(-1);
+      const opts = ['restrained','balanced','expressive'].map(s=>`<option value="${s}" ${review.preference===s?'selected':''}>${s}</option>`).join('');
+      return sub('Design review',`<div id="concepts" class="xelReview">
+        <div class="reviewBadge">${esc(review.state)} · ${review.round < 2 ? review.round+" of 2 required" : review.round+" refinements"}</div>
+        <p>${esc(art.brief)}</p>
+        ${last?`<strong>${esc(chosen.name)}</strong>
+          <p>${esc(last.critique)}</p>
+          <div class="artTools">${btn('historyArt','','Revisions')}${btn('compareArt','','Finalists')}</div>`:
+          `<p>Preview only. Compare the three finalists in chat before refining.</p>
+          <label>Direction<select id="artMood">${opts}</select></label>
+          <div class="artTools">${btn('resampleArt','','Rebuild shortlist')}${btn('compareArt','','Finalists')}</div>`}
+        ${btn('studiesArt','',review.studies.length+' construction studies')}
+        ${last?`<details open><summary>Reasons for this revision</summary>${['silhouette','proportion','detail'].map(k=>`<p><b>${k}</b> ${esc(last[k])}</p>`).join('')}</details>
+          <details><summary>Pair comparisons</summary>${pairs.map(p=>`<p><b>${esc(art.concepts[p.winner-1].name)}</b> ${esc(p.why)}</p>`).join('')}${esc(review.override||'')}</details>`:''}
+        </div>`,esc(r.version));
+    }
     return sub('Design concepts', `<div id="concepts">
       <p>${esc(art.brief)}</p>
       ${art.concepts.map(c=>artCard(c,c===chosen)).join('')}
@@ -1824,6 +1843,22 @@ export function studio(document, data, host) {
         params:[...$('dcontent').querySelectorAll('[data-param]')].map(el=>[el.dataset.param,el.valueAsNumber]),
         part:$('artPart').value, color:$('artColor').value, material:$('artStock').value, note:$('artNote').value
       },$('artFile').files[0]);
+      case 'resampleArt': {
+        const pref=$('artMood').value;
+        if(pref===review.preference) return toast('Choose another direction first');
+        return perform(async()=>{
+          toast('Sampling and checking three new finalists…',1800000);
+          await host.resample(pref);
+        });
+      }
+      case 'studiesArt':
+        dialog('Construction studies',`<div class="reviewSheet"><img src="${host.previews.get(review.sheet)}" alt="Preliminary geometry studies"><p>Outlined forms advanced to assembly checks. Copper shows cutting tools. Shared mechanisms are hidden.</p></div>`);
+        return;
+      case 'historyArt': {
+        const stages=[...review.history.map(h=>h.before),chosen.image];
+        dialog('Design history',`<div class="artGrid">${stages.map((im,i)=>`<article class="artCard"><img style="width:100%" alt="Design stage ${i+1}" src="${host.previews.get(im)}"><div class="artLabel"><strong>${i?'Refinement '+i:'Original finalist'}</strong>${esc(review.history[i]?.critique||review.state)}</div></article>`).join('')}</div>`);
+        return;
+      }
       case 'compareArt':
         dialog('Compare shapes',`<div class="artGrid">${art.reference?'<article class="artCard"><img style="width:100%;aspect-ratio:1.5;object-fit:contain" alt="Reference" src="'+host.previews.get(art.reference)+'"><div class="artLabel">Reference · front</div></article>':''}${art.concepts.map(c=>artCard(c,c===chosen,true)).join('')}</div>
           <p>Axonometric, front and top views. Each shape is fitted to the frame. Outline scores measure proportions, not artistic quality.</p>

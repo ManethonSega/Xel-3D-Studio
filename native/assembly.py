@@ -365,6 +365,10 @@ def generate(q, auto, ctx=None):
                 t = dfam.orient(t, dict(up=normals[name], swap=False))
             output[name] = printable(name, t, is_vise)
         require(abs(output[name][2] / volume - 1) < 0.01, "Unexpected mesh volume " + name)
+    if ctx and q["kind"] == "form":
+        from creative import check
+
+        check(tri, art, report)
     if config:
         from motion import evaluate
 
@@ -426,6 +430,8 @@ def generate(q, auto, ctx=None):
             note += " Seat on a level bench. Use light horizontal pulls only. Use cord as payload. Printed flexure, friction and strength need physical trials."
     if profile:
         note += " " + report["connectorLimits"]
+    if "coupling" in report:
+        note += " Sampled motion with ideal coupling. Check clearances and return force physically. Any torque figures use supplied sections and limits, without fatigue or contact verification."
     if config:
         note += " Motion and complex insertion checks use sampled mesh surfaces. Check between samples and verify stop strength."
     if cam_fit:
