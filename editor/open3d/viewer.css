@@ -1361,7 +1361,7 @@ header nav { position: static; transform: none; }
 .artTools {display:flex;gap:8px;flex-wrap:wrap}
 .artTools button {flex:1}
 dialog:has(.artGrid) {width:min(1120px,94vw)}
-.artGrid {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(360px,100%),1fr));gap:16px;margin-top:18px}
+.artGrid {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(330px,100%),1fr));gap:16px;margin-top:18px}
 .artGrid .artImage {cursor:default;pointer-events:none}
 .artEdit {display:grid;gap:12px;margin-top:16px}
 .artEdit label {display:grid;align-items:center;grid-template-columns:40% 60%;overflow-wrap:anywhere}

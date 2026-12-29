@@ -2082,7 +2082,8 @@ export function studio(document, data, host) {
   renderTools();
   renderPanel();
   resize();
-  if (r.studies.length) changeTab('try');
+  if (art) changeTab('design');
+  else if (r.studies.length) changeTab('try');
   else if (coupled) changeTab('try');
   else if (r.mechanism?.fabrication) {trial='drive'; changeTab('try');}
   else if (r.printResult) { trial='dfam';changeTab('try'); }
