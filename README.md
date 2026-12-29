@@ -5,13 +5,13 @@
 
 # Xel 3D Studio
 
-**Mechanical Design · Version 0.16.0 · ChatGPT Desktop on Windows x64**
+**Mechanical Design · Version 0.16.1 · ChatGPT Desktop on Windows x64**
 
 Design at full size, check fit, estimate component stress and deflection, reinforce a part, split a model and arrange compatible pieces on multiple plates. CAD computation, files and project history stay on the PC. Xel requires **no additional AI subscription or API key**, CAD installation, external viewer or Xel cloud server. ChatGPT's ordinary plan limits still apply.
 
 ## Start or continue a design
 
-Select Xel in a fresh ChatGPT Desktop chat on Windows. Check for **0.16.0** in the header. Opening Xel resumes the most recently viewed or saved local design. On a new PC, **Projects** offers **New design**, **Import model**, **Open design** and **Printer & material**. Click **Projects** to see up to three recent designs. **Calibration** opens the plate tool only when requested.
+Select Xel in a fresh ChatGPT Desktop chat on Windows. Check for **0.16.1** in the header. Opening Xel resumes the most recently viewed or saved local design. On a new PC, **Projects** offers **New design**, **Import model**, **Open design** and **Printer & material**. Click **Projects** to see up to three recent designs. **Calibration** opens the plate tool only when requested.
 
 ![Projects showing three saved models and the Continue last design button](docs/screenshots/Workspace-projects.png)
 
@@ -136,6 +136,10 @@ For a split part, open **Sections & joints → Advanced cuts and joints → Impr
 
 ## Run a structural study
 
+For an assembly, choose **Test → Structure → Custom faces → Component**. The checkmark identifies the selected part. Use the arrow keys and Enter to choose another part, or press Escape to close the list without resetting the form.
+
+![Xel Structure menu with the current chassis checked and the rear axle highlighted](docs/screenshots/Structure-component-menu.png)
+
 In a fresh Windows chat with Xel selected, try either request.
 
 > Build the self-centering vise. Clamp the sole of the right jaw and push its pad lands outward with 100 N. Use the Run 9 example properties with X as the layer normal. Show stress, deflection and buckling.
@@ -240,7 +244,7 @@ The [CAD tool](native/cad.go) supports **preview** without saving, **build** to 
 
 ## Try the panel and printer workflow
 
-Update the private **Xel 3D Studio** plugin in ChatGPT Desktop on Windows if offered. Start a fresh local chat with Xel selected. Ask it to create a **600 × 400 × 8 mm panel with four 8 mm holes, 20 mm inset, PLA, a rectangular 220 × 220 × 250 mm bed, a 5 mm margin per side and a 5 mm piece gap**. Keep the model flat. Check for **0.16.0** at the top of the panel. This public repository does not grant access to the private plugin.
+Update the private **Xel 3D Studio** plugin in ChatGPT Desktop on Windows if offered. Start a fresh local chat with Xel selected. Ask it to create a **600 × 400 × 8 mm panel with four 8 mm holes, 20 mm inset, PLA, a rectangular 220 × 220 × 250 mm bed, a 5 mm margin per side and a 5 mm piece gap**. Keep the model flat. Check for **0.16.1** at the top of the panel. This public repository does not grant access to the private plugin.
 
 | Tab | What to do |
 |---|---|
@@ -371,6 +375,14 @@ These layouts are controlled examples. The plugin records the material and load 
 - Each full-size design revision can have a local plate job. The plugin publishes checksummed checkpoints using hard links on the local filesystem. Use a project location supporting hard links, such as a local NTFS volume. Reopening verifies geometry identity and placements. A stale panel cannot replace a newer checkpoint. Keep the entire Designs directory when backing up mixed jobs.
 
 ## Verification
+
+### 0.16.1 dropdown contrast
+
+The workspace, Studio and Replay now set both the text and background colors on dropdown options. Studio uses the browser's customizable picker for side-panel fields where available. Other hosts keep the native picker. High-contrast mode uses system colors.
+
+[Menu test](tests/menu_check.py) · [Windows run](https://github.com/ManethonSega/Xel-3D-Studio/actions/runs/52482705550) · [Source](https://github.com/ManethonSega/Xel-3D-Studio/commit/c96ed6ddded9727f002bb70dbc8dd815ec5a1d35)
+
+The test opens the speedster's component list, checks all 30 options across the structural form in light and dark environments with forced colors on and off, and tests pointer and keyboard selection. The Windows test passed in Edge in a simulated chat host. Minimum measured text contrast was 6.78:1 in both standard themes and at least 14.37:1 with forced colors enabled. A signed-in ChatGPT Desktop session remains unverified.
 
 ### Run 13
 
