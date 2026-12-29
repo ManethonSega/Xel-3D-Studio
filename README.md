@@ -5,13 +5,21 @@
 
 # Xel 3D Studio
 
-**Mechanical Design · Version 0.22.0 · ChatGPT Desktop on Windows x64**
+**Mechanical Design · Version 0.23.0 · ChatGPT Desktop on Windows x64**
 
 Generate a linkage from a motion target, design at full size, check fit, estimate component stress and deflection, reinforce a part, split a model and arrange compatible pieces on multiple plates. CAD computation, files and project history stay on the PC. Xel requires **no additional AI subscription or API key**, CAD installation, external viewer or Xel cloud server. ChatGPT's ordinary plan limits still apply.
 
 ## Start or continue a design
 
-Select Xel in a fresh ChatGPT Desktop chat on Windows. Check for **0.22.0** in **About**. Opening Xel resumes the most recently viewed or saved local design. On a new PC, **Projects** offers **New design**, **Import model**, **Open design** and **Printer & material**. Click **Projects** to see up to three recent designs. **Calibration** opens the plate tool only when requested.
+Select Xel in a fresh ChatGPT Desktop chat on Windows. Check for **0.23.0** in **About**. Opening Xel resumes the most recently viewed or saved local design. On a new PC, **Projects** offers **New design**, **Import model**, **Open design** and **Printer & material**. Click **Projects** to browse the full local gallery. **Calibration** opens the plate tool only when requested.
+
+### Find older projects
+
+Earlier versions showed only the first three recent designs on the home screen. **Projects** now lists every readable local design, eight per page. Search by project name or ID, sort by name or recency, or choose **Next** and **Previous**. Each card shows the revision and a short ID to distinguish similar names. **Continue last design** keeps its meaning when the list is sorted or filtered.
+
+![Windows gallery with 12 local projects sorted by least recent and two pages](docs/screenshots/Workspace-gallery.png)
+
+If a project is missing, clear the search and check **Open design** on the same PC and Windows user profile. The gallery reads local project files. It cannot retrieve a deleted project or sync another PC. Calibration plates have separate storage.
 
 ### Watch a build
 
@@ -28,7 +36,51 @@ For a new design request, Xel asks ChatGPT to open one workspace at the start. T
 
 ![The saved car in Studio with wheel controls and access to the build log](docs/screenshots/Live-result.png)
 
-ChatGPT controls native tabs. Xel can reuse a connected panel, but it cannot close old tabs or guarantee how Desktop will display a tool response. [Windows test coverage and limits](#run-14) · [Recent projects](docs/screenshots/Workspace-projects.png)
+ChatGPT controls native tabs. Xel can reuse a connected panel, but it cannot close old tabs or guarantee how Desktop will display a tool response. [Windows test coverage and limits](#run-14) · [Local projects](docs/screenshots/Workspace-gallery.png)
+
+## Design a spatial mechanism from XYZ targets
+
+> Drive a marker from a hand-turned input at (32, 76) mm. At −60°, −30°, 0°, 30° and 60°, aim for (136, 76, 34), (140, 76, 35), (146, 76, 36.5), (152, 76, 38) and (156, 76, 39) mm respectively. Choose the gearing and linkage. Allow 1.1 mm path error and 198 × 152 × 55 mm of space.
+
+Use **Test → Motion** to turn the orange input gear. Each slider has a travel plot, a live height and a position error. The gold trace shows the requested motion. Choose **Side** to see the rods change inclination and **Top** to inspect the gear arrangement.
+
+![Two slider outputs driven from one input through separate gear branches](docs/screenshots/Spatial-Twin.png)
+
+| Single output | Side view |
+| --- | --- |
+| ![Generated assembly with two spur gears and one guide](docs/screenshots/Spatial-Transfer.png) | ![Ball-ended rod connecting the gear stud to a carriage on an inclined rail](docs/screenshots/Spatial-Profile.png) |
+
+**What the search decides.** The inputs describe positions and limits. Xel grows trees of meshing gears and assigns each output to a shaft. It removes unused and duplicate branches. It samples tooth counts and positions, fits crank offsets and phases, solves the link lengths and derives the rail geometry. The output follows the continuous intersection of a sphere around its moving crank pin with a straight guide. Ranked layouts proceed to solid and motion checks.
+
+**What is fixed.** This search uses parallel-axis spur gears, straight prismatic guides and rigid rods with two ball joints. The rods change pitch and yaw. The gears remain parallel. The generator cannot combine arbitrary mechanisms or establish that a resulting design is unique. The older planar and custom builders remain available.
+
+<details>
+<summary>Specify a spatial motion goal</summary>
+
+After CAD setup, use the assembly tool with the current workspace. Use plural `paths` for XYZ motion and singular `path` for the older planar search.
+
+```json
+{
+  "action": "correct",
+  "kind": "invent",
+  "title": "Inclined transfer",
+  "goal": {
+    "input": [32,76],
+    "envelope": [198,152,55],
+    "error": 1.1,
+    "paths": [[[-60,136,76,34],[-30,140,76,35],[0,146,76,36.5],[30,152,76,38],[60,156,76,39]]]
+  }
+}
+```
+
+- The input post is measured from the lower left of the base. Coordinates are in mm. Positive rotation is counterclockwise from above. Each output specifies 3 to 25 ordered [angle, X, Y, Z] points on a straight line. The point is the center of the slider ball. Use at least 4 mm of travel and a ball height of at least 32 mm. The unit travel direction must have an absolute Z component no greater than 0.32.
+- One or two outputs may share an input range. Use whole degrees within ±150°, span 10° to 180°, and include zero. Xel interpolates the requested travel between targets. Use an error limit of 0.01 to 5 mm. The assembled envelope is separate from the printer bed.
+- Optional `maxGears` is 2 to 4, default 3. Optional `seed` is 0 to 2147483647. Each graph gets 240 starting layouts with 20 to 32 teeth per gear and up to five local refinements. The tooth module is fixed at 1.8 mm. Xel ranks by normalized peak error plus 0.105 per extra gear beyond two. It checks up to six finalists and saves the first passing assembly.
+- `Report.json` contains the graph, tooth counts, pivots, target paths, alternatives and rejected solid trials under `evaluation.spatial`. Read `Assembly.txt` before printing. Bond only the indicated seams, guide soles and retaining caps. Keep adhesive out of the bearings. There are no physical end stops.
+
+</details>
+
+[Windows results](#run-19) · [Spatial search](native/spatial.py) · [Motion goals and independent checks](tests/spatial_check.py)
 
 ## Give Xel a path and let it choose the links
 
@@ -454,7 +506,7 @@ The [CAD tool](native/cad.go) supports **preview** without saving, **build** to 
 
 ## Try the panel and printer workflow
 
-Update the private **Xel 3D Studio** plugin in ChatGPT Desktop on Windows if offered. Start a fresh local chat with Xel selected. Ask it to create a **600 × 400 × 8 mm panel with four 8 mm holes, 20 mm inset, PLA, a rectangular 220 × 220 × 250 mm bed, a 5 mm margin per side and a 5 mm piece gap**. Keep the model flat. Check for **0.22.0** in **About**. This public repository does not grant access to the private plugin.
+Update the private **Xel 3D Studio** plugin in ChatGPT Desktop on Windows if offered. Start a fresh local chat with Xel selected. Ask it to create a **600 × 400 × 8 mm panel with four 8 mm holes, 20 mm inset, PLA, a rectangular 220 × 220 × 250 mm bed, a 5 mm margin per side and a 5 mm piece gap**. Keep the model flat. Check for **0.23.0** in **About**. This public repository does not grant access to the private plugin.
 
 | Tab | What to do |
 |---|---|
@@ -587,6 +639,26 @@ These layouts are controlled examples. The plugin records the material and load 
 - Each full-size design revision can have a local plate job. The plugin publishes checksummed checkpoints using hard links on the local filesystem. Use a project location supporting hard links, such as a local NTFS volume. Reopening verifies geometry identity and placements. A stale panel cannot replace a newer checkpoint. Keep the entire Designs directory when backing up mixed jobs.
 
 ## Verification
+
+### Run 19
+
+[Windows test run](https://github.com/ManethonSega/Xel-3D-Studio/actions/runs/52562979515) · [Tested code](https://github.com/ManethonSega/Xel-3D-Studio/tree/909b3917ecb8db36304aa9f741e4e66575a8a957)
+
+| Goal | Gear teeth | Sliders | Input poses | Peak / allowed error | Parts / plates |
+| --- | --- | ---: | ---: | ---: | ---: |
+| Inclined transfer | 20 / 21 | 1 | 241 | 0.200 / 1.10 mm | 9 / 2 |
+| Twin lift | 24 / 22 / 28 | 2 | 193 | 0.637 / 1.20 mm | 15 / 2 |
+| Oblique travel | 22 / 30 | 1 | 161 | 0.006 / 0.05 mm | 9 / 2 |
+
+All nine Windows jobs passed. The three spatial tests supplied no parts, connections or solved frames. The first generated one geared output. The second selected a branching transmission driving two distinct inclined guides. The third moved a single point in X, Y and Z simultaneously. Xel checked pitch distances and both tooth flanks over a tooth cycle, matched shaft bores, tested insertion and checked moving meshes at half-degree intervals. A noncollinear rail request failed without saving a design.
+
+**Independent checks.** All three Windows assemblies and 33 individual STEP solids reopened with matching volumes. Strict 3MF checks covered all six plates. A separate calculation used sphere centers from the exported solids to reconstruct 5,923 poses at 0.05° intervals. Three additional solid-intersection checks per assembly tested positions between the plugin samples.
+
+**Gallery regression.** The Windows test created 12 local projects, verified both pages, searched across the full list, tested no matches, changed sort order and opened the oldest item. All 12 remained available.
+
+**Limits.** Windows tests used the packaged executable and Edge with a simulated ChatGPT host. They did not exercise a signed-in Desktop session or physical prints. The results assume ideal gear ratios and centered bearings. The displayed rod pose selects one roll orientation. Actual backlash, rod roll, friction, strength, socket retention, adhesive fit and contact between samples still need physical testing.
+
+Windows executable SHA-256 for 0.23.0 is `d93f433a7d4e828af994b9d14716c340987df6735e6ae714ddaa867ea88fb07d`.
 
 ### Run 18
 
@@ -1225,6 +1297,10 @@ Version 0.21.0 adds common-axis and arbitrary angle targets, CAD dimension searc
 ### Run 18. Generate layouts and optimize multiple dimensions
 
 Version 0.22.0 adds planar linkage generation from motion goals, simultaneous CAD dimension fitting and an interactive path comparison. [Windows acceptance](#run-18) covers two generated layouts and Coast 130.
+
+### Run 19. Combine gears, spatial links and slides
+
+Version 0.23.0 adds motion-driven gear trees, inclined sliders and ball-jointed links, plus a searchable project gallery. [Windows acceptance](#run-19) covers three assemblies and 12 local projects.
 
 ### Later. Deliver a reproducible build package
 
