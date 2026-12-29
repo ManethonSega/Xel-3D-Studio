@@ -11,6 +11,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"reflect"
 	"strings"
 	"time"
 )
@@ -38,7 +39,7 @@ func cadSchema() M {
 		"target": n, "tolerance": n, "adjust": s, "min": n, "max": n, "gain": n,
 		"axis": M{"type": "string", "enum": []string{"x", "y", "z"}}, "center": vector(2), "wall": n, "span": vector(2), "corner": vector(3), "size": vector(3)}}
 	sketch := M{"type": "object", "additionalProperties": false, "required": []string{"part", "plane", "kind", "op", "points", "offset", "depth"}, "properties": M{"part": s, "plane": s, "kind": s, "op": s, "points": M{"type": "array", "items": vector(2), "maxItems": 128}, "offset": n, "depth": n}}
-	return M{"sketches": M{"type": "array", "maxItems": 24, "items": sketch}, "action": M{"type": "string", "enum": []string{"build", "preview", "correct", "inspect"}},
+	return M{"replaceBores": M{"type": "boolean", "description": "Only with user permission to remove or relocate a functional bore."}, "sketches": M{"type": "array", "maxItems": 24, "items": sketch}, "action": M{"type": "string", "enum": []string{"build", "preview", "correct", "inspect"}},
 		"project": s, "base": M{"type": "integer"}, "title": s, "engine": M{"type": "string", "enum": []string{"cadquery", "parcad"}},
 		"program":    M{"type": "string", "description": "One assignment per line, ending with part. Example: part = cq.Workplane('XY').box(w,30,6).faces('>Z').workplane().hole(d) or part = box(w,30,6).cut(cylinder(d/2,20))"},
 		"parameters": M{"type": "object", "additionalProperties": n}, "checks": M{"type": "array", "minItems": 1, "maxItems": 24, "items": check}}
@@ -108,6 +109,7 @@ func runCAD(eng engines, action string, c *cadData, source []byte) (M, []byte, e
 func cadCall(a M) (M, error) {
 	var q struct {
 		Action, Project, Title, Engine, Program string
+		ReplaceBores                            bool
 		Base                                    int
 		Sketches                                []M
 		Parameters                              dims
@@ -175,7 +177,29 @@ func cadCall(a M) (M, error) {
 	if len(c.Sketches) > 24 {
 		return nil, invalid
 	}
+	if q.ReplaceBores && len(q.Checks) == 0 {
+		return nil, invalid
+	}
 	if q.Checks != nil {
+		// A shorter list for a new dimension must not erase unrelated bore
+		// checks. A new target at the same axis and centre replaces that check.
+		if !q.ReplaceBores && q.Project != "" && (q.Action == "build" || q.Action == "correct") {
+			for _, old := range c.Checks {
+				if old["metric"] != "bore" {
+					continue
+				}
+				found := false
+				for _, v := range q.Checks {
+					if v["metric"] == "bore" && v["axis"] == old["axis"] && reflect.DeepEqual(v["center"], old["center"]) {
+						found = true
+						break
+					}
+				}
+				if !found {
+					q.Checks = append(q.Checks, old)
+				}
+			}
+		}
 		c.Checks = q.Checks
 	}
 	if len(c.Checks) < 1 || len(c.Checks) > 24 || len(c.Parameters) > 48 || strings.TrimSpace(c.Program) == "" {

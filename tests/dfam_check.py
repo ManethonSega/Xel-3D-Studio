@@ -13,7 +13,9 @@ from assembly_check import invoke, asset, OUT, setup
 
 def start(server):
     setup(server)
-    return invoke(server, action="correct", kind="car")
+    result = invoke(server, action="correct", kind="car")["structuredContent"]
+    assert result.get("saved"), str(result)[:260]
+    return server.call("open_studio",project=result["project"],revision=result["revision"])
 
 
 def verify(data, case, src):
@@ -126,7 +128,7 @@ def exercise(page, ui, initial, server, saved):
 
     def run(v, case):
         m = v["structuredContent"]
-        assert m["saved"]
+        assert m["mechanism"]["passed"]
         expect(loc("#version")).to_have_text("R1")
         act("tab:try")
         act("trial:dfam")
@@ -134,6 +136,9 @@ def exercise(page, ui, initial, server, saved):
         expect(loc("#dfAdapt")).not_to_be_checked()
         if case=="car":
             expect(loc("#dfHole")).to_have_value("round")
+            expect(loc("#dfAngle")).to_have_value("45")
+            page.wait_for_timeout(600)
+            loc(".page").screenshot(path=OUT/"DfAM-defaults.png")
         loc("#dfAdapt").check()
         if case == "car":
             loc("#dfSpan").fill("12")

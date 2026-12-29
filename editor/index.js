@@ -1,5 +1,5 @@
 import { buildMechanism, packageDownload } from './assembly.js';
-import { openStudio, closeStudio } from './open3d/bridge.js';
+import { openStudio, closeStudio, studioBusy } from './open3d/bridge.js';
 import { planner } from './planner.js';
 import { plates } from './plates.js';
 import { download } from './packing.js';
@@ -883,11 +883,15 @@ async function syncView() {
     const next = await eventCall('receive', {workspace:viewToken});
     if (next.expired) viewToken = null;
     if (next.request) delivered = next;
-    if (delivered && !working && !pending() && el('plates').hidden) {
+    if (delivered && !working && !pending() && !studioBusy() && el('plates').hidden) {
       const offer = delivered;
+      // A local notification may only request a saved design.
+      const { project, revision } = offer.request;
+      check(/^[0-9a-f]{32}$/.test(project) && Number.isSafeInteger(revision) && revision>0);
+      check(['design','timeline','studio'].includes(offer.mode));
       const model = offer.study ? (await call('structural',{action:'open',project:offer.request.project,
-        base:offer.request.revision,study:offer.study})).structuredContent : await request(offer.request);
-      if (working || pending() || !el('plates').hidden) return;
+        base:offer.request.revision,study:offer.study})).structuredContent : await request({action:'open',project,revision});
+      if (working || pending() || studioBusy() || !el('plates').hidden) return;
       if (offer.mode !== 'design') model.studioMode = offer.mode;
       delivered = null;
       await window.openDesign(model);

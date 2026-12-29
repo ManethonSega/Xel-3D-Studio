@@ -79,6 +79,10 @@ func inspect(s string, d float64) (M, error) {
 func tools() []M {
 	id := M{"type": "string", "pattern": "^[a-f0-9]{32}$"}
 	tool := func(name, title, description string, props M, required []string, meta M, read bool) M {
+		// Keep app RPC access on older clients without requesting a rendered surface.
+		if name != "open_studio" && name != "cad_setup" {
+			meta["openai/widgetAccessible"] = true
+		}
 		return M{"name": name, "title": title, "description": description, "inputSchema": M{"type": "object", "properties": props, "required": required, "additionalProperties": false}, "_meta": meta, "annotations": M{"readOnlyHint": read, "destructiveHint": false, "openWorldHint": false}}
 	}
 	app := M{"ui": M{"visibility": []string{"app"}}}

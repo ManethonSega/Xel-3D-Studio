@@ -53,7 +53,7 @@ export function printPanel(r, { sub, btn, selectField, inputField, pair, items, 
         'Support material',
         '<div id="printEvidence" class="sliceResult"><strong>' +
           esc(
-            d.reduction === null
+            d.savedMM3 === 0 && a ? 'Unchanged' : d.reduction === null
               ? a
                 ? 'Support added'
                 : 'No support paths'
@@ -100,7 +100,7 @@ export function printPanel(r, { sub, btn, selectField, inputField, pair, items, 
   ]);
   const controls =
     '<p>' +
-    esc(r.nozzle + ' mm nozzle · ' + r.overhang + '° from vertical') +
+    esc(r.nozzle + ' mm nozzle · Support allowed where needed') +
     '</p>' +
     inputField('dfLayer', 'Layer height', p.layer ?? 0.2, 'mm', 0.1, 0.32, 0.02) +
     inputField('dfFoot', 'Elephant foot', p.foot ?? 0.15, 'mm', 0, 0.35, 0.05) +

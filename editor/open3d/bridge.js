@@ -172,6 +172,7 @@ function surface(container, play) {
 }
 
 let active;
+export const studioBusy = () => !!active?.changed();
 export function closeStudio() {
   check(!active?.changed(), 'Finish or discard the current Studio draft first.');
   active?.dispose();

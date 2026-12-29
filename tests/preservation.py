@@ -11,6 +11,12 @@ part=body.cut(cut)'''
         r=s.call("cad_part",action="build",engine="cadquery",title="Axle guide",program=recipe,
                  checks=[dict(metric="bore",axis="y",center=[0,0],target=8,wall=1)])["structuredContent"]
         assert r["saved"]==r["passed"]==(profile=="round"),str(r)[:300]
+        if profile=="round":
+            prior=r["project"]
+        else:
+            changed=s.call("cad_part",action="build",project=prior,base=1,program=recipe,
+                           checks=[dict(metric="width",target=38)])["structuredContent"]
+            assert not changed["saved"] and len(changed["history"][0]["results"])==2
         print("PASS horizontal Ø8 bore check",profile,r["passed"])
     for kind in ("car","vise"):
         a=invoke(s,action="correct",kind=kind)["structuredContent"]

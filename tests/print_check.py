@@ -45,6 +45,7 @@ def exercise(page,ui,initial,server,saved):
     loc('pr-grade').fill('Test grade')
     for k,v in [('bridgeLimit',27),('overhang',44),('shrink',1.2),('density',1.25),('nozzle',5)]:loc('pr-'+k).fill(str(v))
     loc('pieceMaterials').fill('S1=PETG; S2=PLA')
+    loc('printer').screenshot(path=saved.parent/'Printer-profile.png')
     click('checkFit');expect(loc('fitTitle')).to_contain_text('Envelope fits')
     expect(loc('screen')).to_contain_text('Thin nominal feature')
     loc('setupLabel').fill('Circular preset');click('saveSetup');click('applyPrinter')

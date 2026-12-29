@@ -110,6 +110,7 @@ export function readPrinter() {
   return p;
 }
 function fill(p) {
+  for (const key of optional) el('pr-' + key).value = '';
   for (const [k, v] of Object.entries(p)) if (el('pr-' + k)) el('pr-' + k).value = v ?? '';
   el('pr-y').disabled = p.shape === 'circle';
   el('exclude').value = p.exclude.map((b) => b.join(' ')).join('; ');
@@ -174,7 +175,7 @@ export function screen(parts, axis, limit, nozzle) {
       ? 'Sampled wall span ' + fmt(thin) + ' mm' + (thin < 2 * nozzle ? ' · Below two nozzle widths' : '')
       : 'Wall thickness unknown',
     down +
-      ' potential overhang triangles at ' +
+      ' mesh faces to review at ' +
       (limit ?? '45 (screen only)') +
       '°' +
       (down ? ' · Check supports' : ''),
@@ -226,7 +227,7 @@ export function printer({ btn, request, edit, get }) {
     input.step = 'any';
     input.min = 0;
     input.id = 'pr-' + k;
-    input.placeholder = 'Unknown';
+    input.placeholder = k === 'bridgeLimit' ? '30 default' : 'Unknown';
     tag.append(input);
     el(optional.includes(k) ? 'stockFields' : 'bedFields').append(tag);
   }

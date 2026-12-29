@@ -269,6 +269,8 @@ def orient(t, option):
 def outcome(q, before, after):
     d = q["process"]
     delta = round(before["supportMM3"] - after["supportMM3"], 3)
+    if abs(delta) < .01:
+        delta = 0.0  # Ignore tiny slicer rounding differences.
     warnings = []
     if after["supportMM3"] > 0:
         warnings.append("Supports remain. Check removal access before printing.")
