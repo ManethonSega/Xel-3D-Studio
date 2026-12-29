@@ -47,7 +47,9 @@ jobs:
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: Xel-live-Windows-Edge
-          path: build/Live-*.png
+          path: |
+            build/Live-*.png
+            build/Workspace-gallery.png
           if-no-files-found: error
       - name: Check Xel branding, responsive navigation and offline attribution
         run: python -u tests/view.py --branding
@@ -84,7 +86,7 @@ jobs:
           python tests/geometry.py
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: Xel-3D-Studio-0.22.0
+          name: Xel-3D-Studio-0.23.0
           path: build/xel-3d-studio.zip
 
   print-trials:
@@ -306,4 +308,36 @@ jobs:
           path: |
             build/Invent-*.png
             build/Invent-*.zip
+          if-no-files-found: warn
+
+  spatial-tests:
+    runs-on: windows-latest
+    timeout-minutes: 35
+    env:
+      PYTHONIOENCODING: utf-8
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version: '1.26.4'
+          cache: false
+      - name: Build native Windows plugin
+        run: python native/build.py
+      - name: Synthesize spatial transmissions and check inclined outputs with packaged Xel and Edge
+        run: |
+          python -m pip install playwright lib3mf==2.5.0 numpy python-fcl==0.7.0.11 scipy
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python tests/spatial_test.py
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python -u tests/view.py --spatial
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: Xel-spatial-Windows
+          path: |
+            build/Spatial-*.png
+            build/Spatial-*.zip
           if-no-files-found: warn

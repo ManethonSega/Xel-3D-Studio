@@ -51,12 +51,12 @@ select{font:inherit;background:white;color:inherit;padding:7px;border:1px solid 
 #landing .intro small{color:#08665c;font-weight:700;letter-spacing:1.6px}
 #landing h1{font-size:clamp(25px,4vw,36px);letter-spacing:-1px;margin:6px 0 22px}
 #recentBar{justify-content:space-between;margin:24px 0 14px}
-#recentBar h2{margin:0;font-size:18px}
-#recentCards{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(224px,100%),1fr));gap:16px}
+#recentBar input{width:min(270px,100%);min-width:0}#projectPages{justify-content:center;margin:15px 0}#recentBar h2{margin:0;font-size:18px}
+#recentCards{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(246px,100%),1fr));gap:16px}
 #recentCards button{min-width:0;padding:0 0 12px;text-align:left;overflow:hidden;border-radius:12px;max-width:380px}
 #recentCards canvas{cursor:pointer;height:160px;background:#eff4f5;pointer-events:none;margin-bottom:12px}
 #recentCards strong,#recentCards small{padding:0 15px;display:block;text-overflow:ellipsis;white-space:nowrap;overflow:hidden}
-#recentCards small,#welcome{font-weight:400;color:#516973;margin-top:5px}
+#recentCards strong{overflow-wrap:anywhere;white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}#recentCards small,#welcome{font-weight:400;color:#516973;margin-top:5px}
 #welcome{margin-top:20px}
 </style>
 <style id="xelMenus">
@@ -101,13 +101,13 @@ select option:disabled { color: #556765; background-color: #f4f6f5; }
 }
 </style></head>
 <body><main id="root">
-<header><div class="brand"><span data-xel-mark></span><b data-xel-name></b></div><small>LOCAL &nbsp; / &nbsp; 0.22.0</small>
+<header><div class="brand"><span data-xel-mark></span><b data-xel-name></b></div><small>LOCAL &nbsp; / &nbsp; 0.23.0</small>
 <div class="row" id="workspaceSwitch"><button id="buildHistory" hidden>Build log</button><button data-about>About</button><button id="designMode">Design</button><button id="homeMode">Projects</button><button id="plateMode" title="Printer calibration and STEP test plates">Calibration</button></div></header>
 <section id="landing">
 <div class="intro"><small>LOCAL WORKSPACE</small><h1>Your projects</h1>
 <div class="row"><button id="startNew" class="primary">New design</button><button id="importLocal">Import model</button><button id="allProjects">Open design</button><button id="lastPrinter">Printer &amp; material</button></div></div>
-<div class="row" id="recentBar"><h2>Recent designs</h2><button id="resumeLast" hidden>Continue last design</button></div>
-<div id="recentCards"></div><p role="status" id="welcome">Connecting to Xel…</p>
+<div class="row" id="recentBar"><h2 id="projectCount" aria-live="polite">All projects</h2><input id="findProject" type="search" aria-label="Search local projects" placeholder="Search by name or ID"><select id="sortProjects" aria-label="Sort projects"><option value="recent">Most recent</option><option value="name">Name A to Z</option><option value="old">Least recent</option></select><button id="resumeLast" hidden>Continue last design</button></div>
+<div id="recentCards"></div><div class="row" id="projectPages" hidden><button id="prevProjects">Previous</button><span id="projectPage" aria-live="polite"></span><button id="nextProjects">Next</button></div><p role="status" id="welcome">Connecting to Xel…</p>
 </section>
 <!--designer--><div id="plates" hidden>
 <div class="row" id="projectbar">
@@ -347,7 +347,7 @@ window.addEventListener('message',e=>{
  if(m.method==='ui/notifications/host-context-changed')insets(m.params);
  if(m.method==='ui/resource-teardown'){clearTimeout(timer);window.stopXel?.();parent.postMessage({jsonrpc:'2.0',id:m.id,result:{}},'*')}
 });
-rpc('ui/initialize',{protocolVersion:'2026-01-26',appInfo:{name:'xel-3d-studio',version:'0.22.0'},appCapabilities:{availableDisplayModes:['inline','fullscreen']}})
+rpc('ui/initialize',{protocolVersion:'2026-01-26',appInfo:{name:'xel-3d-studio',version:'0.23.0'},appCapabilities:{availableDisplayModes:['inline','fullscreen']}})
 .then(r=>{
  caps=r.hostCapabilities||{};insets(r.hostContext);ready=true;
  const desktop=r.hostInfo?.version?.match(/^(\d+)\.(\d+)\.(\d+)/);

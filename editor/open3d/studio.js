@@ -1,3 +1,4 @@
+import {spatialReadout} from "./spatial.js";
 import {diagram} from './network.js';
 import {coupledPose,coupledPanel,fitReadout} from './coupled.js';
 import {drivePanel,indicate,transmissionPose} from '../drives.js';
@@ -1781,6 +1782,7 @@ export function studio(document, data, host) {
         });
         return;
       }
+      case "sideView": fit([0,-1,.1]); return;
       case 'planView':
         fit([0,0,1]);
         return;
@@ -1890,6 +1892,7 @@ export function studio(document, data, host) {
     if (k.startsWith('pose-') && coupled) {
       const i=Number(k.slice(5));
       values[i]=x;
+      if (coupled.spatial) $("outputs").innerHTML=spatialReadout(coupled,x);
       if (coupled.network) $('routeView').innerHTML=diagram(coupled,x);
       if (coupled.design) $('fitReadout').innerHTML=fitReadout(coupled,values);
       poseMatrices=null;

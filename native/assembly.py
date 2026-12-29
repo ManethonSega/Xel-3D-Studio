@@ -175,7 +175,13 @@ def run(q, auto):
     is_vise = q["kind"] == "vise"
     drive = q["kind"] in ("transmission", "iris")
     invented = q["kind"] == "invent"
-    if invented:
+    spatial_fit = invented and isinstance(q.get("goal"), dict) and "paths" in q["goal"]
+    rotations = {}
+    if spatial_fit:
+        import spatial
+
+        parts, report, rotations = spatial.design(q["goal"], live)
+    elif invented:
         import architect
 
         parts, report = architect.design(q["goal"], live)
@@ -278,6 +284,8 @@ def run(q, auto):
                 report["orient"][name] = best["up"]
             output[name] = printable(name, dfam.orient(t, best), False)
         else:
+            if name in rotations:
+                t = t @ rotations[name]
             if name in normals:
                 t = dfam.orient(t, dict(up=normals[name], swap=False))
             output[name] = printable(name, t, is_vise)
@@ -345,7 +353,9 @@ def run(q, auto):
         note += " " + report["connectorLimits"]
     if config:
         note += " Motion and complex insertion checks use sampled mesh surfaces. Check between samples and verify stop strength."
-    if invented:
+    if spatial_fit:
+        note += " Sampled spatial motion with ideal gear ratios and free ball joint roll. Bond the split shells, guide feet and caps as described. Test printed socket retention, friction, backlash and strength."
+    elif invented:
         note += " Planar rigid links. Motion and insertion are sampled. Collar bonding, printed play, physical loads and friction require trials."
     report["limits"] = note
     Path("Report.json").write_text(json.dumps(report, indent=2, allow_nan=False), encoding="utf-8")

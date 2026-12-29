@@ -1,7 +1,9 @@
+import {spatialPose,spatialPanel} from "./spatial.js";
 import {networkPose,networkPanel} from './network.js';
 // The solver supplies the closed branch at each half degree. Compose child
 // transforms in the same parent order as the collision tests.
 export function coupledPose(result, values, M, V) {
+  if (result.spatial) return spatialPose(result,values[0],M,V);
   if (result.network) return networkPose(result,values[0],M);
   const relative = new Map(), world = new Map();
   const move = v => M().makeTranslation(...v);
@@ -26,6 +28,7 @@ export function coupledPose(result, values, M, V) {
 }
 
 export function coupledPanel(e,values,{sub,btn,range,pair,esc,items}) {
+  if (e.spatial) return spatialPanel(e,values[0],{sub,btn,range,pair,items});
   if (e.network) return networkPanel(e,values[0],{sub,btn,range,pair,items});
   const sliders = spin => e.controls.map((s,i)=>{
     if ((s.type==='spin')!==spin) return '';

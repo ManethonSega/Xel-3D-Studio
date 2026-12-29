@@ -976,6 +976,45 @@ async function previewCards(rows) {
     } catch { canvas.hidden = true; }
   }
 }
+let projectPage=0;
+function gallery(page=0) {
+    const query=el('findProject').value.trim().toLowerCase();
+    const matches=cards.filter(row=>(row.title+' '+row.project).toLowerCase().includes(query));
+    if(el('sortProjects').value==='name') matches.sort((a,b)=>a.title.localeCompare(b.title,undefined,{numeric:true}));
+    if(el('sortProjects').value==='old') matches.reverse();
+    const pageSize=8, pages=Math.max(1,Math.ceil(matches.length/pageSize));
+    projectPage=Math.min(Math.max(0,page),pages-1);
+    const start=projectPage*pageSize;
+    el('recentCards').replaceChildren();
+    el('projectCount').textContent=query ? matches.length+' of '+cards.length+' projects' : 'All projects ('+cards.length+')';
+    el('projectPages').hidden=pages===1;
+    el('prevProjects').disabled=projectPage===0;
+    el('nextProjects').disabled=projectPage===pages-1;
+    el('projectPage').textContent='Page '+(projectPage+1)+' of '+pages;
+    el('resumeLast').hidden=!cards.length;
+    el('welcome').textContent=!cards.length ? 'No saved designs yet. Create a part or import a STEP, STL, OBJ, 3MF, DXF or SVG file.' :
+      !matches.length ? 'No matching projects. Clear the search to see all designs.' :
+      'Showing '+(start+1)+' to '+Math.min(start+pageSize,matches.length)+' of '+matches.length+' saved on this PC.';
+    const rows = [];
+    for (const row of matches.slice(start,start+pageSize)) {
+      const button = document.createElement('button');
+      const canvas = document.createElement('canvas');
+      const title = document.createElement('strong');
+      const detail = document.createElement('small');
+      title.textContent = button.title = row.title;
+      detail.textContent = 'R' + row.revision + ' · ' + (nameOf[row.kind] || row.kind) + ' · ' + row.project.slice(0,6) +
+        (row.base !== row.revision ? ' · recovered' : '');
+      canvas.setAttribute('aria-hidden','true');
+      button.append(canvas, title, detail);
+      button.onclick = task(() => openCard(row));
+      el('recentCards').append(button);
+      rows.push([row,canvas]);
+    }
+    previewCards(rows);
+}
+el('findProject').oninput=el('sortProjects').onchange=()=>gallery();
+el('prevProjects').onclick=()=>gallery(projectPage-1);
+el('nextProjects').onclick=()=>gallery(projectPage+1);
 async function landing(resume) {
   window.xelStarted = true;
   el('plates').hidden = panel.hidden = true;
@@ -998,26 +1037,10 @@ async function landing(resume) {
         el('landing').hidden = false;
       }
     }
-    const rows = [];
-    for (const row of cards.slice(0,3)) {
-      const button = document.createElement('button');
-      const canvas = document.createElement('canvas');
-      const title = document.createElement('strong');
-      const detail = document.createElement('small');
-      title.textContent = row.title;
-      detail.textContent = 'R' + row.revision + ' · ' + (nameOf[row.kind] || row.kind) +
-        (row.base !== row.revision ? ' · recovered' : '');
-      canvas.setAttribute('aria-hidden','true');
-      button.append(canvas, title, detail);
-      button.onclick = task(() => openCard(row));
-      el('recentCards').append(button);
-      rows.push([row,canvas]);
-    }
-    previewCards(rows);
-    el('resumeLast').hidden = !cards.length;
-    el('welcome').textContent = note || (cards.length ?
-      'Saved on this PC. Open design lists all local projects.' :
-      'No saved designs yet. Create a part or import a STEP, STL, OBJ, 3MF, DXF or SVG file.');
+    el('findProject').value='';
+    el('sortProjects').value='recent';
+    gallery();
+    if (note) el('welcome').textContent=note;
   } catch(e) { el('welcome').textContent = e.message; }
 }
 async function openCard(row) {

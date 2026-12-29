@@ -13,7 +13,7 @@ import (
 	"time"
 )
 
-//go:embed assembly.py architect.py motion.py synthesis.py cad.py connectors.py mechanics.py vise.py manufacture.py car.py dfam.py transmission.py gears.py linkage.py iris.py
+//go:embed assembly.py spatial.py architect.py motion.py synthesis.py cad.py connectors.py mechanics.py vise.py manufacture.py car.py dfam.py transmission.py gears.py linkage.py iris.py
 var assemblyFiles embed.FS
 
 func assemblySchema() M {
@@ -26,8 +26,10 @@ func assemblySchema() M {
 		"base": str, "member": str, "origin": vec(3), "axis": props["insert"], "grip": vec(3), "travel": num,
 		"bearing": M{"type": "string", "enum": []string{"auto", "direct", "sleeve"}}, "preference": preference, "shear": num, "pull": num, "torque": num, "diameter": num, "maxDiameter": num}}
 	return M{
-		"goal": M{"type": "object", "additionalProperties": false, "required": []string{"input", "envelope", "path", "error"}, "properties": M{
-			"input": vec(2), "envelope": vec(3), "error": num, "path": M{"type": "array", "minItems": 3, "maxItems": 25, "items": vec(3)},
+		"goal": M{"type": "object", "additionalProperties": false, "required": []string{"input", "envelope", "error"}, "properties": M{
+			"paths":    M{"type": "array", "minItems": 1, "maxItems": 2, "items": M{"type": "array", "minItems": 3, "maxItems": 25, "items": vec(4)}},
+			"maxGears": M{"type": "integer", "minimum": 2, "maximum": 4},
+			"input":    vec(2), "envelope": vec(3), "error": num, "path": M{"type": "array", "minItems": 3, "maxItems": 25, "items": vec(3)},
 			"maxBars": M{"type": "integer", "minimum": 1, "maximum": 7}, "seed": M{"type": "integer", "minimum": 0, "maximum": 2147483647}, "gap": num}},
 		"synthesis": M{"type": "object", "additionalProperties": false, "required": []string{"control", "tolerance"}, "properties": M{
 			"variables": M{"type": "array", "minItems": 2, "maxItems": 4, "items": M{"type": "object", "additionalProperties": false, "required": []string{"parameter", "bounds", "precision"}, "properties": M{"parameter": str, "bounds": vec(2), "precision": num}}},
