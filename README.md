@@ -5,13 +5,13 @@
 
 # Xel 3D Studio
 
-**Mechanical Design · Version 0.23.0 · ChatGPT Desktop on Windows x64**
+**Mechanical Design · Version 0.24.0 · ChatGPT Desktop on Windows x64**
 
-Generate a linkage from a motion target, design at full size, check fit, estimate component stress and deflection, reinforce a part, split a model and arrange compatible pieces on multiple plates. CAD computation, files and project history stay on the PC. Xel requires **no additional AI subscription or API key**, CAD installation, external viewer or Xel cloud server. ChatGPT's ordinary plan limits still apply.
+Generate a bevel gear drive, cam and spatial linkage from motion targets, design at full size, check fit, estimate component stress and deflection, reinforce a part, split a model and arrange compatible pieces on multiple plates. CAD computation, files and project history stay on the PC. Xel requires **no additional AI subscription or API key**, CAD installation, external viewer or Xel cloud server. ChatGPT's ordinary plan limits still apply.
 
 ## Start or continue a design
 
-Select Xel in a fresh ChatGPT Desktop chat on Windows. Check for **0.23.0** in **About**. Opening Xel resumes the most recently viewed or saved local design. On a new PC, **Projects** offers **New design**, **Import model**, **Open design** and **Printer & material**. Click **Projects** to browse the full local gallery. **Calibration** opens the plate tool only when requested.
+Select Xel in a fresh ChatGPT Desktop chat on Windows. Check for **0.24.0** in **About**. Opening Xel resumes the most recently viewed or saved local design. On a new PC, **Projects** offers **New design**, **Import model**, **Open design** and **Printer & material**. Click **Projects** to browse the full local gallery. **Calibration** opens the plate tool only when requested.
 
 ### Find older projects
 
@@ -37,6 +37,61 @@ For a new design request, Xel asks ChatGPT to open one workspace at the start. T
 ![The saved car in Studio with wheel controls and access to the build log](docs/screenshots/Live-result.png)
 
 ChatGPT controls native tabs. Xel can reuse a connected panel, but it cannot close old tabs or guarantee how Desktop will display a tool response. [Windows test coverage and limits](#run-14) · [Local projects](docs/screenshots/Workspace-gallery.png)
+
+## Generate a bevel drive and a cam from motion goals
+
+> Turn a horizontal dial from -75° to +75°. One carriage should rise and hold, while the other moves out, reverses and returns home. Choose the gearing, cut the grooves and decide whether the two slides can share a rocker. Allow 0.45 mm position error. Check both groove walls.
+
+Give Xel the input position and direction, available space, and the 3D positions you need at specific dial angles. In **Test → Motion**, turn the dial and compare each slide with its gold target trace. Use **Side** to see how the horizontal shaft drives the vertical cam. The ball-ended links let the output slides travel on inclined guides.
+
+![Two independently timed slides and their motion plots in Xel on Windows](docs/screenshots/Cam-Return.png)
+
+| One track shared by two slides | Bevel mesh under the cam |
+| --- | --- |
+| ![Two link sockets attached to one rocker](docs/screenshots/Cam-Shared.png) | ![Side view of the input shaft, bevel pair, grooved disk and inclined guide](docs/screenshots/Cam-Profile.png) |
+
+**How Xel chooses.** The search groups outputs by follower, tries the attachment orders and fits tooth counts, pivots, lever lengths and rod positions. It works backwards from the requested travel to cut each track. Then it solves motion forwards from the two spline walls. If contact puts a slide outside tolerance, Xel moves the pin along its lever, recuts the track and checks again. It can reject the layout and try another. A failed search leaves the previous saved design intact.
+
+**Read the numbers.** Nominal error assumes the pin sits midway between the walls. Max shift to wall measures how far a slide can move from that nominal position. Error at wall compares each contact position to the requested travel. The last two numbers answer different questions. Both nominal and wall contact errors must meet the specified limit.
+
+<details>
+<summary>Reproduce the dwell and lift test</summary>
+
+After CAD setup, use the assembly tool in the active workspace. This request contains motion targets and constraints only.
+
+```json
+{
+  "action": "correct",
+  "kind": "invent",
+  "title": "Dwell and lift",
+  "goal": {
+    "input": [81, 102, 35],
+    "axis": [-1, 0, 0],
+    "envelope": [210, 204, 120],
+    "error": 0.45,
+    "paths": [[
+      [-75, 166, 106.8, 95.12],
+      [-50, 166, 106.8, 95.12],
+      [-25, 168, 107.4, 95.56],
+      [0, 170, 108, 96],
+      [25, 172, 108.6, 96.44],
+      [50, 174, 109.2, 96.88],
+      [75, 174, 109.2, 96.88]
+    ]]
+  }
+}
+```
+
+- Measure XYZ in millimetres from the lower left of the base. Input is the intersection of the gear axes. The horizontal unit vector points from that intersection towards the dial. The envelope limits the assembly, independently of the printer bed.
+- Each row gives dial degrees, X, Y and Z of the carriage ball. Use 3 to 25 rows per rail, increasing in integer degrees through zero, over 10 to 180 degrees within ±150°. Use the same angle interval for both slides. The solver interpolates the travel between samples.
+- Use straight rails with at least 4 mm of travel and an absolute vertical component of at most 0.32 in the unit direction. Repeated positions give dwells. Reverse travel by reversing the position sequence within a path.
+- Inspect `evaluation.spatial` in `Report.json` for alternative connections, rejected layouts and the chosen design. See [the four test inputs](tests/cam_check.py) and [the solver](native/camdrive.py).
+
+![The hold intervals appear as flat sections in the output trace](docs/screenshots/Cam-Dwell.png)
+
+</details>
+
+**Scope.** The search uses a right-angle bevel pair, one grooved face cam, one or two rockers and up to two sliding outputs. It generates geometry inside this family. It cannot establish worldwide novelty or synthesize arbitrary machines. The dial has bounded travel and no physical stops. Respect the indicated range. Use the home STEP and `Assembly.txt` to align the bonded parts and leave the bearings and sockets free. Treat these as hand-operated prototypes. Backlash, printed fit, friction, strength and wear still require physical tests.
 
 ## Design a spatial mechanism from XYZ targets
 
@@ -506,7 +561,7 @@ The [CAD tool](native/cad.go) supports **preview** without saving, **build** to 
 
 ## Try the panel and printer workflow
 
-Update the private **Xel 3D Studio** plugin in ChatGPT Desktop on Windows if offered. Start a fresh local chat with Xel selected. Ask it to create a **600 × 400 × 8 mm panel with four 8 mm holes, 20 mm inset, PLA, a rectangular 220 × 220 × 250 mm bed, a 5 mm margin per side and a 5 mm piece gap**. Keep the model flat. Check for **0.23.0** in **About**. This public repository does not grant access to the private plugin.
+Update the private **Xel 3D Studio** plugin in ChatGPT Desktop on Windows if offered. Start a fresh local chat with Xel selected. Ask it to create a **600 × 400 × 8 mm panel with four 8 mm holes, 20 mm inset, PLA, a rectangular 220 × 220 × 250 mm bed, a 5 mm margin per side and a 5 mm piece gap**. Keep the model flat. Check for **0.24.0** in **About**. This public repository does not grant access to the private plugin.
 
 | Tab | What to do |
 |---|---|
@@ -639,6 +694,31 @@ These layouts are controlled examples. The plugin records the material and load 
 - Each full-size design revision can have a local plate job. The plugin publishes checksummed checkpoints using hard links on the local filesystem. Use a project location supporting hard links, such as a local NTFS volume. Reopening verifies geometry identity and placements. A stale panel cannot replace a newer checkpoint. Keep the entire Designs directory when backing up mixed jobs.
 
 ## Verification
+
+### Run 20
+
+[Windows test run](https://github.com/ManethonSega/Xel-3D-Studio/actions/runs/52576853832) · [Tested code](https://github.com/ManethonSega/Xel-3D-Studio/tree/7962503eb13cffa94a75b58b6c43c8e93e6cddfa)
+
+All ten Windows jobs passed. The four goals supplied no part files, tooth counts, linkage layouts, cam profiles or solved frames. The table shows peak position errors in mm.
+
+| Motion goal | Pinion / driven teeth | Tracks / slides | Centred | At either wall | Limit | Parts / plates |
+| --- | --- | --- | ---: | ---: | ---: | --- |
+| Dwell and lift | 22 / 18 | 1 / 1 | 0.0021 | 0.3451 | 0.45 | 13 / 2 |
+| Independent return | 18 / 20 | 2 / 2 | 0.0031 | 0.4258 | 0.45 | 19 / 2 |
+| Proportional slides | 20 / 22 | 1 / 2 | 0.0800 | 0.4082 | 0.45 | 17 / 2 |
+| Oblique input | 22 / 18 | 1 / 1 | 0.0026 | 0.3846 | 0.42 | 13 / 2 |
+
+The independent return needed two tracks. The proportional slides shared one. On the selected shared layout, Xel moved the pin and reduced worst contact error from 0.478 to 0.408 mm. An earlier layout still exceeded tolerance after adjustment and was discarded. The oblique shaft test measured 12 mm of journal engagement along the actual shaft axis.
+
+![Oblique horizontal input driving an inclined output through a face cam](docs/screenshots/Cam-Oblique.png)
+
+**Verification.** Xel checked 1,194 dial positions at 0.5° spacing, 121,827 moving part pairs across those positions, 239,980 additional pairs at groove contact and 109,145 insertion pairs. The contact sweep tests both walls on each track and every combination for independent tracks. The intentional pin contact is solved from the groove walls. Each bevel mesh was checked through one pitch at 25 positions with two additional flank probes per position. The packaged app also exercised an invalid path, reopening the saved projects, archive checksums, motion controls, reset and narrow layouts.
+
+**Independent export review.** Reopened four assembled STEP files and 62 component STEP files, checked volumes and verified eight 3MF plates for mesh orientation, placement and part coverage. Measured the grooves, pin axes, balls and sockets from the exported parts and reconstructed motion at 11,904 positions spaced 0.05° apart. Both wall contacts stayed inside the targets. Solid interference checks also covered three intermediate poses per assembly.
+
+**Test environment.** Windows runners used the packaged Xel executable and Edge with a simulated ChatGPT host. The test did not cover a signed-in Desktop session or physical printing. Sampled motion cannot rule out every collision between samples.
+
+Windows executable SHA-256 for 0.24.0 is `8ac7125bbe91595f22d33d42db45c0680cf1831ce9d2ffdee1704f3fecdb249c`.
 
 ### Run 19
 
@@ -1301,6 +1381,10 @@ Version 0.22.0 adds planar linkage generation from motion goals, simultaneous CA
 ### Run 19. Combine gears, spatial links and slides
 
 Version 0.23.0 adds motion-driven gear trees, inclined sliders and ball-jointed links, plus a searchable project gallery. [Windows acceptance](#run-19) covers three assemblies and 12 local projects.
+
+### Run 20. Combine bevel gears, cams and spatial links
+
+Version 0.24.0 adds motion-driven face cams, shared and independent rocker layouts, diagonal shaft checks and refitting for pin clearance. [Windows acceptance](#run-20) covers four motion goals.
 
 ### Later. Deliver a reproducible build package
 
