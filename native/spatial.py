@@ -70,6 +70,7 @@ def validate(q):
     paths = q["paths"]
     require(isinstance(paths, list) and 1 <= len(paths) <= 2, "Use one or two output paths")
     rails = []
+    span = None
     for path in paths:
         require(
             isinstance(path, list) and 3 <= len(path) <= 25 and all(vector(p, 4) for p in path),

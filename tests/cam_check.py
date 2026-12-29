@@ -42,7 +42,8 @@ def audit(e, q):
     assert (
         c["cam"]["axis"] == q["axis"]
         and 0 < c["cam"]["play"] < 2
-        and 0 < c["cam"]["contactError"] < 2
+        and 0 < c["cam"]["contactError"] <= q["error"]
+        and e["contactPairSamples"] > e["pairSamples"]
     )
     assert len(net["meshes"]) == 1 and net["meshes"][0]["checks"] == 75
     assert abs(teeth[0] + teeth[1] * c["rates"][1]) < 1e-8
@@ -117,6 +118,8 @@ def make(server, i):
         flush=True,
     )
     audit(e, q)
+    if i == 2:
+        assert c["cam"]["beforeContactError"] > q["error"] and e["spatial"]["rejected"]
     assert len(a["pairs"]) == math.comb(len(a["components"]), 2)
     assert all(v["overlap"] < 1e-5 for v in a["pairs"])
     assert len([j for j in a["joints"] if j["kind"] == "spherical"]) == 2 * len(q["paths"])

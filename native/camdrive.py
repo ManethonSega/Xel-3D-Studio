@@ -343,6 +343,7 @@ def realize(q, w, t):
     rows = [None] * len(q["paths"])
     links = rows.copy()
     peak = play = contact = residual = 0.0
+    limits = []
     cuts = []
     for k, item in enumerate(w["combo"]):
         disk, walls = cut_track(disk, item["slot"], top)
@@ -359,6 +360,7 @@ def realize(q, w, t):
         )
         data.update(angles=np.degrees(a - a[zero]).tolist(), gap=gap)
         groups.append(data)
+        limits.append(np.degrees(np.array([b, d]) - a[zero]))
         for i, link in item["links"].items():
             o, u, arm = [np.array(link[key]) for key in ["origin", "axis", "arm"]]
 
@@ -401,7 +403,7 @@ def realize(q, w, t):
             pinRadius=PIN,
         ),
     )
-    return c, rows, disk, residual
+    return c, rows, disk, residual, limits
 
 
 def mount(q, c, rows, zero, gears, add, at, stud, loc, assembly, joints, sequence):
@@ -532,6 +534,112 @@ def insertion(c, insert, fixed):
             place([tag + str(i + 1)])
 
 
+def retune(q, w, t):
+    """Move pins along their levers to reduce travel error from groove clearance.
+    Linearize the wall-normal response for ranking only. Cut and re-solve
+    the two actual spline walls before accepting the new pin locations.
+    """
+    C = np.asarray(q["input"])
+    ratio = w["teeth"][0] / w["teeth"][1]
+    combo = []
+    for item in w["combo"]:
+        data = item["data"]
+        base = np.asarray(data["follower"])
+        pivot = np.asarray(data["pivot"]) - C
+        theta = item["swing"]
+        candidates = []
+        for scale in np.linspace(0.80, 1.36, 15):
+            pin = base * scale
+            track_data = groove(pivot[:2], pin, theta, t, ratio)
+            if track_data is None:
+                continue
+            K, pressure, curvature = track_data
+            tangent = np.gradient(K, axis=0)
+            tangent /= np.linalg.norm(tangent, axis=1)[:, None]
+            response = abs((tangent * turn2(pin, theta + ratio * np.radians(t))).sum(axis=1))
+            delta = (SLOT - PIN) / response
+            error = 0.0
+            for i, link in item["links"].items():
+                o, u, arm = [np.asarray(link[key]) for key in ["origin", "axis", "arm"]]
+                for sign in (-1, 1):
+                    D = pivot + C + np.c_[turn2(arm, theta + sign * delta), np.zeros(len(t))] - o
+                    along = D @ u
+                    disc = link["length"] ** 2 - (D * D).sum(axis=1) + along**2
+                    if min(disc) <= 0:
+                        error = math.inf
+                        break
+                    travel = along - np.sign(along[np.searchsorted(t, 0)]) * np.sqrt(disc)
+                    error = max(error, float(max(abs(travel - item["rows"][i][3]))))
+            candidates.append(
+                (
+                    error,
+                    dict(
+                        item,
+                        slot=K,
+                        data=dict(
+                            data,
+                            follower=pin.tolist(),
+                            pressure=pressure,
+                            curvatureRadius=curvature,
+                        ),
+                    ),
+                )
+            )
+        require(candidates, "No alternate follower position")
+        combo.append(min(candidates, key=lambda pair: pair[0])[1])
+    require(all(compatible(a, b) for a, b in combinations(combo, 2)), "Retuned tracks conflict")
+    return dict(w, combo=combo)
+
+
+def verify_contacts(q, c, rows, t, parts, limits):
+    """Test every combination of wall contacts, including opposed loads on independent followers."""
+    from motion import Sweep, turn, shift
+    from manufacture import mesh_of
+
+    sweep = Sweep({k: mesh_of(shape) for k, shape in parts.items()})
+    # Pin-to-groove contact is intentional and solved against CAD walls.
+    # All other moving interfaces with these members must remain clear.
+    pairs = [
+        (a, b)
+        for a, b in combinations(parts, 2)
+        if any(k.startswith(("Slide", "Link", "Rocker")) for k in (a, b))
+        and not ("Cam" in (a, b) and any(k.startswith("Rocker") for k in (a, b)))
+    ]
+    for angles in product(*limits):
+        poses = {}
+        for i, (angle, g) in enumerate(zip(angles, c["cam"]["groups"])):
+            pivot = np.array(g["pivot"])
+            poses[f"Rocker{i + 1}"] = [turn(pivot, x) for x in angle]
+        for j, link in enumerate(c["links"]):
+            o, u, arm = [np.asarray(link[key]) for key in ["origin", "axis", "arm"]]
+            group = link["shaft"]
+            pivot = np.array(c["cam"]["groups"][group]["pivot"])
+            A = pivot + np.c_[turn2(arm, np.radians(angles[group])), np.zeros(len(t))]
+            along = (A - o) @ u
+            disc = link["length"] ** 2 - np.sum((A - o) ** 2, axis=1) + along**2
+            require(min(disc) > 0, "Toggle during contact")
+            pos = along - np.sign(arm @ u + (pivot - o) @ u) * np.sqrt(disc)
+            require(max(abs(pos - rows[j][3])) <= q["error"], "Slide exceeds tolerance at contact")
+            B = o + np.outer(pos, u)
+            poses[f"Slide{j + 1}"] = [shift(y - o) for y in B]
+            transforms = []
+            basis = spatial.frame(o - pivot - arm)
+            for x, y in zip(A, B):
+                mat = np.eye(4)
+                mat[:3, :3] = spatial.frame(y - x) @ basis.T
+                mat[:3, 3] = x - mat[:3, :3] @ (pivot + arm)
+                transforms.append(mat)
+            for tag in "AB":
+                poses[f"Link{j + 1}{tag}"] = transforms
+        for ix, deg in enumerate(t):
+            pose = {k: v[ix] for k, v in poses.items()}
+            pose["Cam"] = pose["Crown"] = turn(np.array(q["input"]), deg * c["rates"][1])
+            pose["Pinion"] = pose["Dial"] = turn(np.array(q["input"]), deg, q["axis"])
+            hit = sweep.hits(pose, only=pairs)
+            require(not hit, f"Interference at groove contact {hit} at {deg} degrees")
+    return sweep.count
+
+
 def design(q, live):
     import bevel
 
@@ -540,7 +648,16 @@ def design(q, live):
     for w in candidates[:10]:
         try:
             live.emit("Cutting and probing cam tracks")
-            c, rows, disk, residual = realize(q, w, t)
+            c, rows, disk, residual, limits = realize(q, w, t)
+            before = c["cam"]["contactError"]
+            if before > q["error"]:
+                live.emit("Refitting pin positions for clearance")
+                c, rows, disk, residual, limits = realize(q, retune(q, w, t), t)
+                c["cam"]["beforeContactError"] = before
+            require(
+                c["cam"]["contactError"] <= q["error"],
+                f"Groove contact error {c['cam']['contactError']:.4f} mm exceeds goal",
+            )
             live.emit("Checking bevel mesh on both flanks")
             pair, U = bevel.wheels(c["teeth"], q["axis"])
             count = bevel.check(pair, c["teeth"], q["axis"])
@@ -548,6 +665,8 @@ def design(q, live):
                 q, c, rows, np.searchsorted(t, 0), (pair, U, disk)
             )
             ev = spatial.verify(q, c, rows, t, parts, report, bindings, assembly)
+            live.emit("Checking opposed groove loads")
+            ev["contactPairSamples"] = verify_contacts(q, c, rows, t, parts, limits)
             ev["maxLoopError"] = residual
             ev["spatial"] = dict(
                 chosen=c,

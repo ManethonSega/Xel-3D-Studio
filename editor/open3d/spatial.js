@@ -64,6 +64,7 @@ export function spatialPanel(e,value,{sub,btn,range,pair,items}) {
         ...meshes.map(m=>chosen.cam?m.checks+' bevel checks across one tooth pitch':'Gear '+(m.driver+1)+' to '+(m.driven+1)+' · contact ratio '+m.contactRatio.toFixed(2)),
         ...chosen.links.map((k,i)=>'Link '+(i+1)+' · '+k.length.toFixed(2)+' mm between balls'),
         e.pairSamples+' moving pair checks',e.insertionPairSamples+' insertion checks',
+        ...(e.contactPairSamples?[e.contactPairSamples+' pair checks at groove contact']:[]),
         ...rejected.map(k=>'#'+k.id+' · '+k.reason),
         ...alternatives.map(k=>'#'+k.id+' · '+k.reason+(k.peak===undefined?'':' · '+k.peak.toFixed(3)+' mm'))
       ])+'</details><p>Ideal motion. Check printed play and socket retention by hand.</p>');
