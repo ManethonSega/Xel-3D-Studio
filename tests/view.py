@@ -1,5 +1,5 @@
 """Simulate MCP Apps host messages in a sandboxed iframe, never the Desktop client."""
-import connector_check, workspace_check, live_check, export_check
+import coupled_check, connector_check, workspace_check, live_check, export_check
 import base64
 import json
 import sys
@@ -16,7 +16,7 @@ from workflow import OUT, ROOT, Server
 storage=tempfile.TemporaryDirectory(prefix="Xel panel test ")
 os.environ["LOCALAPPDATA"]=storage.name
 server=Server()
-scenarios={"--joints":connector_check,"--exports":export_check,"--live":live_check,"--workspace":workspace_check,"--drives":drive_check,"--dfam":dfam_check,"--structure":structural_check,"--branding":branding,"--assembly":assembly_check,"--studio":open3d_check,"--cad":cad_check, "--cases":packing_cases, "--interface":interface, "--jobs":jobs,
+scenarios={"--coupled":coupled_check,"--joints":connector_check,"--exports":export_check,"--live":live_check,"--workspace":workspace_check,"--drives":drive_check,"--dfam":dfam_check,"--structure":structural_check,"--branding":branding,"--assembly":assembly_check,"--studio":open3d_check,"--cad":cad_check, "--cases":packing_cases, "--interface":interface, "--jobs":jobs,
            "--sections":split_check, "--printer":print_check, "--design":design}
 scenario=next((v for k,v in scenarios.items() if k in sys.argv),None)
 design_test=scenario is not None

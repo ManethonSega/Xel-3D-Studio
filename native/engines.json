@@ -228,5 +228,10 @@
     "url": "https://files.pythonhosted.org/packages/ec/bf/cb6c1c505cb31e818e900b9312d514f381fbfa5c4363edfce0fcc4f8c1a4/shapely-2.1.2-cp312-cp312-win_amd64.whl",
     "sha256": "743044b4cfb34f9a67205cee9279feaf60ba7d02e69febc2afc609047cb49179",
     "size": 1722861
+  },
+  {
+    "url": "https://files.pythonhosted.org/packages/20/3d/27bf74bbb5318ecb224c06697bbbb8bee98b43ab9db9d375b305da11301a/python_fcl-0.7.0.11-cp312-cp312-win_amd64.whl",
+    "sha256": "63c662c8ff30eeb78913624a4ac56209a6061248ed97066c3b744255d943299f",
+    "size": 1097547
   }
 ]

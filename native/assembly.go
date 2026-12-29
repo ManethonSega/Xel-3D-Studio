@@ -13,7 +13,7 @@ import (
 	"time"
 )
 
-//go:embed assembly.py connectors.py mechanics.py vise.py manufacture.py car.py dfam.py transmission.py gears.py linkage.py iris.py
+//go:embed assembly.py motion.py connectors.py mechanics.py vise.py manufacture.py car.py dfam.py transmission.py gears.py linkage.py iris.py
 var assemblyFiles embed.FS
 
 func assemblySchema() M {
@@ -26,6 +26,10 @@ func assemblySchema() M {
 		"base": str, "member": str, "origin": vec(3), "axis": props["insert"], "grip": vec(3), "travel": num,
 		"bearing": M{"type": "string", "enum": []string{"auto", "direct", "sleeve"}}, "preference": preference, "shear": num, "pull": num, "torque": num, "diameter": num, "maxDiameter": num}}
 	return M{
+		"kinematics": M{"type": "object", "additionalProperties": false, "required": []string{"controls"}, "properties": M{
+			"up": M{"type": "object", "additionalProperties": props["insert"]}, "colors": M{"type": "object", "additionalProperties": M{"type": "string", "pattern": "^#[0-9a-fA-F]{6}$"}},
+			"controls": M{"type": "array", "minItems": 1, "maxItems": 5, "items": M{"type": "object", "additionalProperties": false, "required": []string{"type", "label", "parts", "range"}, "properties": M{
+				"type": M{"type": "string", "enum": []string{"fourbar", "hinge", "slide"}}, "label": str, "parts": M{"type": "array", "items": str, "minItems": 2, "maxItems": 4}, "axis": vec(3), "range": vec(2), "required": vec(2), "margin": num}}}}},
 		"connections": M{"type": "object", "additionalProperties": false, "properties": M{
 			"preference": preference, "material": M{"type": "string", "enum": []string{"PLA", "PETG", "ABS", "PA", "ASA"}},
 			"nozzle": num, "layer": num, "modulus": num, "limit": num, "strain": num,

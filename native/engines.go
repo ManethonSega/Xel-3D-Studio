@@ -215,7 +215,7 @@ func provision() error {
 	eng := paths(stage)
 	ctx, cancel := context.WithTimeout(context.Background(), 90*time.Second)
 	defer cancel()
-	for _, cmd := range []*exec.Cmd{exec.CommandContext(ctx, eng.python, "-I", "-c", "import cadquery as c, shapely, skfem, scipy.sparse.linalg; assert c.Workplane().box(1,1,1).val().isValid()"), exec.CommandContext(ctx, eng.parcad, "--version")} {
+	for _, cmd := range []*exec.Cmd{exec.CommandContext(ctx, eng.python, "-I", "-c", "import cadquery as c, shapely, skfem, scipy.sparse.linalg, fcl; assert fcl.BVHModel; assert c.Workplane().box(1,1,1).val().isValid()"), exec.CommandContext(ctx, eng.parcad, "--version")} {
 		cmd.Dir = stage
 		if b, e := cmd.CombinedOutput(); e != nil {
 			return fmt.Errorf("Engine startup: %w %s", e, strings.TrimSpace(string(b)))

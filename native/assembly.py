@@ -25,7 +25,8 @@ def validate(q):
         return type(v) in (float, int) and math.isfinite(v) and a <= v <= b
 
     require(
-        len(q["bed"]) == 3 and all(valid(v, 10, 5000) for v in q["bed"]), "Specify XYZ bed dimensions"
+        len(q["bed"]) == 3 and all(valid(v, 10, 5000) for v in q["bed"]),
+        "Specify XYZ bed dimensions",
     )
     require(valid(q["tolerance"], 0, 1), "Specify a per-surface tolerance of 0 to 1 mm")
     if q["kind"] in ("transmission", "iris"):
@@ -56,7 +57,9 @@ def validate(q):
             "Use lead 5 to 7 and half-mm travel limits",
         )
         require(
-            valid(q["relief"], 0, 5) and valid(q["indexError"], -7, 7) and valid(q["clearance"], 0, 0.7),
+            valid(q["relief"], 0, 5)
+            and valid(q["indexError"], -7, 7)
+            and valid(q["clearance"], 0, 0.7),
             "Invalid vise dimensions",
         )
         require(sorted(q["sequence"]) == sorted(vise.ORDER), "Specify each insertion stage once")
@@ -82,14 +85,18 @@ def validate(q):
                         "Invalid placement",
                     )
             require(
-                c.get("insert", "+X") in ("+X", "-X", "+Y", "-Y", "+Z", "-Z"), "Invalid insertion axis"
+                c.get("insert", "+X") in ("+X", "-X", "+Y", "-Y", "+Z", "-Z"),
+                "Invalid insertion axis",
             )
 
 
-def step_file(parts):
+def step_file(parts, colors):
     assy = cq.Assembly(name="Xel")
     for k, s in parts.items():
         color = (0.95, 0.43, 0.09) if k.endswith("Pad") or k == "Wheel" else (0.12, 0.34, 0.39)
+        if k in colors:
+            rgb = bytes.fromhex(colors[k][1:])
+            color = tuple((t / 255.0) ** 2.2 for t in rgb)
         assy.add(s, name=k, color=cq.Color(*color))
     assy.export("Assembly.step")
     require(
@@ -97,7 +104,9 @@ def step_file(parts):
         "Assembly exceeds the 8 MiB project source limit",
     )
     reopened = cq.importers.importStep("Assembly.step").solids().vals()
-    require(len(reopened) == len(parts) and all(t.isValid() for t in reopened), "Invalid STEP assembly")
+    require(
+        len(reopened) == len(parts) and all(t.isValid() for t in reopened), "Invalid STEP assembly"
+    )
     # Retry only a failed reader process. A geometric disagreement or a
     # malformed result always fails immediately. Never substitute the other reader.
     for attempt in (1, 2):
@@ -157,7 +166,9 @@ def run(q, auto):
     elif is_vise:
         parts, spacer, q, trace = vise.design(q, auto)
     else:
-        parts, report = custom(q["components"], q["sequence"], q["tolerance"], auto)
+        parts, report = custom(
+            q["components"], q["sequence"], q["tolerance"], auto, "kinematics" in q
+        )
     if profile:
         live.emit("Sizing connectors and checking insertion")
         if is_vise:
@@ -190,6 +201,14 @@ def run(q, auto):
                 if entry.get("key"):
                     normals[entry["key"]] = report["orient"][entry["key"]]
         connectors.finish(report, profile)
+    config = q.get("kinematics", {})
+    if "kinematics" in q:
+        from motion import validate as validate_controls
+
+        require(q["kind"] == "custom", "Coupled motion requires a custom assembly")
+        validate_controls(config, {v["name"] for v in q["components"]})
+    normals.update(config.get("up", {}))
+    report.setdefault("colors", {}).update(config.get("colors", {}))
     for k in ("STEP", "STL", "Plates"):
         Path(k).mkdir()
     tri = {}
@@ -198,7 +217,12 @@ def run(q, auto):
     for name, obj in parts.items():
         require(obj.isValid() and obj.Volume() > 0, "Invalid component " + name)
         tri[name] = mesh_of(obj)
-        if process and is_vise and q["flankDepth"] < 1.8 and (name == "Screw" or name.endswith("Jaw")):
+        if (
+            process
+            and is_vise
+            and q["flankDepth"] < 1.8
+            and (name == "Screw" or name.endswith("Jaw"))
+        ):
             tri[name] = dfam.threaded_skin(name, tri[name], q)
         t = tri[name]
         if q["kind"] != "car" and not (is_vise and len(tri) <= 2):
@@ -222,7 +246,11 @@ def run(q, auto):
                 # Keep the flat spur faces, leaf surfaces and spring plane horizontal.
                 # Minimise exposed area, then favour the broadest bed contact.
                 options[name].sort(
-                    key=lambda o: (o["overhangMM2"], -o["contactMM2"], o["up"] != report["orient"][name])
+                    key=lambda o: (
+                        o["overhangMM2"],
+                        -o["contactMM2"],
+                        o["up"] != report["orient"][name],
+                    )
                 )
                 best = options[name][0]
                 report["orient"][name] = best["up"]
@@ -232,6 +260,11 @@ def run(q, auto):
                 t = dfam.orient(t, dict(up=normals[name], swap=False))
             output[name] = printable(name, t, is_vise)
         require(abs(output[name][2] / obj.Volume() - 1) < 0.01, "Unexpected mesh volume " + name)
+    if config:
+        from motion import evaluate
+
+        live.emit("Checking coupled motion and swept volumes")
+        report["evaluation"] = evaluate(tri, dict(report, spec=q), config)
     if is_vise:
         live.emit("Checking synchronized jaw travel")
         if not profile:
@@ -245,9 +278,13 @@ def run(q, auto):
     if samples:
         report["coupons"] = list(samples)
     live.emit("Arranging print plates")
-    layout = car.plate(tri, q["bed"]) if q["kind"] == "car" else plates(output, q["bed"])
+    layout = (
+        car.plate(tri, q["bed"])
+        if q["kind"] == "car"
+        else plates(output, q["bed"], nested=bool(config))
+    )
     live.emit("Reopening assembly STEP for inspection")
-    report["probeAttempts"] = step_file(parts)
+    report["probeAttempts"] = step_file(parts, config.get("colors", {}))
     bounds = np.array([[t.min((0, 1)), t.max((0, 1))] for t in tri.values()])
     dims = bounds[:, 1].max(0) - bounds[:, 0].min(0)
     report.update(
@@ -262,7 +299,10 @@ def run(q, auto):
         live.emit("Slicing print plates")
         actual = dfam.sliced(q, sorted(Path("Plates").glob("*.3mf")))
         report["fabrication"] = dict(
-            engine="PrusaSlicer 2.8.1", processHash=dfam.sha("Xel.ini"), orientations=options, **actual
+            engine="PrusaSlicer 2.8.1",
+            processHash=dfam.sha("Xel.ini"),
+            orientations=options,
+            **actual,
         )
         report["fabrication"]["warnings"] = dfam.outcome(q, actual, actual)["warnings"]
     elif process:
@@ -275,6 +315,8 @@ def run(q, auto):
             note += " Seat on a level bench. Use light horizontal pulls only. Use cord as payload. Printed flexure, friction and strength need physical trials."
     if profile:
         note += " " + report["connectorLimits"]
+    if config:
+        note += " Motion and complex insertion checks use sampled mesh surfaces. Check between samples and verify stop strength."
     report["limits"] = note
     Path("Report.json").write_text(json.dumps(report, indent=2, allow_nan=False), encoding="utf-8")
     manual = "Xel 3D Studio | Assembly guide\n\n" + "\n".join(

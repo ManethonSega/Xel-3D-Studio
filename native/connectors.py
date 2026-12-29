@@ -380,7 +380,10 @@ def links(parts, report, p):
             and m in original
             and base in original
             and m != base
-            and m not in affected
+            and (
+                m not in affected
+                or (not s["travel"] and all(z["travel"] == 0 for z in sites if z["member"] == m))
+            )
             and base not in affected,
             "Use distinct members on fixed bases",
         )
@@ -467,7 +470,12 @@ def links(parts, report, p):
             )
             parts[hub] = place(one(barrel, "Invalid bearing"))
             normals[hub] = s["axis"]
-        stud, latch = pin(v, p, total, outer + 0.7)
+        # Float rotating members between the head and the recovered snap shoulders.
+        extra = g if v["travel"] and v["style"] == "snap" else 0
+        stud, latch = pin(v, p, total + extra, outer + 0.7)
+        if extra:
+            stud = stud.translate((0, 0, -extra))
+            v["headGap"] = extra
         parts[name] = place(stud)
         normals[name] = orient_name(normal)
         if v["kind"] == "revolute":

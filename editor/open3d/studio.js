@@ -1,3 +1,4 @@
+import {coupledPose,coupledPanel} from './coupled.js';
 import {drivePanel,indicate,transmissionPose} from '../drives.js';
 import {printPanel} from '../dfam.js';
 /* Open3DBuilds, Apache-2.0. Modified for Xel. See NOTICE. */
@@ -119,7 +120,10 @@ export function studio(document, data, host) {
     direction = 1,
     bed = 0;
   let jointIndex = 0, soloJoint = false;
-  let trial = r.studies.length ? 'stress' : r.mechanism ? 'drive' : 'rigid',
+  const coupled = r.mechanism?.evaluation;
+  const values = coupled?.controls.map(()=>0);
+  let poseMatrices;
+  let trial = coupled ? 'coupled' : r.studies.length ? 'stress' : r.mechanism ? 'drive' : 'rigid',
     plot = 'stress',
     study = 0,
     scale = 1,
@@ -347,6 +351,10 @@ export function studio(document, data, host) {
     nodes.set(p.id, { p, mesh, lines, geo, mat });
   }
   function transform(p, t = travel, x = exploded) {
+    if (tab==='try' && trial==='coupled') {
+      poseMatrices ??= coupledPose(coupled,values,M,V);
+      return poseMatrices.get(p.label)?.clone() || M();
+    }
     const m = moving(p);
     if (soloJoint && trial==='connections') {
       const row = r.mechanism.connections[jointIndex];
@@ -1133,6 +1141,7 @@ export function studio(document, data, host) {
     }
     if (tab === 'try') {
       const choices = [
+        ...(coupled ? [['coupled','Motion']] : []),
         ...(r.mechanism ? [['drive', 'Mechanism']] : []),
         ...(r.mechanism?.connections ? [['connections', 'Joints']] : []),
         ...(r.rigid ? [['rigid', 'Rigid body']] : []),
@@ -1146,7 +1155,8 @@ export function studio(document, data, host) {
             .join('') +
           '</div></div>'
         : '';
-      if (trial === 'connections') body += connectorPanel();
+      if (trial === 'coupled') body += coupledPanel(coupled,values,{sub,btn,range,pair,esc,items});
+      else if (trial === 'connections') body += connectorPanel();
       else if (trial === 'stress' && r.analysis)
         body += studyPanel(r, plot, scale, { sub, btn, selectField, inputField, range, pair, items, esc });
       else if (trial==='dfam') body+=printPanel(r,{sub,btn,selectField,inputField,pair,items,esc});
@@ -1770,6 +1780,11 @@ export function studio(document, data, host) {
         });
         return;
       }
+      case 'poseReset':
+        values.fill(0);
+        poseMatrices=null;
+        changeTab('try');
+        return;
       case 'trial':
         soloJoint=false;
         trial = id;
@@ -1851,6 +1866,14 @@ export function studio(document, data, host) {
   document.addEventListener('input', (e) => {
     const k = e.target.id,
       x = e.target.valueAsNumber;
+    if (k.startsWith('pose-') && coupled) {
+      const i=Number(k.slice(5));
+      values[i]=x;
+      poseMatrices=null;
+      $('poseValue'+i).textContent=x+(coupled.controls[i].type==='slide'?' mm':'°');
+      updateScene(false);
+      return;
+    }
     if (k.startsWith('param-')) {
       settings.params[k.slice(6)] = x;
       updatePending();
@@ -1972,6 +1995,7 @@ export function studio(document, data, host) {
   renderPanel();
   resize();
   if (r.studies.length) changeTab('try');
+  else if (coupled) changeTab('try');
   else if (r.mechanism?.fabrication) {trial='drive'; changeTab('try');}
   else if (r.printResult) { trial='dfam';changeTab('try'); }
   if (r.livePose) {

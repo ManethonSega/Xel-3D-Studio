@@ -54,9 +54,11 @@ def printable(name, t, vise):
     return v, f, vol
 
 
-def plates(meshes, bed):
+def plates(meshes, bed, nested=False):
     # Shelf packing of already oriented, verified meshes, 5 mm border and spacing.
     x, y, z = bed
+    if nested:
+        return nest(meshes, x, y, z)
     rows = []
     layout = []
     for name in sorted(meshes, key=lambda n: -np.ptp(meshes[n][0][:, 1])):
@@ -77,6 +79,42 @@ def plates(meshes, bed):
             rows[p] = (left + w + 5, top, max(bottom, top + d))
             layout[p].append((name, left + w / 2, top + d / 2))
             break
+    for i, parts in enumerate(layout):
+        write_plate("Plates/Plate-%02d.3mf" % (i + 1), parts, meshes)
+    return layout
+
+
+def nest(meshes, x, y, z):
+    # Reuse available rectangles behind shorter objects in previous rows.
+    layout = []
+    boxes = []
+    dims = {k: np.ptp(m[0], axis=0).astype(float).tolist() for k, m in meshes.items()}
+    for name in sorted(meshes, key=lambda k: -dims[k][1]):
+        w, d, h = dims[name]
+        require(w <= x - 10 and d <= y - 10 and h <= z, "Bed too small for " + name)
+        for group, rects in enumerate(boxes + [[]]):
+            poss = [
+                (b, a)
+                for b in sorted({5.0} | {r[3] + 5 for r in rects})
+                for a in sorted({5.0} | {r[2] + 5 for r in rects})
+                if b + d <= y - 5
+                and a + w <= x - 5
+                and all(
+                    a + w + 5 <= l + 0.000001
+                    or a >= r + 4.999999
+                    or b + d + 5 <= t + 0.000001
+                    or b >= f + 4.999999
+                    for l, t, r, f in rects
+                )
+            ]
+            if poss:
+                b, a = min(poss)
+                if group == len(layout):
+                    layout.append([])
+                    boxes.append([])
+                layout[group].append((name, a + w / 2, b + d / 2))
+                boxes[group].append((a, b, a + w, b + d))
+                break
     for i, parts in enumerate(layout):
         write_plate("Plates/Plate-%02d.3mf" % (i + 1), parts, meshes)
     return layout
@@ -105,5 +143,6 @@ def write_plate(path, parts, meshes):
             xml.append("</triangles></mesh></object>")
             its.append(f'<item objectid="{i}" transform="1 0 0 0 1 0 0 0 1 {x} {y} 0"/>')
         z.writestr(
-            "3D/3dmodel.model", "".join(xml) + "</resources><build>" + "".join(its) + "</build></model>"
+            "3D/3dmodel.model",
+            "".join(xml) + "</resources><build>" + "".join(its) + "</build></model>",
         )

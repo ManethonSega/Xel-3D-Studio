@@ -1,5 +1,6 @@
 """Xel mechanical joints, contact detection and insertion checks. Units are mm."""
 
+import functools
 import itertools
 import numpy as np
 import cadquery as cq
@@ -21,6 +22,9 @@ def limits(s):
     return np.array([[b.xmin, b.ymin, b.zmin], [b.xmax, b.ymax, b.zmax]])
 
 
+
+
+@functools.lru_cache(maxsize=256)
 def surfaces(s):
     planes, cylinders = [], []
     for i, face in enumerate(s.Faces()):
@@ -71,7 +75,11 @@ def match(a, b, sa, sb, clearance=1.0):
         if abs(n[k]) < 0.999999:
             continue
         for j, m, p, t, inner, other, g in sb[1]:
-            if inner == inside or abs(n @ m) < 0.999999 or np.linalg.norm(np.cross(n, p - o)) > 0.001:
+            if (
+                inner == inside
+                or abs(n @ m) < 0.999999
+                or np.linalg.norm(np.cross(n, p - o)) > 0.001
+            ):
                 continue
             overlap = min(box[1, k], other[1, k]) - max(box[0, k], other[0, k])
             gap = (r - t) if inside else (t - r)
@@ -151,7 +159,7 @@ def center_shaft(parts, component, tolerance, trace):
     parts[name] = obj.translate(tuple(delta))
 
 
-def custom(components, sequence, tolerance, auto):
+def custom(components, sequence, tolerance, auto, coupled=False):
     parts = {}
     directions = {}
     for i, c in enumerate(components):
@@ -178,6 +186,12 @@ def custom(components, sequence, tolerance, auto):
         vol = overlap(parts[a], parts[b]) if box_hit(boxes[a], boxes[b]) else 0
         checks.append(dict(pair=[a, b], overlap=round(vol, 6)))
         require(vol < 0.0001, f"{a} overlaps {b} by {vol:.4g} mm³")
+    sweep = None
+    if coupled:
+        from motion import Sweep
+        from manufacture import mesh_of
+
+        sweep = Sweep({k: mesh_of(b) for k, b in parts.items()})
     # Conservative straight insertion. Sweep the entire moving box when possible.
     # Use a circumscribing cylinder if the box is blocked.
     steps = []
@@ -191,7 +205,10 @@ def custom(components, sequence, tolerance, auto):
             sign = 1 if direction[0] == "+" else -1
             near = boxes[k][0 if sign < 0 else 1, axis]
             extent = (
-                max(0.0, max(sign * (near - boxes[h][0 if sign > 0 else 1, axis]) for h in sequence[:i]))
+                max(
+                    0.0,
+                    max(sign * (near - boxes[h][0 if sign > 0 else 1, axis]) for h in sequence[:i]),
+                )
                 + 2
             )
             start = boxes[k].copy()
@@ -214,7 +231,8 @@ def custom(components, sequence, tolerance, auto):
                     if parts[k].cut(cylinder).Volume() > 0.0001 or any(
                         overlap(cylinder, parts[h]) > 0.0001 for h in obstacles
                     ):
-                        continue
+                        if not sweep or not sweep.insert(k, obstacles, axis, sign, extent):
+                            continue
             steps.append(f"Insert {k} along {direction}")
             found = True
             break
@@ -235,7 +253,9 @@ def custom(components, sequence, tolerance, auto):
         radius = float(max(np.max(abs(np.delete(bb - o, k, axis=1)), axis=0)))
         start = o.copy()
         start[k] = bb[0, k]
-        env = cq.Solid.makeCylinder(radius, float(bb[1, k] - bb[0, k]), tuple(start), tuple(np.eye(3)[k]))
+        env = cq.Solid.makeCylinder(
+            radius, float(bb[1, k] - bb[0, k]), tuple(start), tuple(np.eye(3)[k])
+        )
         free = body.cut(env).Volume() < 0.0001 and all(
             overlap(env, v) < 0.0001 for n, v in parts.items() if n != shaft
         )
@@ -252,6 +272,7 @@ def custom(components, sequence, tolerance, auto):
         if p["kind"] == "plane" and p["gap"] < 0.0001:
             joints.append(dict(kind="seat", parts=p["parts"], area=p["area"]))
     return parts, dict(
+        insertionChecks=sweep.count if sweep else 0,
         corrections=trace,
         mates=links,
         joints=joints,
