@@ -52,7 +52,7 @@ def files(s, m):
             itr = model.GetMeshObjects()
             while itr.MoveNext():
                 assert itr.GetCurrentMeshObject().IsManifoldAndOriented()
-                count += 1
+                if not p.startswith("Breakaway/"): count += 1
         assert count == len([p for p in z.namelist() if p.endswith(".stl")])
         if r["spec"]["kind"] == "vise":
             assert count == 11 and len(report["sweep"]) == r["poses"]

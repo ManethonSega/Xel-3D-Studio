@@ -48,13 +48,21 @@ def thread(op, p):
     b = lead * 0.10 + slack
     profile = (
         cq.Workplane("XZ", origin=(0, 0, z))
-        .polyline([(r - 0.3, -a), (r + rise + slack, -b), (r + rise + slack, b), (r - 0.3, a)])
+        .polyline(
+            [(r - 0.3, -a), (r + rise + slack, -b), (r + rise + slack, b), (r - 0.3, a)]
+        )
         .close()
     )
-    return profile.sweep(cq.Wire.makeHelix(lead, h, r, center=(0, 0, z)), isFrenet=True).val()
+    return profile.sweep(
+        cq.Wire.makeHelix(lead, h, r, center=(0, 0, z)), isFrenet=True
+    ).val()
 
 
 def form(op, p):
+    if op.get("type") in ("spine", "trace"):
+        import fidelity
+
+        return getattr(fidelity, op["type"])(op, p)
     if op.get("type") in ("spur", "saw"):
         from creative import gear
 
@@ -89,7 +97,8 @@ def form(op, p):
                 cq.Wire.assembleEdges(
                     [
                         cq.Edge.makeSpline(
-                            points[j * 6 : j * 6 + 7], tangents=(tangents[j], tangents[(j + 1) % n])
+                            points[j * 6 : j * 6 + 7],
+                            tangents=(tangents[j], tangents[(j + 1) % n]),
                         )
                         for j in range(n)
                     ]
@@ -160,11 +169,18 @@ def paint(parts, art, style, kind):
                     "Keep additions below the drive",
                 )
             out = (
-                cut if mode == "new" else parts[k].fuse(cut) if mode == "add" else parts[k].cut(cut)
+                cut
+                if mode == "new"
+                else parts[k].fuse(cut)
+                if mode == "add"
+                else parts[k].cut(cut)
             )
             require(len(out.Solids()) == 1, "Detached or split " + k)
             if mode != "new":
-                require(abs(out.Volume() - parts[k].Volume()) > 0.0001, "Feature misses " + k)
+                require(
+                    abs(out.Volume() - parts[k].Volume()) > 0.0001,
+                    "Feature misses " + k,
+                )
             parts[k] = out.Solids()[0]
         require(parts[k].isValid() and parts[k].Volume() > 0, "Invalid solid " + k)
     require(len({k.lower() for k in parts}) == len(parts), "Duplicate part name")
@@ -179,7 +195,11 @@ def paint(parts, art, style, kind):
     for check in art.get("gauges", []):
         gauge = form(check, art.get("parameters", {}))
         target = parts[check["part"]]
-        loss = overlap(gauge, target) if check["mode"] == "empty" else gauge.cut(target).Volume()
+        loss = (
+            overlap(gauge, target)
+            if check["mode"] == "empty"
+            else gauge.cut(target).Volume()
+        )
         require(
             check["mode"] in ["empty", "solid"] and loss < 1.0e-5,
             "Protected volume changed on " + check["part"],
@@ -199,10 +219,14 @@ def validate_parts(parts, report, art, style, kind):
         report["pairs"].append(dict(pair=[a, b], overlap=loss))
     for screw in art.get("screws", []):
         moving, fixed = screw["parts"]
-        require(moving != fixed and moving in parts and fixed in parts, "Check threaded pair")
+        require(
+            moving != fixed and moving in parts and fixed in parts,
+            "Check threaded pair",
+        )
         pitch, turns = [scalar(screw[k], params) for k in ["pitch", "turns"]]
         require(
-            2 <= pitch <= 14 and 1 <= turns <= 6, "Use a positive thread lead and one to six turns"
+            2 <= pitch <= 14 and 1 <= turns <= 6,
+            "Use a positive thread lead and one to six turns",
         )
         from motion import Sweep, turn, shift
 
@@ -210,13 +234,25 @@ def validate_parts(parts, report, art, style, kind):
         for t in np.linspace(0, turns, int(48 * turns) + 1):
             require(
                 not sweep.hits(
-                    {moving: shift(np.array([0, 0, -pitch * t])) @ turn(np.zeros(3), -360 * t)}
+                    {
+                        moving: shift(np.array([0, 0, -pitch * t]))
+                        @ turn(np.zeros(3), -360 * t)
+                    }
                 ),
                 "Thread interference",
             )
-        require(boxes[moving][1, 2] - pitch * turns < boxes[fixed][0, 2], "Thread remains engaged")
+        require(
+            boxes[moving][1, 2] - pitch * turns < boxes[fixed][0, 2],
+            "Thread remains engaged",
+        )
         report["joints"].append(
-            dict(kind="screw", parts=[moving, fixed], pitch=pitch, samples=sweep.count, turns=turns)
+            dict(
+                kind="screw",
+                parts=[moving, fixed],
+                pitch=pitch,
+                samples=sweep.count,
+                turns=turns,
+            )
         )
     report["sequence"].extend(art.get("instructions", []))
     return params
@@ -233,7 +269,9 @@ def pose(mesh, colors, eye, size):
     u /= np.linalg.norm(u)
     basis = np.stack([u, np.cross(u, v), v], axis=1)
     tris = np.concatenate(list(mesh.values())) @ basis
-    tint = np.concatenate([np.broadcast_to(rgb(colors[k]), (len(t), 3)) for k, t in mesh.items()])
+    tint = np.concatenate(
+        [np.broadcast_to(rgb(colors[k]), (len(t), 3)) for k, t in mesh.items()]
+    )
     lo, hi = tris.min((0, 1)), tris.max((0, 1))
     tris = (tris - (lo + hi) / 2) * (0.86 * n / max((hi - lo)[:2])) + n / 2
     cross = np.cross(tris[:, 1] - tris[:, 0], tris[:, 2] - tris[:, 0])
@@ -241,9 +279,9 @@ def pose(mesh, colors, eye, size):
     tris, cross, tint = tris[mask], cross[mask], tint[mask]
     normal = cross / np.linalg.norm(cross, axis=1)[:, None]
     light = np.clip(normal @ np.array([0.42, 0.66, -0.62]), 0, 1)
-    tone = (0.56 + 0.53 * light)[:, None] * tint + ((1 + normal[:, 2]) ** 3 * 26 + light**14 * 16)[
-        :, None
-    ]
+    tone = (0.56 + 0.53 * light)[:, None] * tint + (
+        (1 + normal[:, 2]) ** 3 * 26 + light**14 * 16
+    )[:, None]
     tone = np.clip(tone, 0, 255).astype("uint8")
     zmap = np.full(n * n, -np.inf)
     pixels = np.full((n * n, 3), [243, 246, 245], dtype=np.uint8)
@@ -256,7 +294,9 @@ def pose(mesh, colors, eye, size):
     while i < len(tris):
         j = max(i + 1, np.searchsorted(ends, (ends[i - 1] if i else 0) + 220000))
         idx = np.repeat(np.arange(i, j), counts[i:j])
-        offset = np.arange(len(idx)) - (ends[idx] - counts[idx]) + (ends[i - 1] if i else 0)
+        offset = (
+            np.arange(len(idx)) - (ends[idx] - counts[idx]) + (ends[i - 1] if i else 0)
+        )
         x = lower[idx, 0] + offset % wh[idx, 0]
         y = lower[idx, 1] + offset // wh[idx, 0]
         a, b, c = tris[idx].transpose((1, 0, 2))
@@ -277,16 +317,22 @@ def pose(mesh, colors, eye, size):
     mask = Image.fromarray((np.isfinite(zmap).reshape(n, n) * 255).astype("uint8"))
     from PIL import ImageChops
 
-    shade = ImageChops.offset(mask.filter(ImageFilter.GaussianBlur(n * 0.021)), 0, int(n * 0.022))
+    shade = ImageChops.offset(
+        mask.filter(ImageFilter.GaussianBlur(n * 0.021)), 0, int(n * 0.022)
+    )
     back = Image.composite(Image.new("RGB", out.size, "#b2c2bf"), out, shade)
-    return Image.composite(out, back, mask).resize((size, size), Image.Resampling.LANCZOS), mask
+    return Image.composite(out, back, mask).resize(
+        (size, size), Image.Resampling.LANCZOS
+    ), mask
 
 
 def metric(mask):
     rect = mask.getbbox()
     require(rect, "Empty outline")
     crop = mask.crop(rect)
-    return np.asarray(crop.resize((72, 72), Image.Resampling.BOX)) > 128, crop.width / crop.height
+    return np.asarray(
+        crop.resize((72, 72), Image.Resampling.BOX)
+    ) > 128, crop.width / crop.height
 
 
 def reference(path):
@@ -308,13 +354,26 @@ def reference(path):
 
 def views(tri, colors, art, index, reference_data):
     eye = art.get("eye", [1.1, -1.7, 0.93])
-    require(len(eye) == 3 and np.isfinite(eye).all() and np.linalg.norm(eye) > 0, "Invalid camera")
+    require(
+        len(eye) == 3 and np.isfinite(eye).all() and np.linalg.norm(eye) > 0,
+        "Invalid camera",
+    )
     canvas = Image.new("RGB", (960, 640), "#f3f6f5")
     masks = []
     for i, (direction, x, y, w) in enumerate(
         [(eye, 0, 0, 640), ([0, -1, 0], 640, 0, 320), ([0, 0, 1], 640, 320, 320)]
     ):
         image, mask = pose(tri, colors, direction, w)
+        if i == 0 and art.get("roll"):
+            angle = float(art["roll"])
+            require(abs(angle) <= 360, "Invalid camera roll")
+            image = image.rotate(
+                angle,
+                resample=Image.Resampling.BICUBIC,
+                expand=True,
+                fillcolor="#f3f6f5",
+            ).resize((w, w))
+            mask = mask.rotate(angle, expand=True)
         canvas.paste(image, (x, y))
         masks.append(metric(mask))
     a, aspect = masks[1]
@@ -325,22 +384,31 @@ def views(tri, colors, art, index, reference_data):
     if reference_data:
         (b, r), photo = reference_data
         similarity = float((a & b).sum() / (a | b).sum())
-        result.update(referenceOverlap=round(similarity, 4), referenceAspect=round(r, 3))
+        result.update(
+            referenceOverlap=round(similarity, 4), referenceAspect=round(r, 3)
+        )
         cost += 2 * (1 - similarity) + abs(math.log(aspect / r))
         if similarity > 0.96 and abs(math.log(aspect / r)) < 0.035:
             result["flag"] = "Nearly identical front outline. Review originality."
             cost += 0.5
+    if "fidelity" in art:
+        import fidelity
+
+        canvas = fidelity.compare(reference_data, masks, canvas, result)
+        result.pop("flag", None)
+        cost = 1 - result["referenceOverlap"] + result["aspectError"]
     data = Path(f"concept{index}.png")
     canvas.save(data)
     result.update(
-        image=hashlib.sha256(data.read_bytes()).hexdigest(), deviation=round(float(cost), 5)
+        image=hashlib.sha256(data.read_bytes()).hexdigest(),
+        deviation=round(float(cost), 5),
     )
     return result, masks
 
 
 def materials(plates, colors, stocks):
     # Core 3MF base materials, retaining named, separately editable objects.
-    for path in Path("Plates").glob("*.3mf"):
+    for path in [*Path("Plates").glob("*.3mf"),*Path("Breakaway").glob("*.3mf")]:
         with zipfile.ZipFile(path) as src:
             data = {n: src.read(n) for n in src.namelist()}
         key = "3D/3dmodel.model"
@@ -350,10 +418,14 @@ def materials(plates, colors, stocks):
         for i, name in enumerate(names):
             old = f'type="model" name="{name}"'
             xml = xml.replace(old, old + f' pid="900" pindex="{i}"')
-            palette.append(f'<base name="{stocks[name]} {name}" displaycolor="{colors[name]}FF"/>')
+            palette.append(
+                f'<base name="{stocks[name]} {name}" displaycolor="{colors[name]}FF"/>'
+            )
         data[key] = xml.replace(
             "<resources>",
-            '<resources><basematerials id="900">' + "".join(palette) + "</basematerials>",
+            '<resources><basematerials id="900">'
+            + "".join(palette)
+            + "</basematerials>",
         ).encode()
         with zipfile.ZipFile(path, "w", zipfile.ZIP_DEFLATED) as out:
             for n, b in data.items():
@@ -364,7 +436,9 @@ def dress(parts, report, art, style):
     colors = report.setdefault("colors", {})
     stocks = {}
     for k in parts:
-        colors[k] = style.get("colors", {}).get(k, colors.get(k, art.get("color", "#2f6874")))
+        colors[k] = style.get("colors", {}).get(
+            k, colors.get(k, art.get("color", "#2f6874"))
+        )
         rgb(colors[k])
         mat = style.get("materials", {}).get(k, art.get("material", "PLA"))
         require(re.fullmatch("[A-Za-z0-9 ._-]{1,28}", mat), "Invalid material label")
@@ -380,6 +454,46 @@ def explore(q, auto, build):
     import copy
 
     art = json.loads(q["art"])
+    if "fidelity" in art:
+        import fidelity
+
+        fidelity.validate(q, art)
+        if "rebuilds" in art:
+            import copy
+
+            changes = art.pop("rebuilds")
+            require(
+                isinstance(changes, list)
+                and 1 <= len(changes) <= 3
+                and "appraisal" not in q,
+                "Use up to three alternate constructions",
+            )
+            attempts = []
+            for variant in [art["concepts"][0]] + changes:
+                candidate = dict(art, concepts=[variant])
+                sig = fidelity.signature(candidate)
+                require(
+                    sig not in [h["construction"] for h in attempts],
+                    "Supply different constructions",
+                )
+                trial = dict(q, art=json.dumps(candidate, separators=(",", ":")))
+                trial["art"] = json.dumps(dict(candidate, reconstructionLog=attempts))
+                try:
+                    result = explore(trial, auto, build)
+                except ValueError as exc:
+                    attempts.append(dict(construction=sig, error=str(exc)[:155]))
+                    continue
+                gate = result["artwork"]["fidelity"]
+                if gate["outline"] or variant is changes[-1]:
+                    return result
+                attempts.append(
+                    dict(
+                        construction=sig,
+                        outline=False,
+                        overlap=result["artwork"]["concepts"][0]["referenceOverlap"],
+                    )
+                )
+            raise ValueError("No replacement passed geometry. " + str(attempts)[-220:])
     studio, cards = None, []
     if "creative" in art:
         import creative
@@ -395,7 +509,8 @@ def explore(q, auto, build):
         "Choose 1 to 4 concepts and valid selection",
     )
     require(
-        1 <= len(art["brief"]) <= 420 and len(art.get("gauges", [])) <= 16, "Check brief or gauges"
+        1 <= len(art["brief"]) <= 420 and len(art.get("gauges", [])) <= 16,
+        "Check brief or gauges",
     )
     require(
         isinstance(art["brief"], str)
@@ -404,7 +519,8 @@ def explore(q, auto, build):
         "Use a short design note",
     )
     require(
-        0 < float(art.get("fill", 0.7)) <= 1 and all(isinstance(c, dict) for c in choices),
+        0 < float(art.get("fill", 0.7)) <= 1
+        and all(isinstance(c, dict) for c in choices),
         "Check fill ratio and design choices",
     )
     require(
@@ -418,7 +534,10 @@ def explore(q, auto, build):
             continue
         try:
             title = style["name"]
-            require(isinstance(title, str) and 1 <= len(title) <= 55, "Short concept name required")
+            require(
+                isinstance(title, str) and 1 <= len(title) <= 55,
+                "Short concept name required",
+            )
             require(isinstance(style.get("features", []), list), "Check features")
             live.emit(f"Concept {i} of {len(choices)}")
             ctx = dict(art=copy.deepcopy(art), style=style, index=i, reference=ref)
@@ -434,7 +553,8 @@ def explore(q, auto, build):
             def likeness(other):
                 return np.mean(
                     [
-                        float((a & b).sum() / (a | b).sum()) * math.exp(-abs(math.log(x / y)))
+                        float((a & b).sum() / (a | b).sum())
+                        * math.exp(-abs(math.log(x / y)))
                         for (a, x), (b, y) in zip(ctx["masks"], other)
                     ]
                 )
@@ -449,7 +569,10 @@ def explore(q, auto, build):
             shutil.copyfile("Assembly.step", f"choice{i}.step")
             shutil.copyfile("Print.zip", f"choice{i}.zip")
             if studio and pick:
-                require(cards[i - 1]["image"] != card["image"], "No visible change in CAD renders")
+                require(
+                    cards[i - 1]["image"] != card["image"],
+                    "No visible change in CAD renders",
+                )
                 cards[i - 1] = card
             else:
                 cards.append(card)
@@ -457,14 +580,21 @@ def explore(q, auto, build):
             if studio:
                 raise ValueError(f"{i} {style.get('name')}: {exc}") from exc
             cards.append(
-                dict(name=str(style.get("name", "Invalid"))[:55], index=i, reason=str(exc)[:155])
+                dict(
+                    name=str(style.get("name", "Invalid"))[:55],
+                    index=i,
+                    reason=str(exc)[:155],
+                )
             )
         finally:
-            for folder in ("STEP", "STL", "Plates"):
+            for folder in ("STEP", "STL", "Plates", "Breakaway"):
                 if Path(folder).exists():
                     shutil.rmtree(folder)
     viable = [c for c in cards if "image" in c and (not pick or c["index"] == pick)]
-    require(viable, "No accepted concept. " + " | ".join(str(c.get("reason", "")) for c in cards))
+    require(
+        viable,
+        "No accepted concept. " + " | ".join(str(c.get("reason", "")) for c in cards),
+    )
     best = viable[0] if studio else min(viable, key=lambda c: c["deviation"])
     i = best["index"]
     shutil.copyfile(f"choice{i}.step", "Assembly.step")
@@ -481,10 +611,24 @@ def explore(q, auto, build):
             critique=art.get("critique", ""),
             reference=q.get("reference"),
         )
+        if "fidelity" in art:
+            status = fidelity.verdict(q, art, best)
+            report["artwork"]["fidelity"] = status
+            report["spec"].pop("appraisal", None)
+            report["accepted"] = status["visual"]
+            out.write(
+                "reference.png",
+                "Reference."
+                + (
+                    "png"
+                    if Path("reference.png").read_bytes()[:1] == b"\x89"
+                    else "jpg"
+                ),
+            )
         if studio:
-            studio["provisional"]=studio["round"]<2
+            studio["provisional"] = studio["round"] < 2
             if studio["round"]:
-                studio["history"][-1]["after"]=best["image"]
+                studio["history"][-1]["after"] = best["image"]
             report["artwork"]["studio"] = studio
             out.write("Studies.png")
         for k in src.namelist():

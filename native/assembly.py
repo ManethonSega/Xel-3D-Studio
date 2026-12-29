@@ -20,7 +20,8 @@ import vise, car, dfam, connectors
 
 def validate(q):
     require(
-        q["kind"] in ("vise", "custom", "car", "transmission", "iris", "invent", "form"),
+        q["kind"]
+        in ("vise", "custom", "car", "transmission", "iris", "invent", "form"),
         "Unknown mechanism",
     )
 
@@ -65,7 +66,9 @@ def validate(q):
     if q["kind"] == "vise":
         require(not q.get("components"), "Use custom to assemble saved CAD parts")
         require(
-            valid(q["lead"], 5, 7) and valid(q["maximum"], 24, 60) and (q["maximum"] * 2) % 1 == 0,
+            valid(q["lead"], 5, 7)
+            and valid(q["maximum"], 24, 60)
+            and (q["maximum"] * 2) % 1 == 0,
             "Use lead 5 to 7 and half-mm travel limits",
         )
         require(
@@ -74,7 +77,10 @@ def validate(q):
             and valid(q["clearance"], 0, 0.7),
             "Invalid vise dimensions",
         )
-        require(sorted(q["sequence"]) == sorted(vise.ORDER), "Specify each insertion stage once")
+        require(
+            sorted(q["sequence"]) == sorted(vise.ORDER),
+            "Specify each insertion stage once",
+        )
     elif q["kind"] == "car":
         require(not q.get("components"), "Car uses one captive print group")
     else:
@@ -87,13 +93,16 @@ def validate(q):
         for c in items:
             require(
                 re.fullmatch("[A-Za-z][A-Za-z0-9_-]{0,30}", c["name"])
-                and not re.fullmatch("CON|PRN|AUX|NUL|COM[1-9]|LPT[1-9]", c["name"], re.I),
+                and not re.fullmatch(
+                    "CON|PRN|AUX|NUL|COM[1-9]|LPT[1-9]", c["name"], re.I
+                ),
                 "Invalid part name",
             )
             for key, n in [("offset", 3), ("rotation", 4)]:
                 if key in c:
                     require(
-                        len(c[key]) == n and all(valid(x, -10000, 10000) for x in c[key]),
+                        len(c[key]) == n
+                        and all(valid(x, -10000, 10000) for x in c[key]),
                         "Invalid placement",
                     )
             require(
@@ -105,7 +114,11 @@ def validate(q):
 def step_file(parts, colors, curved=False):
     assy = cq.Assembly(name="Xel")
     for k, s in parts.items():
-        color = (0.95, 0.43, 0.09) if k.endswith("Pad") or k == "Wheel" else (0.12, 0.34, 0.39)
+        color = (
+            (0.95, 0.43, 0.09)
+            if k.endswith("Pad") or k == "Wheel"
+            else (0.12, 0.34, 0.39)
+        )
         if k in colors:
             rgb = bytes.fromhex(colors[k][1:])
             color = tuple((t / 255.0) ** 2.2 for t in rgb)
@@ -117,7 +130,8 @@ def step_file(parts, colors, curved=False):
     )
     reopened = cq.importers.importStep("Assembly.step").solids().vals()
     require(
-        len(reopened) == len(parts) and all(t.isValid() for t in reopened), "Invalid STEP assembly"
+        len(reopened) == len(parts) and all(t.isValid() for t in reopened),
+        "Invalid STEP assembly",
     )
     # Retry only a failed reader process. A geometric disagreement or a
     # malformed result always fails immediately. Never substitute the other reader.
@@ -139,7 +153,9 @@ def step_file(parts, colors, curved=False):
         except subprocess.TimeoutExpired:
             failure = "timeout"
     else:
-        raise ValueError("ParCAD could not inspect the assembly after two attempts. " + failure)
+        raise ValueError(
+            "ParCAD could not inspect the assembly after two attempts. " + failure
+        )
     parsed = json.loads(probe.stdout)["solids"]
     volumes = sorted(s.Volume() for s in parts.values())
     # Trimmed B-spline faces can change the default quadrature after STEP
@@ -155,7 +171,10 @@ def step_file(parts, colors, curved=False):
             "Curved solid volume changed in STEP",
         )
         volumes = sorted(s.Volume() for s in reopened)
-    for check in [sorted(s.Volume() for s in reopened), sorted(x["volume_mm3"] for x in parsed)]:
+    for check in [
+        sorted(s.Volume() for s in reopened),
+        sorted(x["volume_mm3"] for x in parsed),
+    ]:
         require(
             len(check) == len(volumes) and np.allclose(volumes, check, rtol=1.0e-5),
             "STEP readers disagree",
@@ -179,7 +198,13 @@ def generate(q, auto, ctx=None):
     if q["kind"] == "part":
         return dfam.single(q)
     live.emit("Validating assembly constraints")
-    validate({k: v for k, v in q.items() if k not in ("art", "pick", "reference")})
+    validate(
+        {
+            k: v
+            for k, v in q.items()
+            if k not in ("art", "pick", "reference", "appraisal")
+        }
+    )
     decorate = None
     if ctx:
         import artwork
@@ -192,7 +217,8 @@ def generate(q, auto, ctx=None):
     design = None
     if "synthesis" in q:
         require(
-            q["kind"] == "custom" and "kinematics" in q, "Synthesis needs a custom motion graph"
+            q["kind"] == "custom" and "kinematics" in q,
+            "Synthesis needs a custom motion graph",
         )
         from synthesis import optimize
 
@@ -258,12 +284,19 @@ def generate(q, auto, ctx=None):
         parts, spacer, q, trace = vise.design(q, auto)
     else:
         parts, report = custom(
-            q["components"], q["sequence"], q["tolerance"], auto, "kinematics" in q, decorate
+            q["components"],
+            q["sequence"],
+            q["tolerance"],
+            auto,
+            "kinematics" in q,
+            decorate,
         )
     if profile:
         live.emit("Sizing connectors and checking insertion")
         if is_vise:
-            report = vise.verify(parts, spacer, q, trace, {k: mesh_of(v) for k, v in parts.items()})
+            report = vise.verify(
+                parts, spacer, q, trace, {k: mesh_of(v) for k, v in parts.items()}
+            )
             report["_ports"] = [vise.drive_end(parts)]
         if q["kind"] == "custom":
             normals, samples = connectors.links(parts, report, profile)
@@ -315,6 +348,7 @@ def generate(q, auto, ctx=None):
         Path(k).mkdir()
     tri = {}
     output = {}
+    frames = {}
     names = []
     for name, obj in parts.items():
         require(obj.isValid() and obj.Volume() > 0, "Invalid component " + name)
@@ -337,7 +371,9 @@ def generate(q, auto, ctx=None):
         if q["kind"] == "car":
             continue
         if process:
-            allowed = [normals[name]] if name in normals else ["+Z", "-Z"] if drive else None
+            allowed = (
+                [normals[name]] if name in normals else ["+Z", "-Z"] if drive else None
+            )
             if is_vise:
                 if name in ("RightJaw", "LeftJaw", "Screw"):
                     # Preserve jaw guide soles and orient threads axially.
@@ -364,7 +400,23 @@ def generate(q, auto, ctx=None):
             if name in normals:
                 t = dfam.orient(t, dict(up=normals[name], swap=False))
             output[name] = printable(name, t, is_vise)
-        require(abs(output[name][2] / volume - 1) < 0.01, "Unexpected mesh volume " + name)
+        if ctx and "breakaway" in art:
+            R = np.eye(3)[None]
+            if process:
+                R = dfam.orient(R, best)
+            else:
+                if name in rotations:
+                    R = R @ rotations[name]
+                if name in normals:
+                    R = dfam.orient(R, dict(up=normals[name], swap=False))
+            arr = tri[name] @ R[0]
+            lo, hi = arr.min((0, 1)), arr.max((0, 1))
+            mid = (lo + hi) / 2
+            mid[2] = lo[2]
+            frames[name] = (R[0], mid)
+        require(
+            abs(output[name][2] / volume - 1) < 0.01, "Unexpected mesh volume " + name
+        )
     if ctx and q["kind"] == "form":
         from creative import check
 
@@ -398,7 +450,9 @@ def generate(q, auto, ctx=None):
     )
     live.emit("Reopening assembly STEP for inspection")
     report["probeAttempts"] = step_file(
-        parts, report["colors"] if invented or ctx else config.get("colors", {}), curved=bool(ctx)
+        parts,
+        report["colors"] if invented or ctx else config.get("colors", {}),
+        curved=bool(ctx),
     )
     bounds = np.array([[t.min((0, 1)), t.max((0, 1))] for t in tri.values()])
     dims = bounds[:, 1].max(0) - bounds[:, 0].min(0)
@@ -442,13 +496,23 @@ def generate(q, auto, ctx=None):
         note += " Planar rigid links. Motion and insertion are sampled. Collar bonding, printed play, physical loads and friction require trials."
     if ctx:
         live.emit("Rendering checked geometry")
+        if "breakaway" in art:
+            from fins import plan
+
+            report["breakaway"] = plan(art["breakaway"], layout, output, parts, frames)
+            from fins import verify
+
+            verify(report["breakaway"], q["bed"])
+            note += " Breakaway plates are optional alternatives with sacrificial fins. Keep the objects together. Inspect support coverage and necks in the slicer before printing."
         artwork.materials(layout, report["colors"], report["materials"])
         ctx["metrics"], ctx["masks"] = artwork.views(
             tri, report["colors"], art, ctx["index"], ctx["reference"]
         )
         note += " Verify material assignments and fit in the slicer. Base materials are labels, not printer settings."
     report["limits"] = note
-    Path("Report.json").write_text(json.dumps(report, indent=2, allow_nan=False), encoding="utf-8")
+    Path("Report.json").write_text(
+        json.dumps(report, indent=2, allow_nan=False), encoding="utf-8"
+    )
     manual = "Xel 3D Studio | Assembly guide\n\n" + "\n".join(
         f"{i + 1}. {v}" for i, v in enumerate(report["sequence"])
     )
@@ -457,13 +521,16 @@ def generate(q, auto, ctx=None):
     if process:
         manual += "\nReview Xel.ini and Report.json. Slice as oriented, no automatic arrangement. The report measures generated support paths under this specific profile. Check removal access. Use the same first-layer compensation only once.\n"
     Path("Assembly.txt").write_text(
-        manual + "\n" + note + "\nThe 3MF plates are geometry only. Review them in a slicer.\n",
+        manual
+        + "\n"
+        + note
+        + "\nThe 3MF plates are geometry only. Review them in a slicer.\n",
         encoding="utf-8",
     )
     with zipfile.ZipFile("Print.zip", "w", zipfile.ZIP_DEFLATED, compresslevel=5) as z:
         if process:
             z.write("Xel.ini")
-        for folder in ("STEP", "STL", "Plates"):
+        for folder in ("STEP", "STL", "Plates", "Breakaway"):
             for f in sorted(Path(folder).glob("*")):
                 z.write(f)
         for f in ("Assembly.step", "Assembly.txt", "Report.json"):

@@ -510,7 +510,8 @@ export function studio(document, data, host) {
       rad = Math.max(1, b.getSize(V()).length());
     const eye = dir ? V(...dir).normalize() : camera.position.clone().sub(controls.target).normalize();
     if (eye.lengthSq() === 0) eye.copy(V(...r.view));
-    camera.up.copy(Math.abs(eye.z) > 0.999 ? V(0, eye.z > 0 ? 1 : -1, 0) : V(0, 0, 1));
+    if(dir) camera.up.copy(Math.abs(eye.z) > 0.999 ? V(0, eye.z > 0 ? 1 : -1, 0) : V(0, 0, 1));
+    if(dir===r.view && r.roll) camera.up.applyAxisAngle(eye,-r.roll*Math.PI/180);
     camera.position.copy(c).addScaledVector(eye, rad * 4);
     controls.target.copy(c);
     camera.lookAt(c);
@@ -1104,6 +1105,16 @@ export function studio(document, data, host) {
   }
   const review = art?.studio;
   function artPanel() {
+    const fit=art.fidelity, plan=r.mechanism.breakaway;
+    if(fit) return sub("Reference review",`<div id="concepts" class="xelReview">
+      <div class="reviewBadge">Geometry checked · ${esc(fit.state)}</div>
+      <p>${esc(art.brief)}</p>
+      ${artCard(chosen,true)}
+      <div class="artTools">${btn('compareArt','','Compare outlines')}${plan?btn('finEdit','','Breakaway fins'):''}</div>
+      <p>${Math.round(chosen.aspectError*100)}% aspect difference · ${plan?plan.count+' print-only fins':'Clean plates'}</p>
+      ${fit.features.map((f,i)=>`<p><b>${esc(f)}</b><br>${fit.feedback?esc((fit.feedback[i].match?'Matches · ':'Revise · ')+fit.feedback[i].why):'Pending visual review'}</p>`).join('')}
+      <p>${fit.state==='Rebuild'?'Change the construction in chat. This revision missed the reference.':fit.visual?'Visual review recorded. Confirm physical fit before use.':'Review the comparison in chat before accepting.'}</p>
+    </div>`);
     if(review) {
       const pairs = review.pairs || [];
       const last = review.history.at(-1);
@@ -1859,7 +1870,37 @@ export function studio(document, data, host) {
         dialog('Design history',`<div class="artGrid">${stages.map((im,i)=>`<article class="artCard"><img style="width:100%" alt="Design stage ${i+1}" src="${host.previews.get(im)}"><div class="artLabel"><strong>${i?'Refinement '+i:'Original finalist'}</strong>${esc(review.history[i]?.critique||review.state)}</div></article>`).join('')}</div>`);
         return;
       }
+      case 'finEdit': {
+        const plan=r.mechanism.breakaway, spec=JSON.parse(r.mechanism.spec.art).breakaway;
+        dialog('Breakaway fins',`<div class="artEdit"><p>${esc(plan.profile.printer)} · ${esc(plan.profile.material)} · ${plan.profile.calibrated?'Calibrated':'Trial settings'}</p>
+          <label>Neck (mm)<input type="number" step=".05" id="finNeck" value="${plan.profile.neck}"></label>
+          <label>Spacing (mm)<input type="number" min="5" max="40" id="finPitch" value="${plan.profile.pitch}"></label>
+          <p>Each row gives X and Y in mm from the centre of the oriented part. Edit, add or delete rows. Blank removes all fins on the part. Automatic placement uses spacing instead.</p>
+          ${Object.keys(spec.parts).map(k=>`<label>${esc(k)}<textarea data-fin="${esc(k)}" rows="4" style="color:#172e31;background:white;width:100%">${plan.contacts.filter(p=>p.part===k).map(p=>p.x+', '+p.y).join('\n')}</textarea></label>`).join('')}
+          <p>Review the alternate plates in a slicer. Keep all objects in their saved positions.</p>
+          ${btn('finAuto','','Place automatically')}${btn('finApply','','Check positions','primary')}</div>`);return;
+      }
+      case 'finAuto':
+      case 'finApply': {
+        const settings=JSON.parse(r.mechanism.spec.art).breakaway;
+        settings.pitch=$('finPitch').valueAsNumber;
+        settings.neck=$('finNeck').valueAsNumber;
+        for(const box of $('dcontent').querySelectorAll('[data-fin]')){
+          const part=settings.parts[box.dataset.fin];
+          if (key==='finAuto') delete part.positions;
+          else {
+            const rows=box.value.trim()?box.value.trim().split(/\n/).map(row=>row.split(',').map(t=>t.trim()?Number(t):NaN)):[];
+            if(rows.some(row=>row.length!==2||!row.every(Number.isFinite))) return toast('Enter X, Y on each row');
+            part.positions=rows;
+          }
+        }
+        return revise(art.chosen,{breakaway:settings});
+      }
       case 'compareArt':
+        if(art.fidelity) {
+          dialog('Reference and CAD',`<div class="reviewSheet"><img src="${host.previews.get(chosen.image)}" alt="Reference and CAD with outline comparison"><p>${esc(art.fidelity.state)} · ${(chosen.referenceOverlap*100).toFixed(1)}% outline overlap. Compare proportions and details separately.</p></div>`);
+          return;
+        }
         dialog('Compare shapes',`<div class="artGrid">${art.reference?'<article class="artCard"><img style="width:100%;aspect-ratio:1.5;object-fit:contain" alt="Reference" src="'+host.previews.get(art.reference)+'"><div class="artLabel">Reference · front</div></article>':''}${art.concepts.map(c=>artCard(c,c===chosen,true)).join('')}</div>
           <p>Axonometric, front and top views. Each shape is fitted to the frame. Outline scores measure proportions, not artistic quality.</p>
           ${r.revision>1?btn('priorArt','','Compare with previous revision'):''}`);

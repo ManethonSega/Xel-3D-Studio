@@ -13,7 +13,7 @@ import (
 	"time"
 )
 
-//go:embed creative.py artwork.py assembly.py spatial.py camdrive.py bevel.py architect.py motion.py synthesis.py cad.py connectors.py mechanics.py vise.py manufacture.py car.py dfam.py transmission.py gears.py linkage.py iris.py
+//go:embed fidelity.py fins.py creative.py artwork.py assembly.py spatial.py camdrive.py bevel.py architect.py motion.py synthesis.py cad.py connectors.py mechanics.py vise.py manufacture.py car.py dfam.py transmission.py gears.py linkage.py iris.py
 var assemblyFiles embed.FS
 
 func assemblySchema() M {
@@ -48,7 +48,7 @@ func assemblySchema() M {
 		"action":    M{"type": "string", "enum": []string{"build", "correct", "test", "prepare", "status", "open", "review"}},
 		"kind":      M{"type": "string", "enum": []string{"vise", "custom", "car", "transmission", "iris", "invent", "form"}},
 		"appraisal": M{"type": "string", "maxLength": 8192, "description": "Render-bound creative critique and bounded revision JSON"},
-		"art":       M{"type": "string", "maxLength": 65536, "description": "Run 22 JSON design brief, optional creative study settings, with features, protected regions, visual targets, concepts and material palettes."}, "pick": M{"type": "integer", "minimum": 0, "maximum": 4}, "reference": str,
+		"art":       M{"type": "string", "maxLength": 65536, "description": "Run 23 JSON design brief, fidelity requires an attached reference and feature list. Optional breakaway support profile, optional creative study settings, with features, protected regions, visual targets, concepts and material palettes."}, "pick": M{"type": "integer", "minimum": 0, "maximum": 4}, "reference": str,
 		"project": str, "base": M{"type": "integer", "minimum": 1}, "title": str, "job": str,
 		"ratio": num, "terminal": M{"type": "string", "enum": []string{"drum", "flange"}}, "direct": M{"type": "boolean"}, "backstop": M{"type": "boolean"}, "pull": num, "radius": num, "modulus": num, "allowable": num, "efficiency": num, "diameter": num, "backlash": num, "aperture": num, "blades": M{"type": "integer", "enum": []int{6, 8, 10}},
 		"components": M{"type": "array", "minItems": 2, "maxItems": 12, "items": M{"type": "object", "properties": props, "additionalProperties": false, "required": []string{"name", "project", "revision"}}},
@@ -273,7 +273,23 @@ func assembleVariant(args M, trial *variant) (M, error) {
 	defer os.RemoveAll(dir)
 	gallery, _ := source.Mechanism["artwork"].(M)
 	studio, _ := gallery["studio"].(M)
-	if studio != nil {
+	if prior, ok := gallery["fidelity"].(M); ok {
+		for k := range args {
+			switch k {
+			case "base", "action", "project", "title", "appraisal", "art", "pick":
+			default:
+				return nil, invalid
+			}
+		}
+		var a M
+		if json.Unmarshal([]byte(arg(spec, "art")), &a) != nil || a["fidelity"] == nil {
+			return nil, invalid
+		}
+		data, err := json.Marshal(prior)
+		if err != nil || os.WriteFile(filepath.Join(dir, "fidelity.json"), data, 0600) != nil {
+			return nil, invalid
+		}
+	} else if studio != nil {
 		for k := range args {
 			switch k {
 			case "project", "base", "action", "appraisal", "title":
@@ -431,6 +447,13 @@ func assembleVariant(args M, trial *variant) (M, error) {
 		spec["reinforcement"] = trial.value
 	}
 	slicer := ""
+	var art M
+	if json.Unmarshal([]byte(arg(spec, "art")), &art) == nil && art["breakaway"] != nil && spec["process"] == nil {
+		slicer, e = slicerPath()
+		if e != nil {
+			return nil, e
+		}
+	}
 	if spec["process"] != nil {
 		if spec["kind"] == "custom" {
 			return nil, errors.New("Prepare each checked CAD solid separately")

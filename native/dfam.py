@@ -120,7 +120,7 @@ def analyze_toolpath(file, bearing=None):
     )
 
 
-def slice_plate(path, q):
+def slice_plate(path, q, *, automatic=True):
     d = q["process"]
     x, y, z = q["bed"]
     profile = {
@@ -130,8 +130,8 @@ def slice_plate(path, q):
         "max_print_height": z,
         "layer_height": d["layer"],
         "first_layer_height": d["layer"],
-        "support_material": 1,
-        "support_material_auto": 1,
+        "support_material": int(automatic),
+        "support_material_auto": int(automatic),
         "support_material_buildplate_only": int(q["kind"] == "car"),
         "raft_first_layer_expansion": 1,
         "support_material_style": "snug",

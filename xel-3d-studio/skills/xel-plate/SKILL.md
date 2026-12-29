@@ -18,6 +18,10 @@ For design, modification, analysis or manufacturing requests, show one persisten
 
 Preserve shaft, axle, bearing, mounting and fastener bores as circular cuts. Check functional holes with the bore metric including axis, centre, diameter, wall and span where needed. On edits, omitted bore checks are retained. For a requested change at the same axis and centre supply the updated bore target. Only when the user explicitly requests removal or relocation use replaceBores true with the full replacement checklist. Never substitute pointed relief, reduce dimensions, split a part or redesign a thread merely to remove support. First check fit, motion, load and orientation. Accept removable supports where needed. Keep support out of captive joints. Treat bridge span in mm separately from overhang degrees. Warn about unverified print limits.
 
+## Run 23 | Reference matching
+
+For a supplied or approved concept image use xel-creative reference matching. Attach the image. Compare the returned CAD and require separate visual acceptance. Use print-only breakaway trials where appropriate.
+
 ## Run 22 | Creative work
 
 For industrial design, concept art, appearance, or a request to design a beautiful functional object, use xel-creative with this workspace. Follow its full study, visual comparison and refinement loop. Keep the mechanical requirements below active. Existing Run 21 designs retain manual Compare and Refine.

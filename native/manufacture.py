@@ -10,7 +10,9 @@ from mechanics import require
 def mesh_of(obj):
     obj.exportStl("mesh.stl", 0.035, 0.16, relative=False)
     t = (
-        np.fromfile("mesh.stl", dtype=[("n", "<3f4"), ("f", "<9f4"), ("a", "<u2")], offset=84)["f"]
+        np.fromfile(
+            "mesh.stl", dtype=[("n", "<3f4"), ("f", "<9f4"), ("a", "<u2")], offset=84
+        )["f"]
         .reshape(-1, 3, 3)
         .astype(float)
     )
@@ -18,10 +20,12 @@ def mesh_of(obj):
     return t
 
 
-def printable(name, t, vise):
+def printable(name, t, vise, *, write=True):
     # Rotate to keep the threads vertical. Preserve assembled coordinates in STEP.
     t = t.copy()
-    if vise and (name.endswith("Jaw") or name.endswith("Stop") or name in ("Screw", "Wheel")):
+    if vise and (
+        name.endswith("Jaw") or name.endswith("Stop") or name in ("Screw", "Wheel")
+    ):
         sign = 1 if name == "RightJaw" else -1
         t = t[:, :, [2, 1, 0]] * np.array([sign, 1, -sign])
     if vise and name.endswith("Stop"):
@@ -50,7 +54,10 @@ def printable(name, t, vise):
     rec = np.zeros(len(t), dtype=[("n", "<3f4"), ("f", "<9f4"), ("a", "<u2")])
     rec["f"] = t.reshape(-1, 9)
     rec["n"] = normals / np.linalg.norm(normals, axis=1)[:, None]
-    Path("STL", name + ".stl").write_bytes(bytes(80) + struct.pack("<I", len(t)) + rec.tobytes())
+    if write:
+        Path("STL", name + ".stl").write_bytes(
+            bytes(80) + struct.pack("<I", len(t)) + rec.tobytes()
+        )
     return v, f, vol
 
 
@@ -139,9 +146,14 @@ def write_plate(path, parts, meshes):
             xml.append(f'<object id="{i}" type="model" name="{name}"><mesh><vertices>')
             xml.extend('<vertex x="%.9g" y="%.9g" z="%.9g"/>' % tuple(q) for q in v)
             xml.append("</vertices><triangles>")
-            xml.extend('<triangle v1="%d" v2="%d" v3="%d"/>' % tuple(q) for q in f.reshape(-1, 3))
+            xml.extend(
+                '<triangle v1="%d" v2="%d" v3="%d"/>' % tuple(q)
+                for q in f.reshape(-1, 3)
+            )
             xml.append("</triangles></mesh></object>")
-            its.append(f'<item objectid="{i}" transform="1 0 0 0 1 0 0 0 1 {x} {y} 0"/>')
+            its.append(
+                f'<item objectid="{i}" transform="1 0 0 0 1 0 0 0 1 {x} {y} 0"/>'
+            )
         z.writestr(
             "3D/3dmodel.model",
             "".join(xml) + "</resources><build>" + "".join(its) + "</build></model>",

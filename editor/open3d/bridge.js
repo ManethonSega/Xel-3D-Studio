@@ -110,6 +110,7 @@ function adapt(m, parts, split) {
   if (m.mechanism && !split) {
     bindMechanism(report, m.mechanism);
     if (m.mechanism.artwork) {
+      report.roll = JSON.parse(m.mechanism.spec.art).roll || 0;
       report.view = JSON.parse(m.mechanism.spec.art).eye || [1.1,-1.7,.93];
       report.summary = m.mechanism.limits;
     }
@@ -239,7 +240,8 @@ export async function openStudio(m, parts, split, mode, api) {
     async choose(pick, edits, file) {
       check(m.revision===m.base && !split && !m.pins?.length, 'Open the latest unmarked revision first');
       const design = JSON.parse(m.mechanism.spec.art);
-      if (edits) {
+      if (edits?.breakaway) design.breakaway=edits.breakaway;
+      else if (edits) {
         const c = design.concepts[pick-1];
         for (const [k,v] of edits.params) {
           check(Number.isFinite(v), 'Use a number for '+k);
