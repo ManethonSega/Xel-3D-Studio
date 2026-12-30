@@ -2,6 +2,22 @@
 
 [Current guide](README.md) · [Earlier Windows runs](#verification) · [Earlier user guide](#start-or-continue-a-design) · [Roadmap](#product-roadmap)
 
+## Run 25
+
+**0.29.0 · Outside-in product design**
+
+[Windows run](https://github.com/ManethonSega/Xel-3D-Studio/actions/runs/52758926263) · [Tested code](https://github.com/ManethonSega/Xel-3D-Studio/commit/8e824fc2df1bbd702054f51e58b1815e56315258) · [Seven examples](README.md#seven-windows-trials)
+
+1. Call assembly with action `study`, a JSON string in `outside` and an optional reference asset. Use `studioRender` for field and petal tools. Xel builds 1 to 18 independent shapes before any mechanism. Chat receives an oblique view, three projections and a content-addressed envelope. No project revision is created yet.
+2. Declare six bounds in mm, up to 12 empty boxes, a minimum overlap for each projection and optional fixed solids. Attach a solid to one named part with `new` or `add`. Unbound shapes are guides. A cut may remove material subject to the specified retention fraction. The default is 25%. A volume check alone cannot protect surface detail.
+3. After inspecting the images, call assembly `correct` with the selected envelope, a written decision and the engineering inputs. Use each bound solid exactly once with `useOutside`. Use a single art concept for a locked fit. Alternative studies remain separate. Xel can try up to three explicit numeric alternatives after the initial layout. It records rejections and the first passing option. It does not search arbitrary architectures here.
+4. The saved pose must satisfy CAD bounds, clearance solids, retained volumes and all three projected overlaps. Masks use 288 × 288 pixels and the same model frame for both shapes. Front is XZ, side is YZ and top is XY. Small features can fall below pixel resolution. A pose check cannot guarantee clearance through a complete motion. Use the mechanical tests as well.
+5. Revisions retain the selected study, decision and reference. Changing the exterior requires a fresh study. Run 25 also aligns the Blender camera with CAD when looking along the vertical axis. The clock test checks orientation in the actual render.
+
+In an additional local lamp review, the same locked exterior passed its engineering checks. A subjective 62.5/100 score and a failed leaf profile check produced a new revision in **Rebuild**. The Windows comparison table reports the earlier, unreviewed output. The software never infers user approval from a percentage.
+
+A separate pin guide trial in the live workspace rejects mixing mechanism inputs into a study, a blocked opening, excessive removal, an oversized part, a changed mount, a replaced envelope and a shifted silhouette. It also verifies a valid cut and a second revision under the same envelope. [Protocol tests](tests/outside_check.py) · [Creative workflow](xel-3d-studio/skills/xel-creative/SKILL.md)
+
 ## Run 24
 
 **0.28.0 · Organic surfaces and Blender studio views**
