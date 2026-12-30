@@ -84,7 +84,11 @@ func (a archive) fetch(cache string) error {
 	defer os.Remove(tmp.Name())
 	defer tmp.Close()
 	client := http.Client{Timeout: 12 * time.Minute}
-	resp, e := client.Get(a.URL)
+	req, e := http.NewRequestWithContext(setupContext, http.MethodGet, a.URL, nil)
+	if e != nil {
+		return e
+	}
+	resp, e := client.Do(req)
 	if e != nil {
 		return e
 	}
@@ -120,6 +124,9 @@ func extract(path, dir string) error {
 	}
 	defer r.Close()
 	for _, f := range z.File {
+		if err := setupContext.Err(); err != nil {
+			return err
+		}
 		if f.FileInfo().IsDir() {
 			continue
 		}
@@ -210,7 +217,7 @@ func provision() error {
 		return e
 	}
 	eng := paths(stage)
-	ctx, cancel := context.WithTimeout(context.Background(), 90*time.Second)
+	ctx, cancel := context.WithTimeout(setupContext, 90*time.Second)
 	defer cancel()
 	for _, cmd := range []*exec.Cmd{exec.CommandContext(ctx, eng.python, "-I", "-c", "import cadquery as c, shapely, skfem, scipy.sparse.linalg, fcl; assert fcl.BVHModel; assert c.Workplane().box(1,1,1).val().isValid()"), exec.CommandContext(ctx, eng.parcad, "--version")} {
 		cmd.Dir = stage
@@ -277,6 +284,9 @@ func inventory(home, pin string) error {
 		if e != nil {
 			return e
 		}
+		if err := setupContext.Err(); err != nil {
+			return err
+		}
 		entry, e := fileHash(path)
 		if e != nil {
 			return e
@@ -300,6 +310,9 @@ func intact(home, pin string) bool {
 		return false
 	}
 	for name, want := range m.Files {
+		if setupContext.Err() != nil {
+			return false
+		}
 		if !filepath.IsLocal(name) {
 			return false
 		}
@@ -344,6 +357,20 @@ type checkRun struct {
 	err    error
 }
 
+// End child probes before releasing the Windows installation lock. Finish
+// any directory swap already in progress so a closed tab cannot strand it.
+var setupContext, cancelEngines = context.WithCancel(context.Background())
+
+func stopCheck() {
+	cancelEngines()
+	setupMu.Lock()
+	c := running
+	setupMu.Unlock()
+	if c != nil {
+		<-c.done
+	}
+}
+
 var setupMu sync.Mutex
 var running *checkRun
 var groups = []string{"Workspace", "CAD and analysis", "PrusaSlicer", "Blender"}
@@ -368,6 +395,9 @@ func (c *checkRun) verify() {
 	}
 	defer unlock()
 	for i, group := range groups {
+		if setupContext.Err() != nil {
+			return
+		}
 		c.state(group, "Checking")
 		var err error
 		switch i {
@@ -402,7 +432,7 @@ func (c *checkRun) verify() {
 				path, err = blenderPath(c)
 			}
 			if err == nil {
-				ctx, cancel := context.WithTimeout(context.Background(), 90*time.Second)
+				ctx, cancel := context.WithTimeout(setupContext, 90*time.Second)
 				flag, expected := "--help", "PrusaSlicer"
 				if i == 3 {
 					flag, expected = "--version", "Blender"
@@ -425,7 +455,7 @@ func (c *checkRun) verify() {
 	}
 }
 func probeCAD(eng engines) error {
-	ctx, cancel := context.WithTimeout(context.Background(), 90*time.Second)
+	ctx, cancel := context.WithTimeout(setupContext, 90*time.Second)
 	defer cancel()
 	for _, cmd := range []*exec.Cmd{exec.CommandContext(ctx, eng.python, "-B", "-c", "import cadquery as c, OCP, numpy, PIL.Image, shapely, skfem, scipy.sparse.linalg, fcl, ezdxf; assert fcl.BVHModel; assert c.Workplane().box(1,1,1).val().isValid()"), exec.CommandContext(ctx, eng.parcad, "--version")} {
 		if runtime.GOOS == "windows" && cmd.Path == eng.python {

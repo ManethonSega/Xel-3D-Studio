@@ -86,7 +86,7 @@ class Server:
 
     def close(self):
         self.proc.stdin.close()
-        assert self.proc.wait(timeout=10) == 0
+        assert self.proc.wait(timeout=45) == 0
         self.temp.cleanup()
 
 

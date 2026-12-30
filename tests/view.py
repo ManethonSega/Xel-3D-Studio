@@ -222,4 +222,14 @@ try:
     check()
 finally:
     server.close()
-    storage.cleanup()
+    # Windows can briefly retain a mapped DLL after the child has exited.
+    # Retry only temporary-directory access errors, and fail if still locked.
+    import time
+    for attempt in range(31):
+        try:
+            storage.cleanup()
+            break
+        except PermissionError:
+            if os.name!="nt" or attempt==30:
+                raise
+            time.sleep(.5)

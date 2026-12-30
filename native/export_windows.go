@@ -48,7 +48,11 @@ func init() {
 			if e != syscall.Errno(32) || time.Now().After(deadline) {
 				return nil, e
 			}
-			time.Sleep(500 * time.Millisecond)
+			select {
+			case <-setupContext.Done():
+				return nil, setupContext.Err()
+			case <-time.After(500 * time.Millisecond):
+			}
 		}
 	}
 	pickExport = windowsSave

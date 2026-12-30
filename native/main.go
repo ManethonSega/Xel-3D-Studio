@@ -428,6 +428,7 @@ func dispatch(m string, p M) (M, int) {
 	return nil, -32601
 }
 func serve() {
+	defer stopCheck()
 	in := bufio.NewScanner(os.Stdin)
 	in.Buffer(nil, 16<<20)
 	out := json.NewEncoder(os.Stdout)
