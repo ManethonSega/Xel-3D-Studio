@@ -2,6 +2,49 @@
 
 [Current guide](README.md) · [Earlier Windows runs](#verification) · [Earlier user guide](#start-or-continue-a-design) · [Roadmap](#product-roadmap)
 
+## Run 24
+
+**0.28.0 · Organic surfaces and Blender studio views**
+
+[Windows run](https://github.com/ManethonSega/Xel-3D-Studio/actions/runs/52748326429) · [Tested code](https://github.com/ManethonSega/Xel-3D-Studio/commit/8bb7e134bcf87627f827c4f2d174fd399e6e1216) · [Product tests](tests/atelier_check.py) · [Worker](native/atelier_worker.py)
+
+### Geometry and review
+
+* Xel can fetch the [official Blender 4.5.18 LTS Windows x64 archive](https://download.blender.org/release/Blender4.5/). The first studio request verifies the 398,359,975 byte archive against its SHA-256 digest before extraction. It caches the portable installation in the local Rendering folder. Regular builds still work without Blender.
+* The packaged worker receives numeric profiles, colours and checked triangle data. A request cannot supply a Blender script, an executable path or a .blend file. Blender runs in the background with factory settings and automatic script execution disabled. Cycles uses four CPU threads. Processing stays local. Calling ChatGPT is subject to the user's plan and usage limits.
+* With `studioRender` enabled, define a `petal` feature with 2 to 12 rising sections of [x, y, z, half width, half depth, twist in degrees]. A reference guide can move and resize intermediate profiles. Blender interpolates the centres, radii and angles with cubic curves. Open CASCADE lofts the elliptical profiles while preserving the seam. Use `ruled` for straight spans between successive profiles.
+* Use a `field` feature with 2 to 12 overlapping spheres of [x, y, z, radius]. The Blender worker combines their signed distances with a smooth union and fits contours at 15 heights using 32 radial directions. Xel builds periodic splines through the samples and lofts a CAD solid. This approximates the field and trims the poles. Use separate features for branches, through holes and precision seats. Sampling can miss small features or disconnected regions. Inspect the exported solid before relying on its dimensions.
+* The chat supplies a design brief and critical interfaces. The engine has no new product dispatch table. The five reference trials reuse test-side CAD and constraints, including prior mechanical designs. The vise and winch use existing mechanism generators. Their purpose here is to stress a common renderer and export path. These tests do not demonstrate autonomous invention of seven machines.
+* The studio image uses component tessellations from the successful build, tied to the exact STEP file by its digest. Xel includes Studio.png and render metadata in the ZIP and can recall the image through assembly review. The studio view shows the saved pose. Changing the interactive camera or motion slider does not change the stored image.
+* A scorecard is optional on reference briefs. For each category, the reviewer gives an integer rating from 0 to 10. The weights are silhouette 20%, proportion 20%, continuity 15%, identity 15%, negative space 10%, detail 10%, material 5% and coherence 5%. An accepted result requires at least 80 points, every mandatory feature and the geometric comparison thresholds. The scores come from the reviewer. They do not measure physical performance.
+
+### A minimal reproducible request
+
+Pass this object as arguments to the assembly tool after CAD setup. This uses the same dimensions as the comparison below.
+
+```json
+{
+  "action": "correct",
+  "kind": "form",
+  "studioRender": true,
+  "art": "{\"brief\":\"A two-lobed test envelope\",\"aspect\":0.7,\"concepts\":[{\"name\":\"Envelope\",\"features\":[{\"part\":\"Shell\",\"op\":\"new\",\"type\":\"field\",\"balls\":[[0,0,-4,9],[0,0,4,9]],\"blend\":2}]}]}"
+}
+```
+
+### libfive evaluation
+
+Built [libfive at ea5096f](https://github.com/libfive/libfive/tree/ea5096faaa12a2953b4480ec94b1c8151e641212) on Linux. For two spheres of radius 9 mm centred at z = ±4 mm, combine the two signed distances using `min(a,b) - max(2 - abs(a-b),0)^2 / 8`. Integrating the cross-sectional areas over z gives 5,001.565 mm³. For libfive the sampling region was a 30 mm cube centred on the origin. Mesh volume was measured with signed tetrahedra.
+
+| Output | Triangles | Volume in mm³ | Relative volume error |
+| --- | ---: | ---: | ---: |
+| libfive, resolution argument 1 | 4,860 | 5,011.340 | 0.195% |
+| libfive, resolution argument 2 | 19,420 | 5,003.932 | 0.047% |
+| libfive, resolution argument 4 | 77,740 | 5,002.156 | 0.012% |
+| Xel fitted CAD solid | N/A | 5,004.494 | 0.059% |
+
+The finest libfive mesh was closer in volume on this example. Volume error cannot establish local accuracy or fit. The chosen Xel path produces a CAD solid for STEP and subsequent booleans. The libfive mesh would need a separate conversion and validation path. Keep libfive as a candidate for more complex topology. No libfive binaries ship in this release.
+
+
 ## Run 23
 
 **0.27.0 · Reference matching and breakaway supports**
