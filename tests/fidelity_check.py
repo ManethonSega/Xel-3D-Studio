@@ -76,9 +76,12 @@ def return_brief(s, plan, ref, cues, refs, variants):
             ("Base", [0.36, 0.85, 0.64, 0.96], 0.35),
         ]
     if name == "Coast":
+        # Keep the mounting station and the opening around the steering input fixed.
+        forms["Board"].clear()
+        forms["Board"].update(variants[0]["replace"]["Board"])
         variables = [
-            control("Canopy", 78, 98, ("Board", ["sections", 1, 3])),
-            control("Nose", 21, 26, ("Bonnet", ["sections", 2, 3])),
+            control("Canopy", 64, 70, ("Board", ["sections", 2, 3])),
+            control("Shoulder", 30, 39, ("Board", ["sections", 3, 4])),
         ]
         parts = [
             ("Body", [0.15, 0.53, 0.85, 0.75], 0.14),
@@ -111,6 +114,9 @@ def start(s):
     setup(s)
     name = key()
     if name == "Sharpener":
+        import calibration_check
+
+        calibration_check.check(s)
         import os, subprocess, sys
         from pathlib import Path
 
@@ -128,6 +134,39 @@ def start(s):
             a = json.loads(q["art"])
             a["roll"] = -68
             a["concepts"][0]["features"].pop()
+            # The first render lost the collar and reduced the shaft to a thin line.
+            o = a["concepts"][0]["features"]
+            o.extend(
+                [
+                    dict(
+                        legacy.block(
+                            "Band",
+                            "circle(8).extrude(4).edges().fillet(0.65).translate((0,0,-39))",
+                        )["shape"],
+                        part="Gauge",
+                        op="add",
+                    ),
+                    dict(
+                        legacy.block(
+                            "GripEdge", "circle(.86).extrude(2.8).translate((20,0,6.1))"
+                        )["shape"],
+                        part="Plate",
+                        op="add",
+                        repeat=28,
+                    ),
+                ]
+            )
+            q["art"] = json.dumps(a)
+        if name == "Clock":
+            a = json.loads(q["art"])
+            c = a["concepts"][0]
+            c["colors"].update(Hour="#c59142", Relay="#a67537", Dial="#d8b484")
+            # Open up both gear webs, preserving the pitch profile and centre bores.
+            for f in c["features"] + a["features"]:
+                if f["part"] in ("Hour", "Relay") and f.get("repeat") == 6:
+                    f["program"] = f["program"].replace("circle(6.7)", "circle(7.35)")
+                if f["part"] == "Long" and f["op"] == "add":
+                    f["program"] = f["program"].replace(",135)", ",127)")
             q["art"] = json.dumps(a)
     else:
         from new_briefs import unseen
@@ -207,7 +246,7 @@ def exercise(page, ui, initial, server, saved):
     loc("#fitView").select_option("0")
     loc("#fitHeat").check()
     expect(loc("#fitDelta")).to_be_visible()
-    loc(".page").screenshot(path=OUT / f"Fidelity-{key()}-overlay.png")
+    loc(".page").screenshot(path=OUT / f"Fidelity-{key()}-heatmap.png")
     page.keyboard.press("Escape")
     page.wait_for_timeout(800)
     loc(".page").screenshot(path=OUT / f"Fidelity-{key()}-studio.png")

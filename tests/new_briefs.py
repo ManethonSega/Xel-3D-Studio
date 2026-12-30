@@ -69,7 +69,7 @@ def unseen(s, name, submit, control):
         )
         op("Pod", "cut", "circle(13).extrude(35).translate((0,0,3))")
         op("Pod", "cut", "box(16.6,13,16).translate((0,0,39))")
-        op("Pod", "cut", "box(19,15,4).translate((0,0,46))")
+        op("Pod", "cut", "box(19,15,4.2).translate((0,0,46))")
         new("Insert", "box(16,12.4,10).translate((0,0,39))", brass)
         op("Insert", "add", "box(18.5,14.5,2).translate((0,0,44.9))")
         op(
@@ -111,7 +111,7 @@ def unseen(s, name, submit, control):
                 "add",
                 f"box(20,6,22).edges('|Y').fillet(4).translate((0,{y},17))",
             )
-        shaft = ".rotate((0,0,0),(1,0,0),90).translate((0,18,18))"
+        shaft = ".rotate((0,0,0),(1,0,0),90).translate((0,18,21))"
         bore = "circle(3.35).extrude(36)" + shaft
         op("Foot", "cut", bore)
         new("Pin", "circle(3).extrude(36)" + shaft, brass)
@@ -122,7 +122,7 @@ def unseen(s, name, submit, control):
                 frame="XY",
                 curve="bspline",
                 sections=[
-                    [0, 0, 10, 7, 8, 0],
+                    [0, 0, 14, 7, 8, 0],
                     [0, 0, 27, 8, 9, 0],
                     [0, 0, 62, 7, 6, 10],
                     [0, 0, 110, 5, 6, 15],
@@ -133,9 +133,9 @@ def unseen(s, name, submit, control):
         )
         op("Arm", "cut", bore)
         # Manufacture the saddle with the arm, so the pair rotates as one rigid solid.
-        op("Arm", "add", "box(52,26,10).edges().fillet(4).translate((0,0,148))")
+        op("Arm", "add", "box(39,26,10).edges().fillet(4).translate((0,0,148))")
         art["revolutes"] = [
-            dict(part="Arm", center=[0, 0, 18], axis=[0, 1, 0], degrees=89)
+            dict(part="Arm", center=[0, 0, 21], axis=[0, 1, 0], degrees=89)
         ]
         variables = [
             control("Span", 5, 8, ("Arm", ["sections", 2, 3])),
