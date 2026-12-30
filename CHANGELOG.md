@@ -2,6 +2,12 @@
 
 [Current guide](README.md) · [Earlier Windows runs](#verification) · [Earlier user guide](#start-or-continue-a-design) · [Roadmap](#product-roadmap)
 
+## 0.31.0
+
+- **Startup.** Opening the workspace starts a shared background check. Headless callers use `cad_setup` until ready. Use `poll: true` to read status without waiting and `retry: true` to request a new check after completion. Windows serializes installations. Repair stages replacement files before swapping directories. A disposable Windows test removes a CAD module and verifies its contents after restart.
+- **Production.** One project carries object IDs, positions, bed dimensions and OrcaSlicer plate assignments. The `printProject` field identifies the production file, SHA-256, bed, plate count and plates with breakaway geometry. Trial filenames and hashes describe intermediate slices. Reslicing reads back each plate and verifies the mesh, using the matching clean XML for comparison when fins are present. No printer commands are embedded.
+- **Visual design.** A bounded equation reader builds section lofts from named parameters. Measured and given parameters are fixed. Xel can refine a named inferred or design variable within its range. Each reference accepts up to eight horizontal or vertical scans. Crossing count and largest edge displacement contribute to selection and are checked again after assembly. Proportional fitting to a centered square removes global scale, so absolute dimensions require independent checks.
+
 ## Run 26
 
 **0.30.0 · Surface design and visual review**
