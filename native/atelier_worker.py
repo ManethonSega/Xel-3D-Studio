@@ -6,7 +6,7 @@ import sys
 from pathlib import Path
 import bpy
 import numpy as np
-from mathutils import Vector, Quaternion
+from mathutils import Vector, Quaternion, Matrix
 from mathutils.geometry import interpolate_bezier
 
 
@@ -121,7 +121,14 @@ def render(job):
     s.collection.objects.link(cam)
     s.camera = cam
     cam.location = eye * 10
-    q = (-eye).to_track_quat("-Z", "Y") @ Quaternion(
+    # Match the CAD camera, including both poles where a tracking quaternion
+    # can pick the opposite roll and flip the presentation upside down.
+    right = Vector((0, 0, 1)).cross(eye)
+    if right.length < 0.01:
+        right = Vector((1, 0, 0))
+    up = eye.cross(right).normalized()
+    basis = Matrix((up.cross(eye), up, eye)).transposed()
+    q = basis.to_quaternion() @ Quaternion(
         (0, 0, 1), -math.radians(job["roll"])
     )
     cam.rotation_euler = q.to_euler()

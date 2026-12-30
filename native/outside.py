@@ -164,13 +164,30 @@ class Study:
     def view(self, mesh, colors):
         corners = np.array(list(itertools.product(*self.bounds.T))).reshape(1, 8, 3)
         eye = self.plan.get("eye", [1.2, -1.7, 1])
-        return artwork.pose(
+        angle = self.plan.get("roll", 0)
+        require(
+            len(eye) == 3
+            and np.isfinite(eye).all()
+            and np.linalg.norm(eye) > 0
+            and abs(angle) <= 360,
+            "Check study camera and roll",
+        )
+        image = artwork.pose(
             mesh,
             {name: colors.get(name, "#328177") for name in mesh},
             eye,
             512,
             frame=corners,
         )[0]
+
+        if angle:
+            image = image.rotate(
+                angle,
+                resample=Image.Resampling.BICUBIC,
+                expand=True,
+                fillcolor="#f3f6f5",
+            ).resize((512, 512))
+        return image
 
     def check(self, parts, mesh, colors):
         live.emit("Comparing the saved pose with the locked exterior")

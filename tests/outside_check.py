@@ -220,7 +220,9 @@ def design(s, name):
     a = json.loads(q["art"])
     c = a["concepts"][0]
     o = c["features"]
-    plan = dict(intent=a["brief"], forms=[], minimum=0.48, eye=a["eye"])
+    plan = dict(
+        intent=a["brief"], forms=[], minimum=0.48, eye=a["eye"], roll=a.get("roll", 0)
+    )
 
     def bind(rows, i, label):
         f = mount(label, rows[i], c["colors"][rows[i]["part"]])
@@ -325,6 +327,15 @@ def start(s):
     elif name == "Driver":
         assert b["coupling"]["poses"] == 97 and b["coupling"]["blocked"]
     elif name == "Clock":
+        # The open sector above the hands must be clearer than the lower train.
+        import numpy as np
+        from PIL import Image
+
+        frame = np.asarray(
+            Image.open(OUT / f"Outside-{name}.png").convert("RGB"), float
+        )
+        silhouette = np.linalg.norm(frame - frame[0, 0], axis=2) > 45
+        assert silhouette[405:625, 400:600].sum() > silhouette[175:395, 400:600].sum()
         assert (
             b["coupling"]["poses"] == 1441 and b["motions"]["Long"]["degrees"] == 4320
         )
