@@ -2,7 +2,6 @@
 import base64
 import time
 from playwright.sync_api import expect
-from assembly_check import setup
 from cad_check import BRACKET
 from workflow import OUT, Server
 
@@ -51,8 +50,18 @@ def exercise(page, ui, initial, server, saved):
         loc("liveBuild").screenshot(path=OUT / ("Live-" + key + ".png"))
 
     try:
-        setup(peer)
-        assert quiet("live_build", action="start", workspace=ws)["busy"]
+        # Playwright dispatches the iframe's heartbeat on this same thread.
+        # Let the real view keep polling during a long first installation.
+        until=time.monotonic()+600
+        while True:
+            engines=quiet("cad_setup",poll=True)
+            assert not engines.get("failure"),engines
+            if engines["ready"]:
+                break
+            assert time.monotonic()<until,engines
+            page.wait_for_timeout(500)
+        response=quiet("live_build",action="start",workspace=ws)
+        assert response.get("busy") and response["run"]==job,response
         other = quiet("workspace_event", action="connect")["workspace"]
         assert "run" not in quiet("workspace_event", action="receive", workspace=other)
         loc("livePause").click()
