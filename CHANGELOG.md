@@ -2,6 +2,70 @@
 
 [Current guide](README.md) · [Earlier Windows runs](#verification) · [Earlier user guide](#start-or-continue-a-design) · [Roadmap](#product-roadmap)
 
+## Run 26
+
+**0.30.0 · Surface design and visual review**
+
+[Windows jobs](https://github.com/ManethonSega/Xel-3D-Studio/actions/runs/52774751505) · [Code under test](https://github.com/ManethonSega/Xel-3D-Studio/commit/4038b38f030580a5270fff6b9cfa808f7f842825) · [Input briefs and assertions](tests/direction_check.py) · [Results and screenshots](README.md#eight-windows-trials)
+
+### What the twenty requirements cover
+
+| # | Capability | How to check it and where it stops |
+| --- | --- | --- |
+| 1 | GPT design direction | ChatGPT describes the intended character, dimensions and constraints in the current conversation. No external model call, key or paid AI extension. |
+| 2 | Different constructions | Supply named replacement surfaces. Inspect the gallery before fitting. Xel rejects identical projected masks. A small change can still look too similar. |
+| 3 | Multiple references | Lock one to four supplied images, view directions, rolls and thresholds. The tests use two per design. |
+| 4 | Feature extraction | GPT names cues. Xel records image extents and enclosed empty area and traces a selected foreground band across explicit height stations. Depth, scale and hidden features still require input. |
+| 5 | Subdivision | Refine a regular section cage up to twice. Open ends stay fixed along the length. The bent frame refines only around each ring. Arbitrary mesh topology is unsupported. |
+| 6 | Curves and surfaces | Cubic Bézier chains and natural cubic interpolation feed Open CASCADE lofts with periodic section splines or ellipse sections. |
+| 7 | Bent sweeps | Transport cross-sections along a changing spine with an initial transverse direction and per-station twist. Check the cable guide. |
+| 8 | Continuity | Check tangent joins on chained Béziers and request C1 or C2 loft interpolation. Inspect highlights and seams. No numerical certification of curvature across arbitrary joined faces. |
+| 9 | Branching forms | Build independent Blender implicit branches with local blends, then join the resulting solids. Disconnected branches fail. Intersections between branches may leave seams. |
+| 10 | Variable walls | Subtract an inner loft with radial reductions at each control. Reject collapsed profiles and volume discrepancies. Check sloped surfaces separately for true minimum thickness. |
+| 11 | Detail | Add radial relief, ribbed profiles, custom section ridges and precise cuts. Check the actual feature against the drawing. |
+| 12 | Hybrid solids | Combine curved exteriors and analytic seats, holes or joints. Reopen STEP and verify component volumes. |
+| 13 | Multiple view comparison | Compare each reference with a projection of the fitted parts. Use the existing three aligned views separately to check absolute fit. |
+| 14 | Feature comparison | Test local mismatch in up to four regions per view. GPT checks features invisible to an outline test, including surface treatment and color. |
+| 15 | GPT critique | Inspect the actual render and comparison. Record scores and cue explanations in a new revision with assembly action `judge`. |
+| 16 | Automatic revisions | Evaluate up to five exterior changes per study. Tune a section control from the best candidate so far using signed, shrinking steps. Full redesigns after fitting require another chat-directed study. |
+| 17 | Alternative selection | Rank the viable studies or choose an explicit index with a documented reason. The winch illustrates why the highest outline rank can be wrong. |
+| 18 | Mechanical packaging | Reuse the chosen exterior with reserved spaces and bound tools, or use a dimensional guide around an existing mechanism. Failed layouts can retry numeric dimensions. |
+| 19 | Revalidation | Repeat CAD, fit, applicable motion and print checks. For load-sensitive briefs, require a fresh structural study tied to the same project, revision and STEP. Linear screening cannot certify printed strength. |
+| 20 | Workspace | Open Visual review in Design. Inspect alternatives, regional comparisons and cue results in the same workspace. Saved manufacturing archives retain the images and report. |
+
+### How to read the measurements
+
+For each camera, Xel centres and scales the reference and the projected CAD independently inside a 180 × 180 square. Overlap is foreground intersection divided by union. This comparison can hide scale or translation errors. The exterior checks retain their common physical frame. The older 72 pixel comparison is retained for comparisons with Run 25. Report both where they differ. Raising a score by changing a camera is possible, so a change in score alone cannot prove better shape.
+
+The ranking averages overlap minus one quarter of the worst regional mismatch per view. The selected candidate must still meet every threshold on the assembled geometry. The qualitative score weights silhouette and proportion at 15% each, surface continuity and identity at 20% each, negative space and detail at 10% each, material and coherence at 5% each. A score of 85/100 is necessary. A failed essential cue, missing required load study, failed view or failed engineering check prevents acceptance.
+
+**Review** means all configured image checks passed and a critique is pending. **Rebuild** means one or more checks failed. **Accepted** requires an explicit review of the current render. The automated test uses an isolated control object to verify rejection, stale inputs, acceptance and unchanged geometry. Product trials never receive scripted approval.
+
+The eight briefs contain dimensions, reference assets, construction alternatives and functional constraints. The geometry and comparison engines have no switches for these products. Existing mechanical generators remain in use. The eighth brief was introduced after freezing the engine for this run. This was an internal holdout, with the developer choosing both the challenge and its acceptance criteria.
+
+
+
+### Review of the eight Windows renders
+
+This is a qualitative assessment by ChatGPT after inspecting the rendered outputs. The automated jobs leave the products in their measured states. No score was inserted by a test fixture. Numbers in order are silhouette, proportions, continuity, identity, negative space, detail, material and coherence. Each is out of 10. The second column uses the earlier comparison method on both releases.
+
+| Product | Earlier metric, Run 25 → 26 | Eight scores | /100 | Cue assessment | Evidence and limitations |
+| --- | --- | --- | --- | --- | --- |
+| Ember lamp | 79.3% → 87.8% | 9 / 8 / 8 / 8 / 9 / 4 / 5 / 8 | 77 | Missing surface relief | The removable shade seats over the LED recess. Xel sampled 288 light rays. The offset tips and open centre read clearly. The right leaf is broad and smooth. The fine vein and translucent edges in the drawing are missing. |
+| Coast 130 | 75.5% → 75.5% | 6 / 5 / 4 / 5 / 6 / 5 / 5 / 4 | 50 | Broken roof line | Xel checked 1,080 coupled poses, 864 wheel samples and six connections. Four wheels and the open cabin are visible. A high boxy frame, exposed steering opening, pierced canopy and flat deck interrupt the rounded body. The chosen roof is unchanged from Run 25. |
+| Prism iris jar | 88.0% → 90.2% | 8 / 7 / 7 / 5 / 5 / 5 / 7 / 6 | 63 | Hidden leaves and raised lid | Xel checked 121 aperture positions and 145 screw withdrawal samples. The bowl carries the faceted treatment, but a stepped cover hides the iris blades and rises above the rim. Aperture travel alone cannot establish full access to the mouth. |
+| Ratchet driver | 77.7% → 87.7% | 8 / 8 / 6 / 7 / 7 / 4 / 6 / 6 | 67 | Grip and collar need detail | The reversing mechanism completed 97 poses and a blocking check. The grip is faceted and the slider is visible. The plain collar, flat handle panels and tiny orange tab lack the depth and texture of the drawing. |
+| Open clock | 50.6% → 51.2% | 6 / 5 / 5 / 6 / 4 / 6 / 5 / 5 | 53.5 | Dial and frame need revision | The gear train completed 1,441 poses. Both hands are visible. The centre bar crosses the open dial. The feet read as heavy angular blocks and the lower arch is shallow. The side diagram also misses the actual depth. |
+| Self-centering vise | New diagrams | 9 / 9 / 8 / 9 / 9 / 8 / 8 / 9 | 86.5 | All three cues visible | Xel checked 113 openings, opposed travel and radial clearance. Both cheeks are clear, the central slot is open and the orange handwheel is reachable. The squared cheeks meet the simple diagram. The exposed ends still look unfinished. |
+| Planetary winch | New diagrams | 8 / 8 / 8 / 9 / 8 / 8 / 8 / 8 | 82 | Cues visible, refine supports | Both ratios and reverse blocking were checked. Bench demonstrator only. The open gears, raised crank and circular base are legible. The thin posts and deep opening below the gear train explain the weaker side match. |
+| Cable guide | New diagrams | 9 / 9 / 9 / 9 / 9 / 8 / 8 / 9 | 88.5 | All three cues visible | The bore cleared eleven spherical gauges and two reserved volumes. The broad foot blends into a smooth quarter turn. The outlet is clear. Slight banding around the foot is visible in the render. |
+
+The five artworks come from the earlier test set. Supplemental diagrams are schematic elevations created for these trials. Both views for the vise, winch and cable guide are engineering sketches. Their scores are easier to satisfy than a match to shaded artwork. The primary drawings for the first five products retain the original targets. The driver also changes camera roll, which contributes to the measured gain.
+
+The first winch study favored a shallow drum. Its fitted side view overlapped only 54.3% of the planned envelope against the 60% minimum. The client explicitly selected the deeper drum on the next study. The lamp required a change to the lower attachment after an Open CASCADE intersection returned zero retained volume. The revised attachment stays upright at the seat before twisting. The lighting check now handles dense meshes in batches and counts each ray at most once.
+
+The original seven cases reuse existing functional briefs, including the vise and transmission solvers. The new cable guide uses a transported skin, variable walls, two reserved boxes and eleven spherical clearance gauges along the path. Those samples cannot prove the passage of a rigid plug or a given cable's minimum bend radius.
+
 ## Run 25
 
 **0.29.0 · Outside-in product design**
