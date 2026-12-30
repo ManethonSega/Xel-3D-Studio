@@ -22,7 +22,7 @@ var activeLive *os.Root
 //go:embed live.py
 var livePython []byte
 var liveActions = map[string]string{
-	"assembly": " build test prepare correct ", "cad_part": " build preview inspect correct ",
+	"assembly": " study build test prepare correct ", "cad_part": " build preview inspect correct ",
 	"structural": " solve ", "improve": " search apply ", "design_model": " create edit restore ",
 }
 

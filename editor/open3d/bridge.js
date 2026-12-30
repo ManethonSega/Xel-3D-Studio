@@ -221,6 +221,7 @@ export async function openStudio(m, parts, split, mode, api) {
         previews.set(c.image, 'data:image/png;base64,' + encode(await read(c.image)));
     }
   }
+  if (!play && m.mechanism?.outside?.image) await loadImages({concepts:[m.mechanism.outside]});
   if (!play && m.mechanism?.render?.image) await loadImages({concepts:[m.mechanism.render]});
   if (!play) await loadImages(m.mechanism?.artwork);
   const host = {

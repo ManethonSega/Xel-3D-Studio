@@ -437,6 +437,9 @@ def generate(q, auto, ctx=None):
             report = vise.verify(parts, spacer, q, trace, tri)
         for k in ["GaugeA", "GaugeB"]:
             output[k] = printable(k, mesh_of(spacer), True)
+    import outside
+    if outside.active:
+        report["outside"] = outside.active.check(parts, tri, report.get("colors", {}))
     for k, sample in samples.items():
         require(k not in parts, "Coupon name in use")
         output[k] = printable(k, mesh_of(sample), False)
@@ -552,7 +555,15 @@ if __name__ == "__main__":
     try:
         job = json.load(sys.stdin)
         render = job["spec"].pop("studioRender", False)
-        result = run(job["spec"], job["correct"])
+        spec = job["spec"]
+        if "outside" in spec:
+            import outside
+            result = outside.study(spec)
+        elif "envelope" in spec:
+            import outside
+            result = outside.fit(spec,job["correct"],run)
+        else:
+            result = run(spec,job["correct"])
         if render and result.get("passed") and "stepHash" in result:
             import atelier
             result = atelier.finish(result)

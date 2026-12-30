@@ -3,11 +3,25 @@ name: xel-creative
 description: Lead industrial design, styling and visual refinement of printable products in Xel 3D Studio. Generate different constructions, inspect real CAD images, compare finalists and recheck function.
 ---
 
-# Run 24 | Product design
+# Run 25 | Product design
 
 Use xel-plate for the single live workspace, setup, protected engineering, local files and export. Start the workspace at the first request. Reuse its token. Use a fresh live_build run for each operation and poll status until finished. Keep the final revision there.
 
-## Design the outside and inside together
+## Outside-in workflow for new product designs
+
+1. Keep the required function, scale, moving clearances, access, silhouette and negative space explicit. Use the user's reference or in-chat image tools when available within the current subscription. Never require a separate AI service or key. Explore distinct exteriors before choosing internal parts. Existing revisions and requests for a mechanical check alone can continue directly.
+2. Call assembly with action study, studioRender true, optional reference asset ID and outside as a JSON string. Each study is a fresh, unsaved candidate. Do not send project, kind or mechanics. Define intent, bounds [xmin,ymin,zmin,xmax,ymax,zmax] in mm, minimum (0.25 to 1, weakest required view overlap), optional eye vector, empty (up to 12 clearance boxes in the same frame), and 1 to 18 forms. Each form needs a unique name, optional color and shape (one independent CAD program, petal, field or flute with literal dimensions). For a real shell also set part and op (new or add) and retain (minimum fraction of solid volume retained, default 0.25). Use unbound forms as silhouette guides. Set meaningful thresholds before seeing results. Specify options only for permitted internal adjustments, up to three dictionaries of up to four existing numeric inputs. Never relax required function to obtain a pass.
+3. Examine both returned images against the intended design. Reject unsuitable studies. When the brief leaves a meaningful choice, show alternatives. Record the chosen envelope ID and explain the choice. Never claim user approval without it.
+4. Call assembly correct with envelope, decision (10 to 360 characters describing the selected design and how the internals fit), same reference if supplied, studioRender true and the actual engineering inputs. Use only one selected art concept per fit. Mount each bound form once in order using exactly {"useOutside":"name","part":"part","op":"new"} or the declared add operation. Cut seats and channels after mounting. Use zones for protected parts. Keep creative batches and rebuilds separate from locked fits. For a revision use project and base, leaving the envelope unchanged.
+5. Inspect the returned rejection reasons and changed parameters. Check travel, loads, wall thickness and printing separately. The three fixed projections and reserved boxes apply to the saved pose. Compare the actual studio render with the original reference. Report missing cues and keep visual failures in review even when the fit passes. If the exterior itself must change, issue a separate study and explain the tradeoff. Never silently widen a limit.
+
+Example study input for a pierced housing
+
+    {"intent":"Rounded shell with vertical access","bounds":[-11,-9,-1,11,9,13],"minimum":0.8,"empty":[[-2,-2,1,2,2,11]],"forms":[{"name":"Skin","part":"Body","op":"new","retain":0.7,"shape":{"program":"part = cq.Workplane('XY').box(20,16,12).edges('|Z').fillet(3).translate((0,0,6))"}}]}
+
+Mount Skin, then subtract a radius 3.2 mm through cylinder. Inspect clearance in the measured result.
+
+## Surface tools and review
 
 For organic products, establish the silhouette, negative space, proportions, surfaces and intended contacts first. Use a user reference or an available in-chat concept image when appropriate. Keep the approved view unchanged for comparison. Reserve exact fits, motion envelopes, walls, access and print orientation in the mechanical model. Design around those volumes. Never use a concept drawing as evidence of the finished part.
 

@@ -1092,6 +1092,7 @@ export function studio(document, data, host) {
   }
   const dropHeight = () => Math.min(25, span * 0.12),
     pushSpeed = () => Math.min(0.35, Math.sqrt(span * 0.0008));
+  const exterior = r.mechanism?.outside;
   const still = r.mechanism?.render;
   const art = r.mechanism?.artwork;
   const chosen = art?.concepts[art.chosen-1];
@@ -1221,6 +1222,20 @@ export function studio(document, data, host) {
       if (still && host.previews.get(still.image)) body=sub('Studio render',
         `<button class="artImage" data-act="studioImage" aria-label="Enlarge studio render"><img alt="Checked assembly" src="${host.previews.get(still.image)}"></button>
         <p class="muted">Blender Cycles · ${still.parts} parts · Click to enlarge</p>`)+body;
+    }
+    if (tab==='design' && exterior && host.previews.get(exterior.image)) {
+      const match = Object.entries(exterior.views).map(([v,n])=>esc(v)+' '+(n*100).toFixed(1)+'%').join(' · ');
+      body=sub('Exterior fit',`<div class="xelReview">
+        <div class="reviewBadge">Locked exterior · Fit checked</div>
+        <p>${esc(exterior.intent)}</p>
+        <button class="artImage" data-act="outsideImage" aria-label="Compare locked exterior"><img alt="Exterior study, fitted parts and aligned silhouettes" src="${host.previews.get(exterior.image)}"></button>
+        <p>${match}</p>
+        <details><summary>Layout and clearances</summary>
+          <p>${esc(exterior.decision)}</p>
+          <p>Minimum margin by axis (mm) · ${exterior.margins.map(x=>x.toFixed(2)).join(' / ')}</p>
+          <p>${exterior.spaces} reserved spaces · ${exterior.rejected.length} rejected layouts</p>
+          ${exterior.rejected.map(t=>warn(t.reason)).join('')}
+        </details></div>`)+body;
     }
     if (tab === 'try') {
       const choices = [
@@ -1907,6 +1922,9 @@ export function studio(document, data, host) {
         }
         return revise(art.chosen,{breakaway:settings});
       }
+      case 'outsideImage':
+        dialog('Exterior fit',`<div class="reviewSheet"><img src="${host.previews.get(exterior.image)}" alt="Aligned exterior comparison"><p>${esc(exterior.intent)}</p><p>Each pair uses the same scale and position. Minimum overlap ${Math.round(exterior.minimum*100)}% per view. Fit checks apply to the saved pose.</p></div>`);
+        break;
       case 'studioImage':
         dialog('Studio render',`<div class="reviewSheet"><img src="${host.previews.get(still.image)}" alt="Rendered assembly"><p>Blender ${esc(still.version)} · ${still.triangles.toLocaleString()} triangles · STEP ${esc(still.step.slice(0,12))}</p></div>`);
         break;
@@ -2172,7 +2190,7 @@ export function studio(document, data, host) {
   renderTools();
   renderPanel();
   resize();
-  if (art || still) changeTab('design');
+  if (art || still || exterior) changeTab('design');
   else if (r.studies.length) changeTab('try');
   else if (coupled) changeTab('try');
   else if (r.mechanism?.fabrication) {trial='drive'; changeTab('try');}

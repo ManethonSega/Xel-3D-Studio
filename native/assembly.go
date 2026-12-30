@@ -13,7 +13,7 @@ import (
 	"time"
 )
 
-//go:embed atelier.py atelier_worker.py fidelity.py fins.py creative.py artwork.py assembly.py spatial.py camdrive.py bevel.py architect.py motion.py synthesis.py cad.py connectors.py mechanics.py vise.py manufacture.py car.py dfam.py transmission.py gears.py linkage.py iris.py
+//go:embed outside.py atelier.py atelier_worker.py fidelity.py fins.py creative.py artwork.py assembly.py spatial.py camdrive.py bevel.py architect.py motion.py synthesis.py cad.py connectors.py mechanics.py vise.py manufacture.py car.py dfam.py transmission.py gears.py linkage.py iris.py
 var assemblyFiles embed.FS
 
 func assemblySchema() M {
@@ -45,8 +45,11 @@ func assemblySchema() M {
 			"nozzle": num, "layer": num, "modulus": num, "limit": num, "strain": num,
 			"shear": num, "pull": num, "torque": num, "coupon": M{"type": "boolean"},
 			"sites": M{"type": "array", "minItems": 1, "maxItems": 8, "items": site}}},
-		"action":       M{"type": "string", "enum": []string{"build", "correct", "test", "prepare", "status", "open", "review"}},
+		"action":       M{"type": "string", "enum": []string{"build", "correct", "test", "prepare", "status", "open", "review", "study"}},
 		"kind":         M{"type": "string", "enum": []string{"vise", "custom", "car", "transmission", "iris", "invent", "form"}},
+		"outside":      M{"type": "string", "maxLength": 32768, "description": "Exterior study JSON. Supply only to action study before designing mechanics."},
+		"envelope":     M{"type": "string", "description": "Locked exterior asset from study. Supply with decision."},
+		"decision":     M{"type": "string", "maxLength": 360, "description": "Explain chosen exterior and intended mechanical layout."},
 		"studioRender": M{"type": "boolean", "description": "Local Blender studio image of checked geometry. Required for petal or field features. Downloads verified portable Blender on first use."},
 		"appraisal":    M{"type": "string", "maxLength": 8192, "description": "Render-bound creative critique and bounded revision JSON"},
 		"art":          M{"type": "string", "maxLength": 65536, "description": "Run 23 JSON design brief, fidelity requires an attached reference and feature list. Optional breakaway support profile, optional creative study settings, with features, protected regions, visual targets, concepts and material palettes."}, "pick": M{"type": "integer", "minimum": 0, "maximum": 4}, "reference": str,
@@ -90,10 +93,10 @@ func assemblyCall(args M) (M, error) {
 		if e != nil {
 			return nil, e
 		}
-		if m.Mechanism["artwork"] == nil && m.Mechanism["render"] == nil {
+		if m.Mechanism["outside"] == nil && m.Mechanism["artwork"] == nil && m.Mechanism["render"] == nil {
 			return nil, invalid
 		}
-		return designImages(r, cadResult(M{"project": m.Project, "revision": n, "render": m.Mechanism["render"], "artwork": m.Mechanism["artwork"]}), m.Mechanism)
+		return designImages(r, cadResult(M{"project": m.Project, "revision": n, "outside": m.Mechanism["outside"], "render": m.Mechanism["render"], "artwork": m.Mechanism["artwork"]}), m.Mechanism)
 	}
 	if action == "open" {
 		if len(args) != 2 {
@@ -106,7 +109,7 @@ func assemblyCall(args M) (M, error) {
 			return nil, invalid
 		}
 	} else {
-		if action != "build" && action != "correct" && action != "test" && action != "prepare" {
+		if action != "study" && action != "build" && action != "correct" && action != "test" && action != "prepare" {
 			return nil, invalid
 		}
 		if pendingAssembly != nil {
@@ -251,6 +254,26 @@ func assembleVariant(args M, trial *variant) (M, error) {
 	} else if args["base"] != nil {
 		return nil, invalid
 	}
+	if action == "study" {
+		for k := range args {
+			if k != "action" && k != "outside" && k != "reference" && k != "studioRender" {
+				return nil, invalid
+			}
+		}
+		if n := len(arg(args, "outside")); n == 0 || n > 32768 {
+			return nil, invalid
+		}
+		spec = M{"kind": "form"}
+	} else if args["outside"] != nil {
+		return nil, invalid
+	}
+	if spec["envelope"] != nil {
+		for _, k := range []string{"envelope", "decision", "reference"} {
+			if v, ok := args[k]; ok && v != spec[k] {
+				return nil, errors.New("Exterior is locked. Start a new study to change it")
+			}
+		}
+	}
 	allowed := assemblySchema()
 	for k, v := range args {
 		if allowed[k] == nil || k == "job" {
@@ -272,6 +295,26 @@ func assembleVariant(args M, trial *variant) (M, error) {
 		return nil, e
 	}
 	defer os.RemoveAll(dir)
+	if spec["envelope"] != nil || spec["decision"] != nil {
+		b, err := readAsset(r, arg(spec, "envelope"))
+		if err != nil || len(b) > 65536 || len(arg(spec, "decision")) < 10 || len(arg(spec, "decision")) > 360 {
+			return nil, invalid
+		}
+		if err = os.WriteFile(filepath.Join(dir, "Envelope.json"), b, 0600); err != nil {
+			return nil, err
+		}
+	}
+	if action == "study" || spec["envelope"] != nil {
+		if id := arg(spec, "reference"); id != "" {
+			b, err := readAsset(r, id)
+			if err != nil {
+				return nil, err
+			}
+			if err = os.WriteFile(filepath.Join(dir, "reference.png"), b, 0600); err != nil {
+				return nil, err
+			}
+		}
+	}
 	gallery, _ := source.Mechanism["artwork"].(M)
 	studio, _ := gallery["studio"].(M)
 	if prior, ok := gallery["fidelity"].(M); ok {
@@ -546,6 +589,33 @@ func assembleVariant(args M, trial *variant) (M, error) {
 	if json.Unmarshal(lines[len(lines)-1], &report) != nil {
 		return nil, errors.New("Missing assembly result")
 	}
+	saveFile := func(file, id string) error {
+		b, err := os.ReadFile(filepath.Join(dir, file))
+		if err != nil || digest(b) != id {
+			return invalid
+		}
+		_, err = assetCall(M{"blob": base64.StdEncoding.EncodeToString(b)})
+		return err
+	}
+	if action == "study" {
+		if report["passed"] != true {
+			return cadResult(report), nil
+		}
+		for file, k := range map[string]string{"Study.png": "study", "Concept.png": "concept", "Envelope.json": "envelope"} {
+			if err := saveFile(file, arg(report, k)); err != nil {
+				return nil, err
+			}
+		}
+		return designImages(r, cadResult(report), report)
+	}
+	if fit, ok := report["outside"].(M); ok {
+		if fit["step"] != report["stepHash"] || fit["envelope"] != spec["envelope"] {
+			return nil, invalid
+		}
+		if err := saveFile("Fit.png", arg(fit, "image")); err != nil {
+			return nil, err
+		}
+	}
 	if render, ok := report["render"].(M); ok {
 		b, err := os.ReadFile(filepath.Join(dir, "Studio.png"))
 		if err != nil || digest(b) != arg(render, "image") || arg(render, "step") != arg(report, "stepHash") {
@@ -636,6 +706,16 @@ func assembleVariant(args M, trial *variant) (M, error) {
 }
 
 func designImages(r *os.Root, result, report M) (M, error) {
+	fit, _ := report["outside"].(M)
+	for _, id := range []string{arg(report, "concept"), arg(report, "study"), arg(fit, "image")} {
+		if id != "" {
+			b, e := readAsset(r, id)
+			if e != nil {
+				return nil, e
+			}
+			result["content"] = append(result["content"].([]M), M{"type": "image", "mimeType": "image/png", "data": base64.StdEncoding.EncodeToString(b)})
+		}
+	}
 	if render, ok := report["render"].(M); ok {
 		b, e := readAsset(r, arg(render, "image"))
 		if e != nil {

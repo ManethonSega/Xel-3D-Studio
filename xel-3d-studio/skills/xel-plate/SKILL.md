@@ -5,7 +5,7 @@ description: Design creative products, concept art, organic forms, textures, mat
 
 ## Organic surfaces and presentation
 
-Follow xel-creative for outside-in design. Pass studioRender:true on assembly requests for Blender petal sections, signed-distance field blends or a Cycles image of checked parts. Review that image and the CAD views before presenting designs. Keep functional cuts and interfaces in solid CAD. The first use retrieves a verified 398 MB Blender archive, with no paid API or separate viewer.
+For new products follow xel-creative. First call assembly study with an outside brief, inspect both images and then pass the chosen envelope and decision to assembly correct. Keep the same workspace. Treat fit, visual approval and physical testing separately. Pass studioRender:true on assembly requests for Blender petal sections, signed-distance field blends or a Cycles image of checked parts. Review that image and the CAD views before presenting designs. Keep functional cuts and interfaces in solid CAD. The first use retrieves a verified 398 MB Blender archive, with no paid API or separate viewer.
 
 ## Saving a file on Windows
 

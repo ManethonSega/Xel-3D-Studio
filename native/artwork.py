@@ -59,6 +59,10 @@ def thread(op, p):
 
 
 def form(op, p):
+    if "useOutside" in op:
+        import outside
+        require(outside.active is not None, "Select a study before mounting")
+        return outside.active.use(op)
     if op.get("type") in ("petal", "field"):
         import atelier
         return atelier.organic(op, p)
@@ -261,7 +265,7 @@ def validate_parts(parts, report, art, style, kind):
     return params
 
 
-def pose(mesh, colors, eye, size):
+def pose(mesh, colors, eye, size, frame=None):
     """Orthographic triangle rasterizer. Depth test every covered pixel."""
     n = size * 2
     v = np.asarray(eye, dtype=float)
@@ -275,7 +279,8 @@ def pose(mesh, colors, eye, size):
     tint = np.concatenate(
         [np.broadcast_to(rgb(colors[k]), (len(t), 3)) for k, t in mesh.items()]
     )
-    lo, hi = tris.min((0, 1)), tris.max((0, 1))
+    framing = tris if frame is None else frame @ basis
+    lo, hi = framing.min((0, 1)), framing.max((0, 1))
     tris = (tris - (lo + hi) / 2) * (0.86 * n / max((hi - lo)[:2])) + n / 2
     cross = np.cross(tris[:, 1] - tris[:, 0], tris[:, 2] - tris[:, 0])
     mask = cross[:, 2] < -1e-9
