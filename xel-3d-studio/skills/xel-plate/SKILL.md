@@ -3,9 +3,13 @@ name: xel-plate
 description: Design creative products, concept art, organic forms, textures, materials, bevel gears, cams and spatial linkages. Design snap fits, removable hinges, keyed hubs and torque connections. Create and edit 3D models in Xel 3D Studio inside ChatGPT Desktop on Windows. Use for planetary gears, transmissions, winches, mechanical irises, ring-driven apertures, DfAM, support reduction, support-free geometry, teardrop and diamond bores, slicing, elephant foot, automatic reinforcement, design improvement, print feedback, structural stress, deformation, buckling, print-in-place cars, self-centering vises, constrained mechanical assemblies, motion and fit tests, Xel 3D Studio, timeline replay, pinned 3D notes, sketch cuts, functional parts with ParCAD and CadQuery, STEP inspection and correction, visual critique, profiles, sketches, photos, CAD and mesh imports, protection marks, revisions, STL, plate arrangement, 3MF, reprints and calibration plates with STEP export.
 ---
 
+## Product design and visual review
+
+For new product briefs follow xel-creative and use the direction object inside assembly study with multiple consistent views. Compare genuinely different constructions, inspect the chosen envelope and fit with assembly correct. Inspect the returned CAD and compare the actual render with each defining feature. For direction studies call assembly judge with project, base and judgment, never appraisal. Distinguish mechanical validity, visual acceptance and physical print evidence. Preserve previous revisions and the single workspace. No paid model calls or separate viewer.
+
 ## Organic surfaces and presentation
 
-For new products follow xel-creative. First call assembly study with an outside brief, inspect both images and then pass the chosen envelope and decision to assembly correct. Keep the same workspace. Treat fit, visual approval and physical testing separately. Pass studioRender:true on assembly requests for Blender petal sections, signed-distance field blends or a Cycles image of checked parts. Review that image and the CAD views before presenting designs. Keep functional cuts and interfaces in solid CAD. The first use retrieves a verified 398 MB Blender archive, with no paid API or separate viewer.
+For new products follow xel-creative. First call assembly study with an outside brief, inspect all images and then pass the chosen envelope and decision to assembly correct. Keep the same workspace. Treat fit, visual approval and physical testing separately. Pass studioRender:true on assembly requests for Blender petal sections, signed-distance field blends or a Cycles image of checked parts. Review that image and the CAD views before presenting designs. Keep functional cuts and interfaces in solid CAD. The first use retrieves a verified 398 MB Blender archive, with no paid API or separate viewer.
 
 ## Saving a file on Windows
 

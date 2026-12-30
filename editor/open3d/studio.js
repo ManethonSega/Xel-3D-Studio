@@ -1093,6 +1093,7 @@ export function studio(document, data, host) {
   const dropHeight = () => Math.min(25, span * 0.12),
     pushSpeed = () => Math.min(0.35, Math.sqrt(span * 0.0008));
   const exterior = r.mechanism?.outside;
+  const visual = exterior?.direction;
   const still = r.mechanism?.render;
   const art = r.mechanism?.artwork;
   const chosen = art?.concepts[art.chosen-1];
@@ -1236,6 +1237,19 @@ export function studio(document, data, host) {
           <p>${exterior.spaces} reserved spaces · ${exterior.rejected.length} rejected layouts</p>
           ${exterior.rejected.map(t=>warn(t.reason)).join('')}
         </details></div>`)+body;
+    }
+    if (tab==='design' && visual && host.previews.get(visual.visual)) {
+      const selection=visual.selection, rating=visual.critique;
+      body=sub('Visual review',`<div class="xelReview">
+        <div class="reviewBadge">${esc(visual.state)} · ${rating ? rating.score+' / 100' : 'Awaiting critique'}</div>
+        <p>${esc(exterior.intent)}</p>
+        <button class="artImage" data-act="matchViews" aria-label="Inspect reference differences"><img alt="Reference, CAD and regional differences" src="${host.previews.get(visual.visual)}"></button>
+        ${visual.views.map((v,i)=>`<p><b>View ${i+1}</b> · ${(v.overlap*100).toFixed(1)}% of ${(v.minimum*100).toFixed(0)}% target · ${v.passed?'Met':'Revise'}</p>`).join('')}
+        <div class="artTools">${btn('matchViews','','Compare views')}${btn('viewConcepts','','Alternatives')}</div>
+        <details><summary>Feature checks · ${visual.cues.length}</summary>
+        ${visual.cues.map((s,i)=>`<p><b>${esc(s)}</b><br>${rating?esc((rating.checks[i].match?'Met · ':'Revise · ')+rating.checks[i].why):'Pending'}</p>`).join('')}
+        ${visual.views.flatMap((v,i)=>v.regions.map(r=>`<p>View ${i+1} · ${esc(r.name)} · ${Math.round(100*r.error)}% mismatch</p>`)).join('')}
+        </details><p>Selected ${selection.index} of ${selection.cards.length} · ${selection.manual?'By request':'By outline'}</p></div>`)+body;
     }
     if (tab === 'try') {
       const choices = [
@@ -1922,6 +1936,12 @@ export function studio(document, data, host) {
         }
         return revise(art.chosen,{breakaway:settings});
       }
+      case 'matchViews':
+        dialog('Compare views',`<div class="reviewSheet"><img src="${host.previews.get(visual.visual)}" alt="View comparison"><p>Teal shows overlap, orange shows missing areas and blue shows extra material. Percentages beside numbered regions measure mismatched pixels.</p></div>`);
+        break;
+      case 'viewConcepts':
+        dialog('Exterior alternatives',`<div class="reviewSheet"><img alt="Compared designs" src="${host.previews.get(visual.selection.choices)}"><p>Green marks the chosen construction. Rank reflects silhouette and regional error. Ask in chat to fit another option as a new study.</p>${visual.selection.cards.map((v,i)=>v.error?warn((i+1)+' · '+v.error):'').join('')}</div>`);
+        break;
       case 'outsideImage':
         dialog('Exterior fit',`<div class="reviewSheet"><img src="${host.previews.get(exterior.image)}" alt="Aligned exterior comparison"><p>${esc(exterior.intent)}</p><p>Each pair uses the same scale and position. Minimum overlap ${Math.round(exterior.minimum*100)}% per view. Fit checks apply to the saved pose.</p></div>`);
         break;

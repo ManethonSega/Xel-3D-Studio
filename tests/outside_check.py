@@ -43,7 +43,7 @@ def choose(s, plan, ref=None):
     return m["envelope"]
 
 
-def design(s, name):
+def design(s, name, choose=choose):
     if name == "Vise":
         plan = dict(
             intent="Low rectangular rail with twin raised cheeks, an open centre and an end wheel.",
@@ -281,12 +281,16 @@ def start(s):
     if name == "Driver":
         challenge(s)
     q = design(s, name)
+    return check(s, name, q, "Outside")
+
+
+def check(s, name, q, prefix):
     first = invoke(s, action="correct", studioRender=True, **q)
     m = first["structuredContent"]
     assert m.get("saved") and m["passed"], str(m)[:650]
     b = m["mechanism"]
     fit = b["outside"]
-    print("FIT", name, fit, flush=True)
+    print("FIT", name, fit["views"], flush=True)
     assert fit["step"] == b["render"]["step"] == m["asset"]
     assert fit["envelope"] == q["envelope"] and len(fit["views"]) == 3
     assert min(fit["views"].values()) >= fit["minimum"]
@@ -295,7 +299,7 @@ def start(s):
     else:
         assert fit["retained"] and not b["accepted"]
     files(s, m)
-    path = OUT / f"Outside-{name}.zip"
+    path = OUT / f"{prefix}-{name}.zip"
     path.write_bytes(b"".join(asset(s, k) for k in b["archive"]))
     with zipfile.ZipFile(path) as z:
         assert json.loads(z.read("Report.json"))["outside"] == fit
@@ -305,10 +309,10 @@ def start(s):
             ("Fit.png", "image"),
         ]:
             assert hashlib.sha256(z.read(file)).hexdigest() == fit[k]
-        (OUT / f"Outside-{name}.png").write_bytes(z.read("Studio.png"))
-        (OUT / f"Outside-{name}-fit.png").write_bytes(z.read("Fit.png"))
+        (OUT / f"{prefix}-{name}.png").write_bytes(z.read("Studio.png"))
+        (OUT / f"{prefix}-{name}-fit.png").write_bytes(z.read("Fit.png"))
         if "concept1.png" in z.namelist():
-            (OUT / f"Outside-{name}-outline.png").write_bytes(z.read("concept1.png"))
+            (OUT / f"{prefix}-{name}-outline.png").write_bytes(z.read("concept1.png"))
     result = s.call(
         "assembly", action="review", project=m["project"], base=m["revision"]
     )
@@ -332,7 +336,7 @@ def start(s):
         from PIL import Image
 
         frame = np.asarray(
-            Image.open(OUT / f"Outside-{name}.png").convert("RGB"), float
+            Image.open(OUT / f"{prefix}-{name}.png").convert("RGB"), float
         )
         silhouette = np.linalg.norm(frame - frame[0, 0], axis=2) > 45
         assert silhouette[405:625, 400:600].sum() > silhouette[175:395, 400:600].sum()

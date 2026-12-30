@@ -249,16 +249,25 @@ def gear(op, p):
 def lighting(tri, rays):
     # Ray/triangle occlusion at a point emitter. No photometric material model.
     t = tri[rays["part"]]
-    require(0 < len(rays["elevations"]) <= 8 and len(t) < 150000, "Ray budget")
+    require(0 < len(rays["elevations"]) <= 8 and len(t) <= 600000, "Ray budget")
+    # Keep one bit per ray across batches. A ray crossing multiple batches counts once.
+    hits = np.zeros((len(rays["elevations"]),72),dtype=bool)
+    for start in range(0,len(t),50000):
+        _cast_batch(t[start:start+50000], rays, hits)
+    return [dict(elevation=e, rays=72, intercepted=int(row.sum()))
+            for e,row in zip(rays["elevations"],hits)]
+
+
+def _cast_batch(t, rays, hits):
     a, b, c = t.transpose(1, 0, 2)
     u, v = b - a, c - a
     w = np.array(rays["origin"]) - a
     q = np.cross(w, u)
-    result = []
-    for elevation in rays["elevations"]:
+    for row,elevation in zip(hits,rays["elevations"]):
         e = math.radians(elevation)
-        count = 0
-        for az in np.linspace(0, math.tau, 72, endpoint=False):
+        for index, az in enumerate(np.linspace(0, math.tau, 72, endpoint=False)):
+            if row[index]:
+                continue
             d = np.array([math.cos(e) * math.cos(az), math.cos(e) * math.sin(az), math.sin(e)])
             h = np.cross(d, v)
             dot = lambda x, y: np.einsum("ij,ij->i", x, y)
@@ -266,9 +275,7 @@ def lighting(tri, rays):
             mask = abs(det) > 1e-10
             inv = np.divide(1.0, det, out=np.zeros_like(det), where=mask)
             x, y = dot(w, h) * inv, (q @ d) * inv
-            count += int(np.any(mask & (x >= 0) & (y >= 0) & (x + y <= 1) & (dot(v, q) * inv > 0)))
-        result.append(dict(elevation=elevation, rays=72, intercepted=count))
-    return result
+            row[index] = int(np.any(mask & (x >= 0) & (y >= 0) & (x + y <= 1) & (dot(v, q) * inv > 0)))
 
 
 def check(tri, art, report):

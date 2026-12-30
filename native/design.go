@@ -454,7 +454,9 @@ func modelWithCAD(a M, cad *cadData, asset string, mechanism M, improvements ...
 		}
 		oldDims, _ := json.Marshal(m.Dimensions)
 		original, _ := json.Marshal([]any{m.Dimensions, m.Protected})
-		if mechanism != nil {
+		if mechanism != nil && m.Asset == asset && mechanism["outside"] != nil && len(a) == 3 && q.Action == "edit" {
+			m.Mechanism = mechanism
+		} else if mechanism != nil {
 			m.Asset = asset
 			m.Mechanism = mechanism
 			m.Split = nil

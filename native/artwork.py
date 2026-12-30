@@ -59,6 +59,9 @@ def thread(op, p):
 
 
 def form(op, p):
+    if op.get("type") in ("skin","grove","silhouette"):
+        import surfaces
+        return getattr(surfaces,op["type"])(op,p)
     if "useOutside" in op:
         import outside
         require(outside.active is not None, "Select a study before mounting")

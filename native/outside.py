@@ -13,6 +13,7 @@ import cadquery as cq
 import numpy as np
 from PIL import Image, ImageDraw, ImageFont
 import artwork
+import direction
 import live
 from manufacture import mesh_of
 from mechanics import require, overlap, limits, box_hit
@@ -235,6 +236,11 @@ class Study:
             sheet.paste(graph, (0, 432))
         sheet.save("Fit.png")
         return dict(
+            direction=(
+                direction.assess(self.plan, mesh, colors)
+                if "direction" in self.plan
+                else None
+            ),
             margins=margin,
             spaces=len(self.gaps),
             retained=retained,
@@ -247,6 +253,8 @@ class Study:
 def study(spec):
     plan = json.loads(spec["outside"])
     plan["reference"] = spec.get("reference")
+    if "direction" in plan:
+        direction.explore(plan, Study)
     target = Study(plan, spec.get("reference"))
     image = target.view(target.mesh, target.colors)
     image.save("Concept.png")
@@ -258,6 +266,7 @@ def study(spec):
         envelope=sha("Envelope.json"),
         study=plan["study"],
         concept=plan["concept"],
+        selection=plan.get("selection"),
         intent=plan["intent"],
         bounds=plan["bounds"],
         reason="Review the exterior and its openings before fitting any internal parts.",
@@ -308,6 +317,7 @@ def fit(spec, auto, build):
         work = original / f"layout{i}"
         work.mkdir()
         for pattern in (
+            "target*.png",
             "input*.step",
             "source*.json",
             "reference.png",
@@ -327,7 +337,13 @@ def fit(spec, auto, build):
             continue
         finally:
             os.chdir(original)
-        for pattern in ("Assembly.step", "scene*", "concept*.png", "Fit.png"):
+        for pattern in (
+            "Assembly.step",
+            "scene*",
+            "concept*.png",
+            "Fit.png",
+            "Visual.png",
+        ):
             for f in work.glob(pattern):
                 shutil.copyfile(f, original / f.name)
         r["outside"].update(
@@ -339,12 +355,20 @@ def fit(spec, auto, build):
             step=r["stepHash"],
             study=plan["study"],
         )
+        if r["outside"].get("direction"):
+            r["accepted"] = False
         r["spec"].update(envelope=key, decision=decision)
         with zipfile.ZipFile(work / "Print.zip") as src, zipfile.ZipFile(
             "Print.zip", "w", zipfile.ZIP_DEFLATED
         ) as out:
             data = json.loads(src.read("Report.json"))
             data.update(outside=r["outside"], spec=r["spec"])
+            if r["outside"].get("direction"):
+                data["accepted"] = False
+                out.write("Visual.png")
+                out.write("Choices.png")
+                for path in sorted(original.glob("target*.png")):
+                    out.write(path, "References/" + path.name)
             for name in src.namelist():
                 if name != "Report.json":
                     out.writestr(name, src.read(name))

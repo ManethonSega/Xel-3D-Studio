@@ -1,6 +1,7 @@
 package main
 
 import (
+	"archive/zip"
 	"bytes"
 	"embed"
 	"encoding/base64"
@@ -10,10 +11,11 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strings"
 	"time"
 )
 
-//go:embed outside.py atelier.py atelier_worker.py fidelity.py fins.py creative.py artwork.py assembly.py spatial.py camdrive.py bevel.py architect.py motion.py synthesis.py cad.py connectors.py mechanics.py vise.py manufacture.py car.py dfam.py transmission.py gears.py linkage.py iris.py
+//go:embed direction.py surfaces.py outside.py atelier.py atelier_worker.py fidelity.py fins.py creative.py artwork.py assembly.py spatial.py camdrive.py bevel.py architect.py motion.py synthesis.py cad.py connectors.py mechanics.py vise.py manufacture.py car.py dfam.py transmission.py gears.py linkage.py iris.py
 var assemblyFiles embed.FS
 
 func assemblySchema() M {
@@ -45,8 +47,9 @@ func assemblySchema() M {
 			"nozzle": num, "layer": num, "modulus": num, "limit": num, "strain": num,
 			"shear": num, "pull": num, "torque": num, "coupon": M{"type": "boolean"},
 			"sites": M{"type": "array", "minItems": 1, "maxItems": 8, "items": site}}},
-		"action":       M{"type": "string", "enum": []string{"build", "correct", "test", "prepare", "status", "open", "review", "study"}},
+		"action":       M{"type": "string", "enum": []string{"build", "correct", "test", "prepare", "status", "open", "review", "study", "judge"}},
 		"kind":         M{"type": "string", "enum": []string{"vise", "custom", "car", "transmission", "iris", "invent", "form"}},
+		"judgment":     M{"type": "string", "maxLength": 8192, "description": "Render-bound scores and explained feature checks for judge."},
 		"outside":      M{"type": "string", "maxLength": 32768, "description": "Exterior study JSON. Supply only to action study before designing mechanics."},
 		"envelope":     M{"type": "string", "description": "Locked exterior asset from study. Supply with decision."},
 		"decision":     M{"type": "string", "maxLength": 360, "description": "Explain chosen exterior and intended mechanical layout."},
@@ -79,6 +82,12 @@ var pendingAssembly *assemblyTask
 
 func assemblyCall(args M) (M, error) {
 	action := arg(args, "action")
+	if action == "judge" {
+		return judgeDesign(args)
+	}
+	if args["judgment"] != nil {
+		return nil, invalid
+	}
 	if action == "review" {
 		r, e := designRoot()
 		if e != nil {
@@ -305,6 +314,42 @@ func assembleVariant(args M, trial *variant) (M, error) {
 		}
 	}
 	if action == "study" || spec["envelope"] != nil {
+		data := []byte(arg(args, "outside"))
+		if action != "study" {
+			data, e = os.ReadFile(filepath.Join(dir, "Envelope.json"))
+			if e != nil {
+				return nil, e
+			}
+		}
+		var plan struct {
+			Direction *struct{ Views []struct{ Asset string } }
+			Selection struct{ Choices string }
+		}
+		if json.Unmarshal(data, &plan) != nil {
+			return nil, invalid
+		}
+		if plan.Direction != nil {
+			if len(plan.Direction.Views) > 4 || len(plan.Direction.Views) == 0 {
+				return nil, invalid
+			}
+			transfer := func(id, name string) error {
+				b, err := readAsset(r, id)
+				if err != nil || digest(b) != id {
+					return invalid
+				}
+				return os.WriteFile(filepath.Join(dir, name), b, 0600)
+			}
+			for i, v := range plan.Direction.Views {
+				if err := transfer(v.Asset, fmt.Sprintf("target%d.png", i)); err != nil {
+					return nil, err
+				}
+			}
+			if action != "study" {
+				if err := transfer(plan.Selection.Choices, "Choices.png"); err != nil {
+					return nil, err
+				}
+			}
+		}
 		if id := arg(spec, "reference"); id != "" {
 			b, err := readAsset(r, id)
 			if err != nil {
@@ -314,6 +359,10 @@ func assembleVariant(args M, trial *variant) (M, error) {
 				return nil, err
 			}
 		}
+	}
+	prevFit, _ := source.Mechanism["outside"].(M)
+	if prevFit["direction"] != nil && args["appraisal"] != nil {
+		return nil, errors.New("Use judge on the reviewed render")
 	}
 	gallery, _ := source.Mechanism["artwork"].(M)
 	studio, _ := gallery["studio"].(M)
@@ -601,6 +650,11 @@ func assembleVariant(args M, trial *variant) (M, error) {
 		if report["passed"] != true {
 			return cadResult(report), nil
 		}
+		if sel, ok := report["selection"].(M); ok {
+			if err := saveFile("Choices.png", arg(sel, "choices")); err != nil {
+				return nil, err
+			}
+		}
 		for file, k := range map[string]string{"Study.png": "study", "Concept.png": "concept", "Envelope.json": "envelope"} {
 			if err := saveFile(file, arg(report, k)); err != nil {
 				return nil, err
@@ -611,6 +665,11 @@ func assembleVariant(args M, trial *variant) (M, error) {
 	if fit, ok := report["outside"].(M); ok {
 		if fit["step"] != report["stepHash"] || fit["envelope"] != spec["envelope"] {
 			return nil, invalid
+		}
+		if d, ok := fit["direction"].(M); ok {
+			if err := saveFile("Visual.png", arg(d, "visual")); err != nil {
+				return nil, err
+			}
 		}
 		if err := saveFile("Fit.png", arg(fit, "image")); err != nil {
 			return nil, err
@@ -707,7 +766,12 @@ func assembleVariant(args M, trial *variant) (M, error) {
 
 func designImages(r *os.Root, result, report M) (M, error) {
 	fit, _ := report["outside"].(M)
-	for _, id := range []string{arg(report, "concept"), arg(report, "study"), arg(fit, "image")} {
+	sel, _ := report["selection"].(M)
+	dir, _ := fit["direction"].(M)
+	if dir != nil {
+		sel, _ = dir["selection"].(M)
+	}
+	for _, id := range []string{arg(sel, "choices"), arg(dir, "visual"), arg(report, "concept"), arg(report, "study"), arg(fit, "image")} {
 		if id != "" {
 			b, e := readAsset(r, id)
 			if e != nil {
@@ -775,4 +839,164 @@ func storeAssembly(report M, step, archive []byte) error {
 	report["archive"] = chunks
 	report["saved"] = true
 	return nil
+}
+
+// Attach an explicit visual critique to the exact saved pose and its report.
+// This operation never regenerates the model or invents subjective scores.
+func judgeDesign(args M) (M, error) {
+	var base int
+	var vote struct {
+		Render, Visual, Study string
+		Scores                map[string]int
+		Checks                []struct {
+			Match *bool
+			Why   string
+		}
+	}
+	raw := arg(args, "judgment")
+	if len(args) != 4 || len(raw) > 8192 || unpack(args["base"], &base) != nil || json.Unmarshal([]byte(raw), &vote) != nil {
+		return nil, invalid
+	}
+	r, e := designRoot()
+	if e != nil {
+		return nil, e
+	}
+	defer r.Close()
+	m, h, e := latest(r, arg(args, "project"))
+	if e != nil || h != base || m.Revision != base {
+		return nil, stale
+	}
+	report := m.Mechanism
+	fit, _ := report["outside"].(M)
+	dir, _ := fit["direction"].(M)
+	render, _ := report["render"].(M)
+	var cues []string
+	if m.Asset != arg(report, "stepHash") || m.Asset != arg(render, "step") || vote.Render != arg(render, "image") || vote.Visual != arg(dir, "visual") || vote.Visual == "" || unpack(dir["cues"], &cues) != nil || len(cues) != len(vote.Checks) {
+		return nil, errors.New("Review the current render and every required feature")
+	}
+	weights := map[string]int{"silhouette": 15, "proportions": 15, "continuity": 20, "identity": 20, "negativeSpace": 10, "detail": 10, "material": 5, "coherence": 5}
+	if len(vote.Scores) != len(weights) {
+		return nil, invalid
+	}
+	score := 0
+	for name, w := range weights {
+		v, ok := vote.Scores[name]
+		if !ok || v < 0 || v > 10 {
+			return nil, invalid
+		}
+		score += v * w
+	}
+	checks := []M{}
+	ok := score >= 850 && report["passed"] == true
+	if dir["loadRequired"] == true || vote.Study != "" {
+		if !assetID.MatchString(vote.Study) {
+			return nil, errors.New("Supply a structural screen for this revision")
+		}
+		data, err := readBounded(r, "studies/"+vote.Study)
+		var evidence struct {
+			Project, StepHash, Status string
+			Revision                  int
+			StressThresholdMultiplier float64
+			Fine                      struct{ Factor *float64 }
+			RelativeChange            map[string]*float64
+		}
+		if err != nil || digest(data) != vote.Study || json.Unmarshal(data, &evidence) != nil || evidence.Project != m.Project || evidence.StepHash != m.Asset || evidence.Revision != base || evidence.Status != "screening" {
+			return nil, errors.New("Recheck loads after modifying a design")
+		}
+		clear := evidence.StressThresholdMultiplier > 1 && evidence.Fine.Factor != nil && *evidence.Fine.Factor > 1 && len(evidence.RelativeChange) > 0
+		for _, delta := range evidence.RelativeChange {
+			clear = clear && delta != nil && *delta <= 0.15
+		}
+		dir["screen"] = M{"id": vote.Study, "withinThresholds": clear, "strength": "inconclusive"}
+		ok = ok && clear
+	}
+	var views []M
+	if unpack(dir["views"], &views) != nil || len(views) == 0 {
+		return nil, invalid
+	}
+	for _, v := range views {
+		ok = ok && v["passed"] == true
+	}
+	for i, c := range vote.Checks {
+		if c.Match == nil || len(strings.TrimSpace(c.Why)) < 10 || len(c.Why) > 240 {
+			return nil, invalid
+		}
+		ok = ok && *c.Match
+		checks = append(checks, M{"name": cues[i], "match": *c.Match, "why": c.Why})
+	}
+	art, _ := report["artwork"].(M)
+	f, _ := art["fidelity"].(M)
+	if f != nil {
+		ok = ok && f["outline"] == true
+	}
+	dir["state"] = "Rebuild"
+	if ok {
+		dir["state"] = "Accepted"
+	}
+	dir["critique"] = M{"scores": vote.Scores, "score": float64(score) / 10, "checks": checks, "base": base, "render": vote.Render, "visual": vote.Visual}
+	if f != nil {
+		f["visual"] = ok
+		f["state"] = dir["state"]
+	}
+	report["accepted"] = ok
+	var keys []string
+	if unpack(report["archive"], &keys) != nil {
+		return nil, invalid
+	}
+	var source, updated bytes.Buffer
+	for _, key := range keys {
+		b, err := readAsset(r, key)
+		if err != nil {
+			return nil, err
+		}
+		source.Write(b)
+	}
+	if digest(source.Bytes()) != arg(report, "archiveHash") {
+		return nil, invalid
+	}
+	z, err := zip.NewReader(bytes.NewReader(source.Bytes()), int64(source.Len()))
+	if err != nil {
+		return nil, err
+	}
+	out := zip.NewWriter(&updated)
+	for _, file := range z.File {
+		if file.Name != "Report.json" {
+			if err = out.Copy(file); err != nil {
+				return nil, err
+			}
+		}
+	}
+	clean := M{}
+	for k, v := range report {
+		if k != "archive" && k != "archiveHash" && k != "saved" {
+			clean[k] = v
+		}
+	}
+	writer, err := out.Create("Report.json")
+	if err != nil {
+		return nil, err
+	}
+	if err = json.NewEncoder(writer).Encode(clean); err != nil {
+		return nil, err
+	}
+	if err = out.Close(); err != nil {
+		return nil, err
+	}
+	step, err := readAsset(r, m.Asset)
+	if err != nil || digest(step) != m.Asset || updated.Len() > 64<<20 {
+		return nil, invalid
+	}
+	if err = storeAssembly(report, step, updated.Bytes()); err != nil {
+		return nil, err
+	}
+	res, err := modelWithCAD(M{"action": "edit", "project": m.Project, "base": base}, nil, m.Asset, report)
+	if err != nil {
+		return nil, err
+	}
+	data := res["structuredContent"].(M)
+	data["saved"] = true
+	data["passed"] = true
+	data["studioMode"] = "studio"
+	res["content"] = cadResult(M{"project": m.Project, "revision": data["revision"], "direction": dir})["content"]
+	return designImages(r, res, report)
 }

@@ -221,6 +221,8 @@ export async function openStudio(m, parts, split, mode, api) {
         previews.set(c.image, 'data:image/png;base64,' + encode(await read(c.image)));
     }
   }
+  const critique=m.mechanism?.outside?.direction;
+  if (!play && critique) await loadImages({concepts:[{image:critique.visual},{image:critique.selection.choices}]});
   if (!play && m.mechanism?.outside?.image) await loadImages({concepts:[m.mechanism.outside]});
   if (!play && m.mechanism?.render?.image) await loadImages({concepts:[m.mechanism.render]});
   if (!play) await loadImages(m.mechanism?.artwork);
