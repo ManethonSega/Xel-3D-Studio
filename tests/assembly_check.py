@@ -30,6 +30,25 @@ def asset(s, key):
     return bytes(out)
 
 
+def project(z):
+    import xml.etree.ElementTree as ET
+    report=json.loads(z.read("Report.json"))["printProject"]
+    assert [p for p in z.namelist() if p.endswith(".3mf")]==["Plates/Xel.3mf"]
+    data=z.read(report["file"])
+    assert hashlib.sha256(data).hexdigest()==report["sha256"]
+    with zipfile.ZipFile(io.BytesIO(data)) as archive:
+        groups=ET.fromstring(archive.read("Metadata/model_settings.config")).findall("plate")
+        records=json.loads(archive.read("Metadata/xel.json"))["plates"]
+        assert len(groups)==len(records)==report["plates"]
+        ids=[]
+        for group,record in zip(groups,records):
+            assigned=[int(node.get("value")) for node in group.findall("model_instance/metadata[@key='object_id']")]
+            assert assigned==[o["id"] for o in record["objects"]] and assigned
+            ids+=assigned
+        assert sorted(ids)==list(range(1,len(ids)+1))
+    return data,{p["file"]:p for p in records}
+
+
 def files(s, m):
     r = m["mechanism"]
     step = asset(s, m["asset"])
@@ -40,6 +59,7 @@ def files(s, m):
         assert len([p for p in z.namelist() if p.endswith(".step")]) == len(r["components"]) + 1
         report = json.loads(z.read("Report.json"))
         assert report["stepHash"] == m["asset"] and report["spec"] == r["spec"]
+        project(z)
         count = 0
         for p in z.namelist():
             if not p.endswith(".3mf"):
@@ -52,7 +72,7 @@ def files(s, m):
             itr = model.GetMeshObjects()
             while itr.MoveNext():
                 assert itr.GetCurrentMeshObject().IsManifoldAndOriented()
-                if not p.startswith("Breakaway/"): count += 1
+                count += 1
         assert count == len([p for p in z.namelist() if p.endswith(".stl")])
         if r["spec"]["kind"] == "vise":
             assert count == 11 and len(report["sweep"]) == r["poses"]

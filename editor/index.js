@@ -213,6 +213,8 @@ function showCAD(m) {
   cadDirty = false;
   el('cadPanel').hidden = !m.cad;
   el('exportStep').hidden = !m.cad && !m.mechanism;
+  el('assembly3mf').hidden = !m.mechanism?.printProject;
+  if(m.mechanism?.printProject) el('assembly3mf').textContent='All plates 3MF ('+m.mechanism.printProject.plates+')'+(m.mechanism.printProject.breakaway?.length?' · with fins':'');
   el('assemblyZip').hidden = el('archiveInfo').hidden = !m.mechanism;
   if (m.mechanism)
     el('archiveInfo').textContent =
@@ -293,6 +295,10 @@ async function rebuild() {
   await show(m);
 }
 btn('cadBuild', rebuild);
+btn('assembly3mf', async () => {
+  guard();
+  status(await packageDownload(current,true));
+});
 btn('assemblyZip', async () => {
   guard();
   status(await packageDownload(current));
@@ -949,7 +955,41 @@ async function syncView() {
     if (!closed) timerView = setTimeout(syncView, document.hidden ? 10000 : liveActive() ? 350 : 1800);
   }
 }
+let checking = false, engineTimer;
+async function checkEngines(retry=false) {
+  if (closed || checking) return;
+  checking = true;
+  clearTimeout(engineTimer);
+  const button = el('engineRetry'), summary = el('engineSummary'), error = el('engineError');
+  button.disabled = true;
+  summary.onclick = () => document.querySelector('[data-about]').click();
+  button.onclick = () => checkEngines(true);
+  let result;
+  try {
+    result = (await call('cad_setup',{poll:true,retry})).structuredContent;
+    if (!result?.checks) throw Error('Could not read the engine status.');
+  } catch (e) { result = {failure:e.message || 'Lost connection to Xel.'}; }
+  const {ready, checks, failure} = result;
+  const rows = Object.entries(checks || {});
+  el('engineList').replaceChildren(...rows.map(([name,state])=>{
+    const row = document.createElement('li'), mark = document.createElement('b');
+    mark.textContent = state;
+    row.append(name,mark);
+    return row;
+  }));
+  const current = rows.find(([,v])=>!['Waiting','Ready','Needs repair'].includes(v));
+  error.textContent = failure || '';
+  error.hidden = !failure;
+  button.textContent = failure ? 'Retry repair' : 'Check again';
+  button.disabled = !(failure || ready);
+  summary.textContent = failure ? 'Engine check failed · Review and retry' : ready ? 'All local engines ready' :
+    current ? current.join(' · ') : 'Checking local engines…';
+  document.querySelector('[data-about]').textContent = failure ? 'Engine issue' : 'About';
+  checking = false;
+  if (!closed && button.disabled) engineTimer=setTimeout(checkEngines,1500);
+}
 window.startXel = info => {
+  checkEngines();
   if(info?.run && info.workspace){
     viewToken=info.workspace;
     publishView();
@@ -963,6 +1003,7 @@ document.addEventListener('visibilitychange',()=>{
 });
 window.stopXel = () => {
   closed = true;
+  clearTimeout(engineTimer);
   clearTimeout(timerView);
   if (viewToken) eventCall('close',{workspace:viewToken}).catch(()=>{});
 };

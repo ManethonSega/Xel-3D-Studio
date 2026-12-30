@@ -76,6 +76,49 @@ def compare(spec, mesh, palette, save=False):
         diff[b] = [71, 100, 174]
         diff[a & b] = [26, 112, 104]
         y = 56 + 238 * i
+        anchors = view.get("landmarks", [])
+        require(len(anchors) <= 8, "At most eight landmarks per view")
+        measured = []
+        for anchor in anchors:
+            axis = anchor["axis"]
+            at = anchor["at"]
+            limit = anchor["tolerance"]
+            require(
+                axis in ("horizontal", "vertical")
+                and 0 < at < 1
+                and 0 <= limit <= 0.25
+                and 1 <= len(anchor["name"]) <= 28,
+                "Use a named scan line with fractional tolerance",
+            )
+            index = round(179 * at)
+
+            def edges(m):
+                line = m[index, :] if axis == "horizontal" else m[:, index]
+                return np.flatnonzero(np.diff(np.r_[False, line, False])) / 180
+
+            target, actual = edges(a), edges(b)
+            require(
+                0 < len(target) <= 24 and len(actual) <= 24,
+                "Choose a populated, simpler reference line",
+            )
+            error = (
+                float(max(abs(target - actual))) if len(target) == len(actual) else 1
+            )
+            ok = error <= limit
+            measured.append(
+                dict(
+                    name=anchor["name"],
+                    axis=axis,
+                    at=at,
+                    tolerance=limit,
+                    expected=target.round(4).tolist(),
+                    actual=actual.round(4).tolist(),
+                    error=round(error, 5),
+                    passed=ok,
+                )
+            )
+            scan = diff[index, :] if axis == "horizontal" else diff[:, index]
+            scan[::3] = [16, 49, 60] if ok else [201, 45, 13]
         for j, img in enumerate([im, model, Image.fromarray(diff)]):
             tile = ImageOps.contain(img.convert("RGBA"), (213, 208))
             page.paste(
@@ -116,12 +159,22 @@ def compare(spec, mesh, palette, save=False):
                 width=1,
             )
             label(488 + x0, y + 14 + y0, str(k + 1), size=12)
-        label(709, y + 187, "Regions show mismatch", size=14)
+        label(
+            709,
+            y + 187,
+            (
+                f"Landmarks {sum(m['passed'] for m in measured)}/{len(measured)}"
+                if measured
+                else "Regions show mismatch"
+            ),
+            size=14,
+        )
         records.append(
             dict(
                 overlap=round(iou, 5),
                 minimum=threshold,
-                passed=iou >= threshold and all(t["passed"] for t in tests),
+                passed=iou >= threshold and all(t["passed"] for t in tests + measured),
+                landmarks=measured,
                 regions=tests,
                 openings=round(float(np.mean(binary_fill_holes(a) ^ a)), 5),
                 extent=list(map(int, mask.getbbox())),
@@ -137,7 +190,9 @@ def rank(records):
         float(
             np.mean(
                 [
-                    v["overlap"] - 0.25 * max([r["error"] for r in v["regions"]] + [0])
+                    v["overlap"]
+                    - 0.25
+                    * max([r["error"] for r in v["regions"] + v["landmarks"]] + [0])
                     for v in records
                 ]
             )
@@ -196,11 +251,18 @@ def explore(plan, make):
                 candidate = copy.deepcopy(best[1])
                 delta = tune["steps"][i - 1 - len(alternatives)]
                 require(
-                    abs(delta) <= 100 and 0 <= tune["column"] < 6,
+                    abs(delta) <= 100
+                    and ("parameter" in tune or 0 <= tune["column"] < 6),
                     "Invalid tuning range",
                 )
                 tool = next(f for f in candidate if f["name"] == tune["name"])
-                tool["shape"]["sections"][tune["row"]][tune["column"]] += delta
+                if "parameter" in tune:
+                    require(
+                        tool["shape"]["type"] == "equation", "Tune a named equation"
+                    )
+                    tool["shape"]["parameters"][tune["parameter"]]["value"] += delta
+                else:
+                    tool["shape"]["sections"][tune["row"]][tune["column"]] += delta
                 title = f"Refinement {i}"
             require(
                 isinstance(title, str) and 1 <= len(title) <= 35, "Use a short name"
@@ -216,9 +278,25 @@ def explore(plan, make):
             preview = t.view(t.mesh, t.colors)
             sheet.paste(ImageOps.contain(preview, (294, 260)), (x + 30, y + 5))
             status = f"Outline rank {quality:.3f}"
-            cards.append(dict(name=title, rank=quality, views=views))
+            cards.append(
+                dict(
+                    name=title,
+                    rank=quality,
+                    views=views,
+                    dimensions={
+                        f["name"]: {
+                            k: d["value"] for k, d in f["shape"]["parameters"].items()
+                        }
+                        for f in candidate
+                        if f["shape"].get("type") == "equation"
+                    },
+                )
+            )
             valid[i] = (quality, candidate, i)
-            if best is None or quality > best[0]:
+            if best is None or (all(v["passed"] for v in views), quality) > (
+                all(v["passed"] for v in cards[best[2]]["views"]),
+                best[0],
+            ):
                 best = (quality, candidate, i)
         except Exception as exc:
             status = "Rejected"

@@ -8,6 +8,7 @@ writeFileSync(
   '../build/sections.wasm.gz',
   gzipSync(readFileSync('node_modules/manifold-3d/manifold.wasm'), { level: 9 }),
 );
+for (const name of ['occt.wasm.gz','sections.wasm.gz']) writeFileSync('../native/'+name,readFileSync('../build/'+name));
 const notices = [
   readFileSync('open3d/NOTICE', 'utf8'),
   readFileSync('open3d/THIRD_PARTY_NOTICES.md', 'utf8'),

@@ -22,12 +22,12 @@ export function plates({ workspace, btn, get, request, prepare }) {
  <div class="row"><button id="pack" class="primary">Arrange plates</button><button id="pausePack" hidden>Pause</button><button id="resumePack" hidden>Resume</button></div>
  <div role="status" id="jobStatus"></div><button hidden id="reviewCuts">Review split</button>
  <div id="packed" hidden><div class="row"><button id="prevSheet" aria-label="Previous plate">‹</button><select id="sheet" aria-label="Build plate"></select><button id="nextSheet" aria-label="Next plate">›</button></div>
- <div id="sheetSummary"></div><small id="orientationCheck"></small><div class="row"><button id="plateFile" class="primary">Plate 3MF</button><button id="jobZip">All plates ZIP</button><button id="manifestFile">Manifest</button></div>
+ <div id="sheetSummary"></div><small id="orientationCheck"></small><div class="row"><button id="plateFile" class="primary">All plates 3MF</button><button id="jobZip">All plates ZIP</button><button id="manifestFile">Manifest</button></div>
  <label>Piece <select id="instance"></select></label>
  <details id="placement"><summary>Position and lock</summary><small>Upper left of reserved space, in mm</small><div class="row">
  <label>Plate <input type="number" min="1" id="sheetNumber"></label><label>X <input type="number" step="any" id="placeX"></label><label>Y <input type="number" step="any" id="placeY"></label>
  <label>Orientation <select id="turn"></select></label><label><input type="checkbox" id="locked"> Lock</label><button id="move">Apply position</button></div></details>
- <button id="reprint">Reprint selected piece</button><small>Reprints keep the original position and do not change production quantities. Use Plate 3MF to repeat a full plate.</small></div>`;
+ <button id="reprint">Reprint selected piece</button><small>Reprints keep the original position and do not change production quantities. Open All plates 3MF as an OrcaSlicer project to repeat a full plate.</small></div>`;
   let job,
     engine,
     items,
@@ -256,7 +256,7 @@ export function plates({ workspace, btn, get, request, prepare }) {
       .filter(Boolean)
       .join(' · ');
     el('orientationCheck').textContent = engine.geometry(r).inspection;
-    el('plateFile').textContent = 'Plate ' + r.plate + ' 3MF';
+    el('plateFile').textContent = 'All plates 3MF (' + pages(job.rows).length + ')';
     el('reprint').textContent = 'Reprint ' + a.name + ' #' + a.copy;
     draw();
   }
@@ -356,7 +356,7 @@ export function plates({ workspace, btn, get, request, prepare }) {
     engine.verify(job.rows);
     const info = await storage();
     check(info.generation === version, 'Plate job changed. Refresh first.');
-    const rows = mode === 'reprint' ? [selected()] : mode === 'plate' ? sheetRows() : job.rows;
+    const rows = mode === 'reprint' ? [selected()] : job.rows;
     const manifest = {
       status: 'provisional',
       purpose: mode === 'reprint' ? 'replacement' : 'production',
@@ -390,18 +390,16 @@ export function plates({ workspace, btn, get, request, prepare }) {
     if (mode === 'zip') {
       return download(model, 'plates', async (progress) => {
         const files = { 'manifest.json': json };
-        for (const [index, i] of manifest.plates.entries()) {
-          progress('Preparing plate ' + (index + 1) + ' of ' + manifest.plates.length);
-          await new Promise((resolve) => setTimeout(resolve, 0));
-          files['Plate-' + i + '.3mf'] = plate(rows.filter((r) => r.plate === i));
-        }
+        progress('Preparing one project for ' + manifest.plates.length + ' plates');
+        await new Promise(resolve=>setTimeout(resolve,0));
+        files['Xel.3mf'] = plate(rows);
         progress('Packing plates');
         return zipSync(files, { level: 0 });
       }, 'zip');
     }
     return download(
       model,
-      mode === 'reprint' ? 'replacement-' + rows[0].id : 'plate-' + rows[0].plate,
+      mode === 'reprint' ? 'replacement-' + rows[0].id : 'all-plates',
       () => plate(rows),
       '3mf',
     );

@@ -50,6 +50,7 @@ jobs:
           path: |
             build/Live-*.png
             build/Workspace-gallery.png
+            build/Workspace-engines.png
           if-no-files-found: error
       - name: Check Xel branding, responsive navigation and offline attribution
         run: python -u tests/view.py --branding
@@ -86,7 +87,7 @@ jobs:
           python tests/geometry.py
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: Xel-3D-Studio-0.30.0
+          name: Xel-3D-Studio-0.31.0
           path: build/xel-3d-studio.zip
 
   print-trials:
@@ -571,7 +572,9 @@ jobs:
           python -m pip install playwright lib3mf==2.5.0 numpy python-fcl==0.7.0.11 scipy shapely==2.1.2 pillow
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           python -u tests/view.py --direction ${{ matrix.product }}
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Verify dimensioned equations, landmarks and correction
+        if: matrix.product == 'Guide'
+        run: python -u tests/param_check.py
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()

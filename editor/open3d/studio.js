@@ -1248,6 +1248,7 @@ export function studio(document, data, host) {
         <div class="artTools">${btn('matchViews','','Compare views')}${btn('viewConcepts','','Alternatives')}</div>
         <details><summary>Feature checks · ${visual.cues.length}</summary>
         ${visual.cues.map((s,i)=>`<p><b>${esc(s)}</b><br>${rating?esc((rating.checks[i].match?'Met · ':'Revise · ')+rating.checks[i].why):'Pending'}</p>`).join('')}
+        ${visual.views.flatMap((v,i)=>(v.landmarks||[]).map(r=>`<p>View ${i+1} · ${esc(r.name)} · ${r.actual.length!==r.expected.length?'Different edge count':(r.error*100).toFixed(1)+'% edge shift'} · ${r.passed?'Met':'Revise'}</p>`)).join('')}
         ${visual.views.flatMap((v,i)=>v.regions.map(r=>`<p>View ${i+1} · ${esc(r.name)} · ${Math.round(100*r.error)}% mismatch</p>`)).join('')}
         </details><p>Selected ${selection.index} of ${selection.cards.length} · ${selection.manual?'By request':'By outline'}</p></div>`)+body;
     }

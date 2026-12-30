@@ -59,7 +59,7 @@ def thread(op, p):
 
 
 def form(op, p):
-    if op.get("type") in ("skin","grove","silhouette"):
+    if op.get("type") in ("skin","grove","silhouette","equation"):
         import surfaces
         return getattr(surfaces,op["type"])(op,p)
     if "useOutside" in op:

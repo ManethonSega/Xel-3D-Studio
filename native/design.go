@@ -296,15 +296,11 @@ func assetCall(a M) (M, error) {
 	} else {
 		var b []byte
 		if id == "step-reader" || id == "split-reader" {
-			exe, err := os.Executable()
-			if err != nil {
-				return nil, err
-			}
 			file := "occt.wasm.gz"
 			if id == "split-reader" {
 				file = "sections.wasm.gz"
 			}
-			b, e = os.ReadFile(filepath.Join(filepath.Dir(exe), file))
+			b, e = readWasm(file)
 		} else {
 			b, e = readAsset(r, id)
 		}

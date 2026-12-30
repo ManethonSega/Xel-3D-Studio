@@ -83,13 +83,21 @@ def exercise(page,ui,initial,server,saved):
     print('PASS 3 x 2, unique filenames',flush=True)
     with zipfile.ZipFile(io.BytesIO(grab('jobZip'))) as z:
         assert json.loads(z.read('manifest.json'))==m
-        for r in m['pieces']:
-            f=parse(z.read('Plate-%s.3mf'%r['plate']))
-            assert list(f)==[r['id']] and f[r['id']]==[(5,205),(15,215),(0,8)],f
+        assert z.namelist().count("Xel.3mf")==1 and len(z.namelist())==2
+        data=z.read("Xel.3mf")
+        f=parse(data)
+        assert set(f)=={r["id"] for r in m["pieces"]}
+        assert all(box==[(5,205),(15,215),(0,8)] for box in f.values())
+        with zipfile.ZipFile(io.BytesIO(data)) as archive:
+            groups=ET.fromstring(archive.read("Metadata/model_settings.config")).findall("plate")
+            assert [len(g.findall("model_instance")) for g in groups]==[1]*6
+            items=ET.fromstring(archive.read("3D/3dmodel.model")).findall(".//{*}item")
+            assert {tuple(map(float,it.get("transform").split()[9:])) for it in items}=={(264*x,-264*y,0) for x in range(3) for y in range(2)}
+        (saved.parent/"Xel-six.3mf").write_bytes(data)
     click('prepareTab');grid(6);click('publish');click('exportTab');click('pack')
     check(6,12)
     full=parse(grab('plateFile'))
-    assert sorted(s[0] for s in full.values())==[(5,105),(110,210)]
+    assert sorted(s[0] for s in full.values())==[(5,105)]*6+[(110,210)]*6
     replacement=parse(grab('reprint'))
     assert len(replacement)==1 and replacement.items()<=full.items()
     check(6,12)

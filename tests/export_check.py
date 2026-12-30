@@ -102,8 +102,13 @@ def exercise(page, ui, initial, server, saved):
         expect(loc("saveLocal")).to_be_visible()
     model = initial["structuredContent"]
     assert model["revision"]==1
-    expect(loc("rev")).to_have_text("R1")
+    expect(loc("rev")).to_have_text("R1",timeout=60000)
     loc("exportTab").click()
+    choose("assembly3mf")
+    loc("saveHost").click()
+    state("host")
+    assert hashlib.sha256(saved.read_bytes()).hexdigest()==model["mechanism"]["printProject"]["sha256"]
+    close()
     choose("assemblyZip")
     expect(loc("saveName")).to_have_text("Trail-108-R1.zip")
     assert loc("saveBar").evaluate("e => e.max===e.value && e.value>1000")

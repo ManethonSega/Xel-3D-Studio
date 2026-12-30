@@ -3,9 +3,20 @@ name: xel-creative
 description: Lead industrial design, styling and visual refinement of printable products in Xel 3D Studio. Generate different constructions, inspect real CAD images, compare finalists and recheck function.
 ---
 
-# Run 26 | Product design
+# Product design
 
 Use xel-plate for the single live workspace, setup, protected engineering, local files and export. Start the workspace at the first request. Reuse its token. Use a fresh live_build run for each operation and poll status until finished. Keep the final revision there.
+
+## Translate the concept into geometry first
+
+Before building a product, GPT must supply Xel a dimensioned brief. State the origin, axes, real scale anchor and camera directions. Separate measured or user-given dimensions from design choices and inferred proportions. Ask for a missing critical fit dimension. Never claim precise depth from one photograph. Define the silhouette using analytic primitives or named cross-sections, including openings, radii, curvature, transitions, wall thickness and protected interfaces. Use these numbers in forms and checks. Keep invisible assumptions explicit. No API key, external vision calls or generated code.
+
+For organic members supply a shape like the following, replacing the dimensions and laws to match the actual reference.
+
+    {"type":"equation","frame":"XY","samples":9,"parameters":{"height":{"value":60,"range":[60,60],"unit":"mm","source":"given"},"width":{"value":12,"range":[10,16],"unit":"mm","source":"inferred"}},"law":{"x":"4*sin(90*t)","y":0,"z":"height*t","rx":"width*(1+0.12*sin(180*t))","ry":"width*0.8","twist":"25*t","wall":"2+t"}}
+
+Units are mm, deg or ratio. Source is given, measured, inferred or design. Lock measured and given values with identical bounds. Supply 1 to 24 meaningful parameters, 2 to 13 samples. t runs from zero to one. Use + - * / parentheses, sin and cos in degrees, sqrt and abs. rx and ry are half dimensions. Wall is optional radial inset. The resulting section loft accepts skin frame, profile, ribs and continuity controls. Inspect the built solid between samples. These are interpolated sections.
+For each reference view include discriminating landmarks such as [{"name":"waist","axis":"horizontal","at":0.55,"tolerance":0.025}]. Use up to eight populated lines. Coordinates are fractions of the centered square after tight proportional fit. Horizontal lines measure all edge positions left to right at a given y, vertical lines top to bottom at x. Different counts fail. Inspect expected and actual crossings and the worst shift. Tune one inferred parameter via direction.tune e.g. {"name":"Frame","parameter":"width","steps":[1,-2,0.5]} on a matching equation form. Preserve the same references and thresholds in revisions. Check the dimensions on selection.cards and recheck the final assembly. Show the user which assumptions changed. Never report outline overlap as full visual acceptance.
 
 ## Reference driven design
 
@@ -15,7 +26,7 @@ Follow the outside-in steps below with this extra direction object inside the ou
 
     {"views":[{"asset":"<image hash>","eye":[0,-1,0],"minimum":0.88,"regions":[{"name":"Upper opening","box":[0.27,0.12,0.72,0.40],"limit":0.12}]}],"cues":["Open upper arch","Thin continuous rim"],"alternatives":[{"name":"Bent arch","replace":{"Frame":{"type":"skin","sections":[[0,0,0,10,7,0],[0,0,14,9,7,0],[4,0,24,7,6,20],[12,0,30,7,5,45]]}}}],"tune":{"name":"Frame","row":2,"column":3,"step":1,"rounds":3},"loadRequired":false}
 
-1. Produce at least three substantially different constructions in the initial form and named replacements. Change how mass, openings or sections are constructed. Avoid minor parameter variations. Review all three returned images including Choices. Xel ranks by mean overlap with a penalty for the worst region in each view. Inspect failures and missing details. Explicit select is one-based. Use it with a reason when the highest ranked study compromises function or character. Preserve the active product if none are suitable.
+1. Produce at least three substantially different constructions in the initial form and named replacements. Change how mass, openings or sections are constructed. Avoid minor parameter variations. Review all three returned images including Choices. Xel prioritizes passing candidates then mean overlap with a penalty for the worst region or landmark error per view. Inspect failures and missing details. Explicit select is one-based. Use it with a reason when the highest ranked study compromises function or character. Preserve the active product if none are suitable.
 2. Up to five exterior changes are allowed per study, including alternative constructions. Optional tune perturbs a zero-based section row and column of the best valid form so far in alternating directions with diminishing steps. Use steps instead for explicit signed deltas. Only exterior ranking runs here. Fit the selected envelope to the real mechanism and recheck all constraints.
 3. For each fitted candidate inspect Visual, Fit, the saved render and the physical connections. Teal shows agreement, orange missing material and blue excess. Explain misleading matches, e.g. a correct outline with missing relief. Revise controls, recover a different construction or reject when a required feature is missing. Repeat study and correct, at most five redesigns per brief. Each change needs fresh fit, motion, clearance, material and print checks. Use structural solve if loads matter. Require loadRequired for such briefs. Bind the resulting study ID to the same revision. A screening result is never a strength guarantee.
 4. Call assembly action judge with project, base and judgment as a JSON string after examining the evidence. Use the exact mechanism.render.image and mechanism.outside.direction.visual hashes. Provide one explained check per cue in order. Example syntax only, assign your own integer scores from 0 to 10.

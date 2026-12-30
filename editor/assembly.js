@@ -1,3 +1,4 @@
+import { unzipSync } from 'fflate';
 import { check, read } from './geometry.js';
 import { download } from './packing.js';
 
@@ -17,16 +18,24 @@ export async function buildMechanism(status, args = {}) {
   return reply;
 }
 
-export async function packageDownload(model) {
-  return download(model,'manufacturing',async progress=>{
+export async function packageDownload(model, project=false) {
+  return download(model,project?'all-plates':'manufacturing',async progress=>{
     const blobs=[];
     const chunks=model.mechanism.archive;
     for(const [index,key] of chunks.entries()){
       blobs.push(await read(key,(n,total)=>progress('Reading package · '+(index+1)+' of '+chunks.length,n,total)));
     }
     progress('Assembling ZIP');
-    return new Uint8Array(await new Blob(blobs).arrayBuffer());
-  },'zip');
+    const data=new Uint8Array(await new Blob(blobs).arrayBuffer());
+    if(!project)return data;
+    progress('Verifying all plates');
+    const target=model.mechanism.printProject;
+    const projectBytes=unzipSync(data,{filter:entry=>entry.name===target.file})[target.file];
+    check(projectBytes,'Missing 3MF project');
+    const sum=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',projectBytes)),b=>b.toString(16).padStart(2,'0')).join('');
+    check(sum===target.sha256,'3MF project changed');
+    return projectBytes;
+  },project?'3mf':'zip');
 }
 
 // Bind by STEP name, then by measured global center. A missing match must never

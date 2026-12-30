@@ -46,6 +46,10 @@ select{font:inherit;background:white;color:inherit;padding:7px;border:1px solid 
 [hidden]{display:none!important}
 #summary{font-size:12px;color:#536b74;margin-top:8px}
 #historyNote{display:block;margin-top:7px}
+#engineSummary{margin-top:14px;color:#0b5b54;background:white}
+#engineList{padding:0;margin:12px 20px;list-style:none}
+#engineList li{display:flex;justify-content:space-between;gap:12px;padding:8px 0;border-bottom:1px solid #dfece8}
+#engineError{color:#8e3211;overflow-wrap:anywhere;white-space:pre-wrap}
 #landing{padding:10px 0 30px}
 #landing .intro{padding:clamp(16px,4vw,36px);background:radial-gradient(#bed9d5 0.8px,transparent 1px) right/18px 18px,linear-gradient(112deg,#eef8f7,#e2f1f0);border-radius:16px}
 #landing .intro small{color:#08665c;font-weight:700;letter-spacing:1.6px}
@@ -101,11 +105,11 @@ select option:disabled { color: #556765; background-color: #f4f6f5; }
 }
 </style></head>
 <body><main id="root">
-<header><div class="brand"><span data-xel-mark></span><b data-xel-name></b></div><small>LOCAL &nbsp; / &nbsp; 0.30.0</small>
+<header><div class="brand"><span data-xel-mark></span><b data-xel-name></b></div><small>LOCAL &nbsp; / &nbsp; 0.31.0</small>
 <div class="row" id="workspaceSwitch"><button id="buildHistory" hidden>Build log</button><button data-about>About</button><button id="designMode">Design</button><button id="homeMode">Projects</button><button id="plateMode" title="Printer calibration and STEP test plates">Calibration</button></div></header>
 <section id="landing">
 <div class="intro"><small>LOCAL WORKSPACE</small><h1>Your projects</h1>
-<div class="row"><button id="startNew" class="primary">New design</button><button id="importLocal">Import model</button><button id="allProjects">Open design</button><button id="lastPrinter">Printer &amp; material</button></div></div>
+<div class="row"><button id="startNew" class="primary">New design</button><button id="importLocal">Import model</button><button id="allProjects">Open design</button><button id="lastPrinter">Printer &amp; material</button></div><button id="engineSummary" aria-haspopup="dialog">Checking local engines…</button></div>
 <div class="row" id="recentBar"><h2 id="projectCount" aria-live="polite">All projects</h2><input id="findProject" type="search" aria-label="Search local projects" placeholder="Search by name or ID"><select id="sortProjects" aria-label="Sort projects"><option value="recent">Most recent</option><option value="name">Name A to Z</option><option value="old">Least recent</option></select><button id="resumeLast" hidden>Continue last design</button></div>
 <div id="recentCards"></div><div class="row" id="projectPages" hidden><button id="prevProjects">Previous</button><span id="projectPage" aria-live="polite"></span><button id="nextProjects">Next</button></div><p role="status" id="welcome">Connecting to Xel…</p>
 </section>
@@ -150,6 +154,11 @@ select option:disabled { color: #556765; background-color: #f4f6f5; }
 <dialog id="xelAbout" aria-labelledby="xelTitle">
   <div class="identity"><span data-xel-mark></span><div><h2 id="xelTitle"></h2><small></small></div><button>Close</button></div>
   <p>Design parts, check mechanical fit and prepare print plates locally on this PC.</p>
+  <p><b>Local engine check</b></p>
+  <ul id="engineList" aria-live="polite"></ul>
+  <p id="engineError" role="alert" hidden></p>
+  <p><button id="engineRetry" disabled>Check again</button></p>
+  <p>Missing or damaged packages download automatically. The first setup needs internet access. You can continue browsing projects while it runs.</p>
   <p>Studio and Replay adapt the Open3DBuilds interface. Copyright 2026 The Open3DBuilds contributors. Licensed under Apache 2.0.</p>
   <details><summary>Open-source licenses</summary><pre></pre></details>
 </dialog>
@@ -347,7 +356,7 @@ window.addEventListener('message',e=>{
  if(m.method==='ui/notifications/host-context-changed')insets(m.params);
  if(m.method==='ui/resource-teardown'){clearTimeout(timer);window.stopXel?.();parent.postMessage({jsonrpc:'2.0',id:m.id,result:{}},'*')}
 });
-rpc('ui/initialize',{protocolVersion:'2026-01-26',appInfo:{name:'xel-3d-studio',version:'0.30.0'},appCapabilities:{availableDisplayModes:['inline','fullscreen']}})
+rpc('ui/initialize',{protocolVersion:'2026-01-26',appInfo:{name:'xel-3d-studio',version:'0.31.0'},appCapabilities:{availableDisplayModes:['inline','fullscreen']}})
 .then(r=>{
  caps=r.hostCapabilities||{};insets(r.hostContext);ready=true;
  const desktop=r.hostInfo?.version?.match(/^(\d+)\.(\d+)\.(\d+)/);

@@ -90,8 +90,20 @@ def test():
         s.call("design_model",action="restore",project=g["project"],revision=1,base=2)
         print("Bounded failure, protected geometry, stale base and restore OK",flush=True)
         s.close()
+        if os.name=="nt":
+            folder=Path(os.environ["LOCALAPPDATA"])
+            assert folder.name.startswith("Xel CAD ") and folder.parent==Path(tempfile.gettempdir())
+            probe,=folder.glob("**/Engines/*/py/Lib/site-packages/cadquery/__init__.py")
+            content=probe.read_bytes()
+            probe.unlink()
         s=Server()
-        assert s.call("cad_setup")["structuredContent"]["ready"]
+        for _ in range(45):
+            check=s.call("cad_setup")["structuredContent"]
+            if check["ready"]:break
+        assert check["ready"] and list(check["checks"].values())==["Ready"]*4
+        if os.name=="nt":
+            assert probe.read_bytes()==content
+            print("PASS automatic dependency repair after missing CAD module",flush=True)
         r=run("inspect",project=g["project"],base=3)
         assert r["passed"] and not r["saved"] and r["report"]["volume"]==g["cad"]["report"]["volume"]
         x=dict(engine="cadquery",checks=[dict(metric="bore",axis="z",center=[0,0],target=6)])

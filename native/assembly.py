@@ -534,7 +534,7 @@ def generate(q, auto, ctx=None):
         manual
         + "\n"
         + note
-        + "\nThe 3MF plates are geometry only. Review them in a slicer.\n",
+        + "\nOpen Xel.3mf as one OrcaSlicer project. Check the bed and material before slicing.\n",
         encoding="utf-8",
     )
     with zipfile.ZipFile("Print.zip", "w", zipfile.ZIP_DEFLATED, compresslevel=5) as z:
@@ -567,6 +567,9 @@ if __name__ == "__main__":
         if render and result.get("passed") and "stepHash" in result:
             import atelier
             result = atelier.finish(result)
+        if result.get("passed") and "stepHash" in result and Path("Print.zip").exists():
+            import print_project
+            print_project.finish(result,spec["bed"])
     except connectors.Choice as c:
         result = c.data
     except Exception as e:

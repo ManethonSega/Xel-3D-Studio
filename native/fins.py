@@ -218,7 +218,7 @@ def plan(cfg, layout, output, solids, frames):
         contacts=placements,
         count=len(placements),
         angle=angle,
-        limitations="Sampled bed-facing surfaces only. Straight withdrawal after fracture. Verify stability, bridges and removal force on a print. Use clean plates for any missing plate number.",
+        limitations="Sampled bed-facing surfaces only. Straight withdrawal after fracture. Verify stability, bridges and removal force on a print. The final 3MF includes fins only on affected plates. Clean parts remain in STL.",
     )
 
 

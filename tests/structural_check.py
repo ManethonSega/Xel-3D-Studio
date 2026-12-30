@@ -112,7 +112,7 @@ def car(s):
         model = lib3mf.get_wrapper().CreateModel()
         reader = model.QueryReader("3mf")
         reader.SetStrictModeActive(True)
-        reader.ReadFromBuffer(z.read("Plates/Print-in-place.3mf"))
+        reader.ReadFromBuffer(z.read("Plates/Xel.3mf"))
         it = model.GetMeshObjects()
         assert not reader.GetWarningCount() and it.MoveNext()
         obj = it.GetCurrentMeshObject()

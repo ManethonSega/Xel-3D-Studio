@@ -38,19 +38,21 @@ def check_zip(data, m, case):
         for n in names:
             assert len(z.read("STEP/" + n + ".step")) > 1000
             assert len(z.read("STL/" + n + ".stl")) > 84
+        from assembly_check import project
+        b, records=project(z)
+        assert len(f["plates"])==len(records)
+        for plate in f["plates"]:
+            assert plate["layers"]>0 and records[plate["file"]]["modelHash"]==plate["modelHash"]
         count = 0
-        for p in f["plates"]:
-            b = z.read("Plates/" + p["file"])
-            assert p["layers"] and sha(b) == p["sha256"]
-            model = lib3mf.get_wrapper().CreateModel()
-            reader = model.QueryReader("3mf")
-            reader.SetStrictModeActive(True)
-            reader.ReadFromBuffer(b)
-            assert not reader.GetWarningCount()
-            it = model.GetMeshObjects()
-            while it.MoveNext():
-                assert it.GetCurrentMeshObject().IsManifoldAndOriented()
-                count += 1
+        model = lib3mf.get_wrapper().CreateModel()
+        reader = model.QueryReader("3mf")
+        reader.SetStrictModeActive(True)
+        reader.ReadFromBuffer(b)
+        assert not reader.GetWarningCount()
+        it = model.GetMeshObjects()
+        while it.MoveNext():
+            assert it.GetCurrentMeshObject().IsManifoldAndOriented()
+            count += 1
         assert count == len(names) == len(f["orientations"])
         if "iris" in r:
             i = r["iris"]

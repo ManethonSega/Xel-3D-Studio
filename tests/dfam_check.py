@@ -45,19 +45,21 @@ def verify(data, case, src):
             flush=True,
         )
         assert a["filamentMM"] > 0 and b["filamentMM"] > 0 and a["supportMM3"] < b["supportMM3"]
-        count = 0
+        from assembly_check import project
+        buf, records=project(z)
+        assert len(a["plates"])==len(records)
         for plate in a["plates"]:
-            buf = z.read("Plates/" + plate["file"])
-            assert sha(buf) == plate["sha256"] and plate["layers"] > 0
-            model = lib3mf.get_wrapper().CreateModel()
-            reader = model.QueryReader("3mf")
-            reader.SetStrictModeActive(True)
-            reader.ReadFromBuffer(buf)
-            assert not reader.GetWarningCount()
-            it = model.GetMeshObjects()
-            while it.MoveNext():
-                assert it.GetCurrentMeshObject().IsManifoldAndOriented()
-                count += 1
+            assert plate["layers"]>0 and records[plate["file"]]["modelHash"]==plate["modelHash"]
+        count = 0
+        model = lib3mf.get_wrapper().CreateModel()
+        reader = model.QueryReader("3mf")
+        reader.SetStrictModeActive(True)
+        reader.ReadFromBuffer(buf)
+        assert not reader.GetWarningCount()
+        it = model.GetMeshObjects()
+        while it.MoveNext():
+            assert it.GetCurrentMeshObject().IsManifoldAndOriented()
+            count += 1
         if case == "car":
             assert (
                 report["printInPlace"] and report["rotation"] == 360 and len(report["components"]) == 3

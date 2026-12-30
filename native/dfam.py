@@ -180,7 +180,8 @@ def slice_plate(path, q, *, automatic=True):
             3.25 + q["clearance"] + d["nozzle"] / 2,
         )
     r = analyze_toolpath(g, check)
-    r.update(file=Path(path).name, sha256=sha(path))
+    with zipfile.ZipFile(path) as source:
+        r.update(file=Path(path).name, sha256=sha(path), modelHash=hashlib.sha256(source.read("3D/3dmodel.model")).hexdigest())
     g.unlink()
     return r
 
@@ -203,6 +204,14 @@ def sliced(q, paths):
 
 def original(q):
     with zipfile.ZipFile("previous.zip") as z:
+        import print_project
+        if print_project.FILE in z.namelist():
+            paths=[]
+            for i,data in enumerate(print_project.original(z),1):
+                target=Path(f"Previous-{i}.3mf")
+                target.write_bytes(data)
+                paths.append(target)
+            return sliced(q,paths)
         paths = []
         for n in z.namelist():
             if n.startswith("Plates/") and n.endswith(".3mf"):

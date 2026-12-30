@@ -22,7 +22,7 @@ type M = map[string]any
 
 const uri = "ui://xel-3d-studio/workspace-v191.html"
 const mime = "text/html;profile=mcp-app"
-const version = "0.30.0"
+const version = "0.31.0"
 
 var template, view string
 var size = []int{80, 50, 6}
@@ -84,14 +84,14 @@ func tools() []M {
 			description = "For a live build supply run once, then use live_build status. " + description
 		}
 		// Keep app RPC access on older clients without requesting a rendered surface.
-		if name != "open_studio" && name != "cad_setup" {
+		if name != "open_studio" {
 			meta["openai/widgetAccessible"] = true
 		}
 		return M{"name": name, "title": title, "description": description, "inputSchema": M{"type": "object", "properties": props, "required": required, "additionalProperties": false}, "_meta": meta, "annotations": M{"readOnlyHint": read, "destructiveHint": false, "openWorldHint": false}}
 	}
 	app := M{"ui": M{"visibility": []string{"app"}}}
 	display := M{"ui": M{"resourceUri": uri}, "openai/outputTemplate": uri, "openai/widgetAccessible": true, "openai/ui": M{"entrypoints": []M{{"type": "global"}, {"type": "thread"}}}}
-	setup := tool("cad_setup", "Set up local CAD", "Prepare pinned CAD and finite element engines locally on Windows x64. First use downloads 290 MB from GitHub, python.org and PyPI. Repeat until ready. No design data sent.", M{}, []string{}, M{}, false)
+	setup := tool("cad_setup", "Check all Xel engines", "Verify and repair the full Windows runtime, readers, analysis, PrusaSlicer and Blender. First use downloads about 775 MB. Poll until ready before designing. No design data sent.", M{"poll": M{"type": "boolean"}, "retry": M{"type": "boolean"}}, []string{}, M{}, false)
 	setup["annotations"].(M)["openWorldHint"] = true
 	return []M{
 		setup,
@@ -203,6 +203,9 @@ func call(p M) (M, error) {
 	id, _ := args["job_id"].(string)
 	j := jobs[id]
 	meta := M{}
+	if name == "open_studio" {
+		startCheck(true)
+	}
 	if name == "open_studio" && args["mode"] == "live" {
 		return liveOpen(args)
 	}
@@ -259,7 +262,7 @@ func call(p M) (M, error) {
 		return result, nil
 	}
 	if name == "cad_setup" {
-		return setupCall()
+		return setupCall(args)
 	}
 	if name == "improve" {
 		return improvementCall(args)

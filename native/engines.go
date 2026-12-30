@@ -154,9 +154,6 @@ func extract(path, dir string) error {
 }
 
 func provision() error {
-	if _, e := installed(); e == nil {
-		return nil
-	}
 	if runtime.GOOS != "windows" {
 		return errors.New("Configure the development test engines")
 	}
@@ -224,10 +221,8 @@ func provision() error {
 	if e = os.WriteFile(filepath.Join(stage, "ready"), engineLock, 0600); e != nil {
 		return e
 	}
-	if e = publishEngine(stage, home); e != nil {
-		if _, err := installed(); err != nil {
-			return e
-		}
+	if e = replaceEngine(stage, home, digest(engineLock)); e != nil {
+		return e
 	}
 	os.RemoveAll(cache)
 	return nil
@@ -248,41 +243,255 @@ func publishEngine(stage, home string) error {
 	}
 }
 
-// Setup continues between short MCP calls. A restarted server reuses verified downloads.
-var setupMu sync.Mutex
-var setupDone chan struct{}
-var setupErr error
-
-func setupCall() (M, error) {
-	if _, e := installed(); e != nil {
-		setupMu.Lock()
-		if setupDone == nil {
-			setupDone = make(chan struct{})
-			go func() { err := provision(); setupMu.Lock(); defer setupMu.Unlock(); setupErr = err; close(setupDone) }()
-		}
-		done := setupDone
-		setupMu.Unlock()
-		select {
-		case <-done:
-			setupMu.Lock()
-			defer setupMu.Unlock()
-			if done == setupDone && setupErr != nil {
-				setupDone = nil
-				return nil, setupErr
-			}
-		case <-time.After(12 * time.Second):
-			return cadResult(M{"ready": false, "next": "Setup in progress. Call cad_setup again."}), nil
-		}
-	}
-	if _, e := installed(); e != nil {
-		return nil, e
-	}
-	return cadResult(M{"ready": true, "engines": []string{"ParCAD 0.0.95", "CadQuery 2.7.0", "scikit-fem 12.0.2", "SciPy 1.17.0", "Shapely 2.1.2"}}), nil
+// Verify all extracted files against a manifest made when the pinned archives
+// were installed. A missing manifest (including older installs) requires repair.
+type installedEntry struct {
+	Size int64
+	SHA  string
+}
+type installation struct {
+	Pin   string
+	Files map[string]installedEntry
 }
 
-// Fetch the unmodified portable slicer only when a manufacturing trial requests it.
-// A fresh job receives only trusted Xel plates, never user-supplied profiles or scripts.
-func slicerPath() (string, error) {
+func fileHash(path string) (installedEntry, error) {
+	f, e := os.Open(path)
+	if e != nil {
+		return installedEntry{}, e
+	}
+	defer f.Close()
+	sum := sha256.New()
+	n, e := io.Copy(sum, f)
+	return installedEntry{n, fmt.Sprintf("%x", sum.Sum(nil))}, e
+}
+func inventory(home, pin string) error {
+	m := installation{Pin: pin, Files: map[string]installedEntry{}}
+	e := filepath.WalkDir(home, func(path string, d os.DirEntry, e error) error {
+		if e != nil {
+			return e
+		}
+		if d.IsDir() {
+			return nil
+		}
+		rel, e := filepath.Rel(home, path)
+		if e != nil {
+			return e
+		}
+		entry, e := fileHash(path)
+		if e != nil {
+			return e
+		}
+		m.Files[rel] = entry
+		return nil
+	})
+	if e != nil {
+		return e
+	}
+	b, e := json.Marshal(m)
+	if e != nil {
+		return e
+	}
+	return os.WriteFile(filepath.Join(home, ".xel-files"), b, 0600)
+}
+func intact(home, pin string) bool {
+	b, e := os.ReadFile(filepath.Join(home, ".xel-files"))
+	var m installation
+	if e != nil || json.Unmarshal(b, &m) != nil || m.Pin != pin || len(m.Files) == 0 {
+		return false
+	}
+	for name, want := range m.Files {
+		if !filepath.IsLocal(name) {
+			return false
+		}
+		got, e := fileHash(filepath.Join(home, name))
+		if e != nil || got != want {
+			return false
+		}
+	}
+	return true
+}
+func replaceEngine(stage, home, pin string) error {
+	if err := inventory(stage, pin); err != nil {
+		return err
+	}
+	backup := home + ".repair-" + token()
+	_, err := os.Stat(home)
+	prior := err == nil
+	if prior {
+		if e := os.Rename(home, backup); e != nil {
+			return fmt.Errorf("Close busy Xel jobs and retry repair: %w", e)
+		}
+	}
+	if err = publishEngine(stage, home); err != nil {
+		if prior {
+			if e := os.Rename(backup, home); e != nil {
+				return fmt.Errorf("Engine rollback at %s: %w", backup, e)
+			}
+		}
+		return err
+	}
+	if prior {
+		os.RemoveAll(backup)
+	}
+	return nil
+}
+
+var setupLock = func() (func(), error) { return func() {}, nil }
+
+type checkRun struct {
+	done   chan struct{}
+	status map[string]string
+	err    error
+}
+
+var setupMu sync.Mutex
+var running *checkRun
+var groups = []string{"Workspace", "CAD and analysis", "PrusaSlicer", "Blender"}
+
+func (c *checkRun) state(name, status string) {
+	setupMu.Lock()
+	defer setupMu.Unlock()
+	c.status[name] = status
+}
+func (c *checkRun) verify() {
+	var issues []error
+	defer func() {
+		setupMu.Lock()
+		defer setupMu.Unlock()
+		c.err = errors.Join(issues...)
+		close(c.done)
+	}()
+	unlock, e := setupLock()
+	if e != nil {
+		issues = append(issues, e)
+		return
+	}
+	defer unlock()
+	for i, group := range groups {
+		c.state(group, "Checking")
+		var err error
+		switch i {
+		case 0:
+			for _, name := range []string{"occt.wasm.gz", "sections.wasm.gz"} {
+				if _, e := readWasm(name); e != nil {
+					err = e
+					break
+				}
+			}
+		case 1:
+			if runtime.GOOS == "windows" {
+				h, e := engineHome()
+				err = e
+				if e == nil && !intact(h, digest(engineLock)) {
+					c.state(group, "Installing verified packages")
+					err = provision()
+				}
+			}
+			if err == nil {
+				var eng engines
+				eng, err = installed()
+				if err == nil {
+					err = probeCAD(eng)
+				}
+			}
+		case 2, 3:
+			var path string
+			if i == 2 {
+				path, err = slicerPath(c)
+			} else {
+				path, err = blenderPath(c)
+			}
+			if err == nil {
+				ctx, cancel := context.WithTimeout(context.Background(), 90*time.Second)
+				flag, expected := "--help", "PrusaSlicer"
+				if i == 3 {
+					flag, expected = "--version", "Blender"
+				}
+				cmd := exec.CommandContext(ctx, path, flag)
+				cmd.Dir = filepath.Dir(path)
+				out, e := cmd.CombinedOutput()
+				cancel()
+				if !strings.Contains(strings.ToLower(string(out)), strings.ToLower(expected)) || (e != nil && i == 3) {
+					err = fmt.Errorf("startup check failed (%v)", e)
+				}
+			}
+		}
+		if err != nil {
+			issues = append(issues, fmt.Errorf("%s: %w", group, err))
+			c.state(group, "Needs repair")
+		} else {
+			c.state(group, "Ready")
+		}
+	}
+}
+func probeCAD(eng engines) error {
+	ctx, cancel := context.WithTimeout(context.Background(), 90*time.Second)
+	defer cancel()
+	for _, cmd := range []*exec.Cmd{exec.CommandContext(ctx, eng.python, "-B", "-c", "import cadquery as c, OCP, numpy, PIL.Image, shapely, skfem, scipy.sparse.linalg, fcl, ezdxf; assert fcl.BVHModel; assert c.Workplane().box(1,1,1).val().isValid()"), exec.CommandContext(ctx, eng.parcad, "--version")} {
+		if runtime.GOOS == "windows" && cmd.Path == eng.python {
+			cmd.Args = append([]string{eng.python, "-I"}, cmd.Args[1:]...)
+		}
+		cmd.Dir = filepath.Dir(cmd.Path)
+		if b, e := cmd.CombinedOutput(); e != nil {
+			return fmt.Errorf("startup: %w %.350s", e, b)
+		}
+	}
+	return nil
+}
+func startCheck(retry bool) *checkRun {
+	setupMu.Lock()
+	defer setupMu.Unlock()
+	if running != nil {
+		select {
+		case <-running.done:
+			if !retry {
+				return running
+			}
+		default:
+			return running
+		}
+	}
+	running = &checkRun{done: make(chan struct{}), status: map[string]string{}}
+	for _, name := range groups {
+		running.status[name] = "Waiting"
+	}
+	go running.verify()
+	return running
+}
+func setupCall(args M) (M, error) {
+	c := startCheck(args["retry"] == true)
+	if args["poll"] != true {
+		select {
+		case <-c.done:
+		case <-time.After(12 * time.Second):
+		}
+	}
+	setupMu.Lock()
+	defer setupMu.Unlock()
+	state := map[string]string{}
+	for k, v := range c.status {
+		state[k] = v
+	}
+	res := M{"ready": false, "checks": state, "next": "Checking all local dependencies. Call cad_setup again."}
+	select {
+	case <-c.done:
+		if c.err != nil {
+			if args["poll"] != true {
+				return nil, c.err
+			}
+			res["failure"] = c.err.Error()
+			res["next"] = "Use Retry to check the installation again."
+		} else {
+			res["ready"] = true
+			delete(res, "next")
+			res["engines"] = []string{"OCCT", "Manifold", "ParCAD", "CadQuery", "scikit-fem", "SciPy", "Shapely", "FCL", "PrusaSlicer", "Blender"}
+		}
+	default:
+	}
+	return cadResult(res), nil
+}
+
+func slicerPath(check ...*checkRun) (string, error) {
 	if runtime.GOOS != "windows" {
 		path := os.Getenv("XEL_TEST_SLICER")
 		if filepath.IsAbs(path) {
@@ -291,18 +500,18 @@ func slicerPath() (string, error) {
 		return "", errors.New("Set XEL_TEST_SLICER for development")
 	}
 	a := archive{URL: "https://github.com/prusa3d/PrusaSlicer/releases/download/version_2.8.1/PrusaSlicer-2.8.1%2Bwin64-202409181359.zip", Size: 83934503, SHA256: "c75b640aaf5e1fab0b2d06425b538ea6e9631a6e7c76dc8c481bf410f13d6983"}
-	return portableEngine(a, "Slicing", "PrusaSlicer-2.8.1+win64-202409181359", "prusa-slicer-console.exe")
+	return portableEngine(a, "Slicing", "PrusaSlicer-2.8.1+win64-202409181359", "prusa-slicer-console.exe", check...)
 }
 
-func blenderPath() (string, error) {
+func blenderPath(check ...*checkRun) (string, error) {
 	if runtime.GOOS != "windows" {
 		return exec.LookPath("blender")
 	}
 	a := archive{URL: "https://download.blender.org/release/Blender4.5/blender-4.5.18-windows-x64.zip", Size: 398359975, SHA256: "a30713554b8fe83e92114d7792a75cbc5204333b6edd886852c82195572a6c34"}
-	return portableEngine(a, "Rendering", "blender-4.5.18-windows-x64", "blender.exe")
+	return portableEngine(a, "Rendering", "blender-4.5.18-windows-x64", "blender.exe", check...)
 }
 
-func portableEngine(a archive, folder, distribution, program string) (string, error) {
+func portableEngine(a archive, folder, distribution, program string, check ...*checkRun) (string, error) {
 	h, e := engineHome()
 	if e != nil {
 		return "", e
@@ -310,8 +519,15 @@ func portableEngine(a archive, folder, distribution, program string) (string, er
 	cache := filepath.Join(filepath.Dir(h), folder)
 	home := filepath.Join(cache, a.SHA256[:16])
 	bin := filepath.Join(home, distribution, program)
-	if info, e := os.Stat(bin); e == nil && info.Mode().IsRegular() {
+	if info, e := os.Stat(bin); e == nil && info.Mode().IsRegular() && (len(check) == 0 || intact(home, a.SHA256)) {
 		return bin, nil
+	}
+	if len(check) > 0 {
+		group := "Blender"
+		if folder == "Slicing" {
+			group = "PrusaSlicer"
+		}
+		check[0].state(group, "Installing verified package")
 	}
 	if e = os.MkdirAll(cache, 0700); e != nil {
 		return "", e
@@ -331,10 +547,36 @@ func portableEngine(a archive, folder, distribution, program string) (string, er
 	if e = extract(file, stage); e != nil {
 		return "", e
 	}
-	if e = publishEngine(stage, home); e != nil {
-		if _, err := os.Stat(bin); err != nil {
-			return "", e
-		}
+	if e = replaceEngine(stage, home, a.SHA256); e != nil {
+		return "", e
 	}
 	return bin, nil
+}
+
+// The executable carries a recovery copy of both mesh readers. Use it when
+// the host cache loses a loose file, without modifying installed plugin files.
+//
+//go:embed occt.wasm.gz
+var recoveryOCCT []byte
+
+//go:embed sections.wasm.gz
+var recoverySections []byte
+
+func readWasm(name string) ([]byte, error) {
+	fallback := recoveryOCCT
+	if name == "sections.wasm.gz" {
+		fallback = recoverySections
+	}
+	if len(fallback) == 0 {
+		return nil, invalid
+	}
+	exe, e := os.Executable()
+	if e != nil {
+		return nil, e
+	}
+	b, e := os.ReadFile(filepath.Join(filepath.Dir(exe), name))
+	if e == nil && digest(b) == digest(fallback) {
+		return b, nil
+	}
+	return fallback, nil
 }

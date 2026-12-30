@@ -233,8 +233,11 @@ const escape = (s) =>
     .replaceAll('>', '&gt;')
     .replaceAll('"', '&quot;');
 export function make3mf(rows, items, engine, p) {
-  const objects = [],
-    build = [];
+  const objects = [], build = [], settings = [];
+  const plates = [...new Set(rows.map(r => r.plate))].sort((a,b) => a-b);
+  const groups = plates.map(() => []);
+  const cols = Math.ceil(Math.sqrt(plates.length));
+  const meta = (key, value) => '<metadata key="'+key+'" value="'+escape(String(value))+'"/>';
   rows.forEach((r, index) => {
     const { xyz, lo, h } = engine.geometry(r),
       id = index + 1;
@@ -269,13 +272,19 @@ export function make3mf(rows, items, engine, p) {
         triangles.join('') +
         '</triangles></mesh></object>',
     );
-    build.push('<item objectid="' + id + '"/>');
+    const n=plates.indexOf(r.plate), dx=(n%cols)*1.2*p.x, dy=-Math.floor(n/cols)*1.2*p.y;
+    build.push(`<item objectid="${id}" transform="1 0 0 0 1 0 0 0 1 ${dx} ${dy} 0"/>`);
+    settings.push(`<object id="${id}">${meta('name',name)}${meta('extruder',1)}</object>`);
+    groups[n].push('<model_instance>'+meta('object_id',id)+meta('instance_id',0)+meta('identify_id',id)+'</model_instance>');
   });
   const xml = '<?xml version="1.0" encoding="UTF-8"?>';
+  groups.forEach((g,i)=>settings.push('<plate>'+meta('plater_id',i+1)+meta('plater_name','Plate '+plates[i])+meta('locked','false')+g.join('')+'</plate>'));
   return zipSync({
+    'Metadata/model_settings.config': strToU8(xml+'<config>'+settings.join('')+'</config>'),
+    'Metadata/project_settings.config': strToU8(JSON.stringify({printable_area:['0x0',p.x+'x0',p.x+'x'+p.y,'0x'+p.y],printable_height:String(p.z)})),
     '[Content_Types].xml': strToU8(
       xml +
-        '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="model" ContentType="application/vnd.ms-package.3dmanufacturing-3dmodel+xml"/></Types>',
+        '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="model" ContentType="application/vnd.ms-package.3dmanufacturing-3dmodel+xml"/><Default Extension="config" ContentType="application/octet-stream"/></Types>',
     ),
     '_rels/.rels': strToU8(
       xml +
@@ -283,7 +292,7 @@ export function make3mf(rows, items, engine, p) {
     ),
     '3D/3dmodel.model': strToU8(
       xml +
-        '<model unit="millimeter" xml:lang="en-US" xmlns="http://schemas.microsoft.com/3dmanufacturing/core/2015/02"><resources>' +
+        '<model xmlns:BambuStudio="http://schemas.bambulab.com/package/2021" unit="millimeter" xml:lang="en-US" xmlns="http://schemas.microsoft.com/3dmanufacturing/core/2015/02"><metadata name="Application">OrcaSlicer-2.5.5+Xel.0.31.0</metadata><metadata name="Designer">Xel 3D Studio</metadata><metadata name="BambuStudio:3mfVersion">1</metadata><resources>' +
         objects.join('') +
         '</resources><build>' +
         build.join('') +

@@ -248,3 +248,103 @@ def silhouette(op, p):
         row[0] = (lo + hi) / 2
         row[3] = max(0.3, (hi - lo) / 2 / c)
     return skin(dict(op, frame="XY", sections=rows.tolist()), p)
+
+
+def geometry(op):
+    """Compile a dimensioned brief to explicit loft stations, never Python code."""
+    import ast, operator, re
+
+    def finite(x):
+        require(type(x) in (float, int) and abs(x) <= 1e7, "Invalid equation value")
+        return float(x)
+
+    functions = dict(
+        sin=lambda v: math.sin(math.radians(v)),
+        cos=lambda v: math.cos(math.radians(v)),
+        abs=abs,
+        sqrt=math.sqrt,
+    )
+    ops = {
+        ast.Add: operator.add,
+        ast.Sub: operator.sub,
+        ast.Mult: operator.mul,
+        ast.Div: operator.truediv,
+    }
+    values = {}
+    params = op["parameters"]
+    require(
+        isinstance(params, dict) and 1 <= len(params) <= 24,
+        "Name 1 to 24 design parameters",
+    )
+    for key, dim in params.items():
+        require(
+            re.fullmatch(r"[A-Za-z][A-Za-z0-9_]{0,20}", key)
+            and key not in functions
+            and key != "t",
+            "Invalid design parameter",
+        )
+        require(
+            dim["unit"] in ("mm", "deg", "ratio")
+            and dim["source"] in ("measured", "given", "inferred", "design"),
+            "Declare dimension units and source",
+        )
+        v = finite(dim["value"])
+        lo, hi = map(finite, dim["range"])
+        require(-2000 <= lo <= v <= hi <= 2000, "Out of bounds: " + key)
+        require(
+            dim["source"] not in ("given", "measured") or lo == hi,
+            "Lock known dimensions",
+        )
+        values[key] = v
+
+    def expr(node):
+        if isinstance(node, ast.Constant):
+            return finite(node.value)
+        if isinstance(node, ast.Name) and node.id in values:
+            return values[node.id]
+        if isinstance(node, ast.UnaryOp) and isinstance(node.op, (ast.USub, ast.UAdd)):
+            return expr(node.operand) * (-1 if isinstance(node.op, ast.USub) else 1)
+        if isinstance(node, ast.BinOp) and type(node.op) in ops:
+            return finite(ops[type(node.op)](expr(node.left), expr(node.right)))
+        if (
+            isinstance(node, ast.Call)
+            and isinstance(node.func, ast.Name)
+            and node.func.id in functions
+            and len(node.args) == 1
+            and not node.keywords
+        ):
+            return finite(functions[node.func.id](expr(node.args[0])))
+        raise ValueError("Unsupported equation or unknown parameter")
+
+    n = op["samples"]
+    require(
+        type(n) == int and 2 <= n <= 13 and not {"walls", "sections"}.intersection(op),
+        "Use 2 to 13 samples and equations only",
+    )
+    keys = "x y z rx ry twist".split()
+    if "wall" in op["law"]:
+        keys.append("wall")
+    require(
+        set(keys) == set(op["law"]), "Define x, y, z, rx, ry, twist and optional wall"
+    )
+    terms = []
+    for field in keys:
+        text = str(op["law"][field])
+        require(1 <= len(text) <= 160 and text.isascii(), "Use short equations")
+        node = ast.parse(text, mode="eval").body
+        require(sum(1 for _ in ast.walk(node)) <= 64, "Simplify equation")
+        terms.append(node)
+    used = {j.id for node in terms for j in ast.walk(node) if isinstance(j, ast.Name)}
+    require(set(params) <= used, "Unused dimension")
+    result = []
+    for i in range(n):
+        values["t"] = i / (n - 1)
+        result.append([expr(node) for node in terms])
+    data = dict(sections=[row[:6] for row in result])
+    if len(keys) == 7:
+        data["walls"] = [row[6] for row in result]
+    return data
+
+
+def equation(op, p):
+    return skin(dict(op, **geometry(op)), p)

@@ -73,17 +73,15 @@ def start(s):
         assert json.loads(z.read("Report.json"))["artwork"] == a
         assert z.read("concept1.png") == asset(s, fit["image"])
         fins = b.get("breakaway", {})
-        assert bool(fins.get("count")) == any(
-            k.startswith("Breakaway/") for k in z.namelist()
-        )
+        from assembly_check import project
+        _, records=project(z)
+        assert bool(fins.get("count"))==any(p["assisted"] for p in records.values())
         for trial in fins.get("trials", []):
-            for folder, k in [("Breakaway", "modeled"), ("Plates", "automatic")]:
-                outcome = trial[k]
-                assert (
-                    hashlib.sha256(z.read(folder + "/" + outcome["file"])).hexdigest()
-                    == outcome["sha256"]
-                )
-                assert outcome["layers"] > 0
+            record=records[trial["modeled"]["file"]]
+            assert record["assisted"] and record["modelHash"]==trial["modeled"]["modelHash"]
+            clean=z.read("Checks/Clean-%s.xml"%record["number"])
+            assert hashlib.sha256(clean).hexdigest()==trial["automatic"]["modelHash"]
+            assert min(trial[k]["layers"] for k in ("automatic","modeled"))>0
         assert all(c["withdraw"] == "-Z" for c in fins.get("contacts", []))
     result = s.call(
         "assembly", action="review", project=m["project"], base=m["revision"]

@@ -7,6 +7,7 @@ import (
 	"runtime"
 	"strings"
 	"syscall"
+	"time"
 	"unicode/utf16"
 	"unsafe"
 )
@@ -30,6 +31,26 @@ type saveDialog struct {
 }
 
 func init() {
+	setupLock = func() (func(), error) {
+		home, err := engineHome()
+		if err != nil {
+			return nil, err
+		}
+		if err = os.MkdirAll(filepath.Dir(home), 0700); err != nil {
+			return nil, err
+		}
+		deadline := time.Now().Add(20 * time.Minute)
+		for {
+			h, e := syscall.CreateFile(wide(home+".lock"), syscall.GENERIC_WRITE, 0, nil, syscall.OPEN_ALWAYS, syscall.FILE_ATTRIBUTE_NORMAL, 0)
+			if e == nil {
+				return func() { syscall.CloseHandle(h) }, nil
+			}
+			if e != syscall.Errno(32) || time.Now().After(deadline) {
+				return nil, e
+			}
+			time.Sleep(500 * time.Millisecond)
+		}
+	}
 	pickExport = windowsSave
 	revealExport = windowsFolder
 }
