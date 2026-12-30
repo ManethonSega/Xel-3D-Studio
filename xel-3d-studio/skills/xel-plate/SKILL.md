@@ -10,7 +10,7 @@ For every final print deliver one All plates 3MF. Open as a project in OrcaSlice
 
 ## Product design and visual review
 
-For new product briefs follow xel-creative and use the direction object inside assembly study with multiple consistent views. Compare genuinely different constructions, inspect the chosen envelope and fit with assembly correct. Inspect the returned CAD and compare the actual render with each defining feature. For direction studies call assembly judge with project, base and judgment, never appraisal. Distinguish mechanical validity, visual acceptance and physical print evidence. Preserve previous revisions and the single workspace. No paid model calls or separate viewer.
+For new product briefs follow xel-creative and use direction.design inside assembly study with multiple consistent views, dimensions and control bounds. Inspect Overlay and the fitted three candidates. For design add judgment to scores, require 90/100 plus all independent checks. Compare genuinely different constructions, inspect the chosen envelope and fit with assembly correct. Inspect the returned CAD and compare the actual render with each defining feature. For direction studies call assembly judge with project, base and judgment, never appraisal. Distinguish mechanical validity, visual acceptance and physical print evidence. Preserve previous revisions and the single workspace. No paid model calls or separate viewer.
 
 ## Organic surfaces and presentation
 

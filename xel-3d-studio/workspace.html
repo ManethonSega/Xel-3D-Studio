@@ -105,7 +105,7 @@ select option:disabled { color: #556765; background-color: #f4f6f5; }
 }
 </style></head>
 <body><main id="root">
-<header><div class="brand"><span data-xel-mark></span><b data-xel-name></b></div><small>LOCAL &nbsp; / &nbsp; 0.31.0</small>
+<header><div class="brand"><span data-xel-mark></span><b data-xel-name></b></div><small>LOCAL &nbsp; / &nbsp; 0.32.0</small>
 <div class="row" id="workspaceSwitch"><button id="buildHistory" hidden>Build log</button><button data-about>About</button><button id="designMode">Design</button><button id="homeMode">Projects</button><button id="plateMode" title="Printer calibration and STEP test plates">Calibration</button></div></header>
 <section id="landing">
 <div class="intro"><small>LOCAL WORKSPACE</small><h1>Your projects</h1>
@@ -356,7 +356,7 @@ window.addEventListener('message',e=>{
  if(m.method==='ui/notifications/host-context-changed')insets(m.params);
  if(m.method==='ui/resource-teardown'){clearTimeout(timer);window.stopXel?.();parent.postMessage({jsonrpc:'2.0',id:m.id,result:{}},'*')}
 });
-rpc('ui/initialize',{protocolVersion:'2026-01-26',appInfo:{name:'xel-3d-studio',version:'0.31.0'},appCapabilities:{availableDisplayModes:['inline','fullscreen']}})
+rpc('ui/initialize',{protocolVersion:'2026-01-26',appInfo:{name:'xel-3d-studio',version:'0.32.0'},appCapabilities:{availableDisplayModes:['inline','fullscreen']}})
 .then(r=>{
  caps=r.hostCapabilities||{};insets(r.hostContext);ready=true;
  const desktop=r.hostInfo?.version?.match(/^(\d+)\.(\d+)\.(\d+)/);

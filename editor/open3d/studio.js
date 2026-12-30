@@ -1245,7 +1245,7 @@ export function studio(document, data, host) {
         <p>${esc(exterior.intent)}</p>
         <button class="artImage" data-act="matchViews" aria-label="Inspect reference differences"><img alt="Reference, CAD and regional differences" src="${host.previews.get(visual.visual)}"></button>
         ${visual.views.map((v,i)=>`<p><b>View ${i+1}</b> · ${(v.overlap*100).toFixed(1)}% of ${(v.minimum*100).toFixed(0)}% target · ${v.passed?'Met':'Revise'}</p>`).join('')}
-        <div class="artTools">${btn('matchViews','','Compare views')}${btn('viewConcepts','','Alternatives')}</div>
+        <div class="artTools">${visual.overlay?btn('fitOverlay','','Overlay'):''}${btn('matchViews','','Compare views')}${btn('viewConcepts','','Alternatives')}</div>
         <details><summary>Feature checks · ${visual.cues.length}</summary>
         ${visual.cues.map((s,i)=>`<p><b>${esc(s)}</b><br>${rating?esc((rating.checks[i].match?'Met · ':'Revise · ')+rating.checks[i].why):'Pending'}</p>`).join('')}
         ${visual.views.flatMap((v,i)=>(v.landmarks||[]).map(r=>`<p>View ${i+1} · ${esc(r.name)} · ${r.actual.length!==r.expected.length?'Different edge count':(r.error*100).toFixed(1)+'% edge shift'} · ${r.passed?'Met':'Revise'}</p>`)).join('')}
@@ -1937,11 +1937,37 @@ export function studio(document, data, host) {
         }
         return revise(art.chosen,{breakaway:settings});
       }
+      case 'fitOverlay': {
+        const n = visual.views.length;
+        const layer = (id, x) => `<div id="${id}" style="position:absolute;inset:0;background-size:300% ${n*100}%;background-position:${x}% 0%"></div>`;
+        dialog('Compare fitted geometry', `<div class="reviewSheet">
+          <div class="between"><label>View <select id="fitView">${visual.views.map((v,i)=>`<option value="${i}">${i+1} · ${(v.overlap*100).toFixed(1)}% overlap</option>`).join('')}</select></label>
+          <label><input id="fitHeat" type="checkbox"> Show differences</label></div>
+          <div style="width:min(100%,48vh);aspect-ratio:1;margin:8px auto;position:relative">${layer('fitArt',0)}${layer('fitCad',50)}${layer('fitDelta',100)}</div>
+          <label>Artwork <input type="range" min="0" max="100" value="50" style="width:60%" id="fitAlpha" aria-label="Model opacity"> CAD</label>
+          <p id="fitLegend"></p><p id="fitStats"></p>
+          <p>Assembled candidate ${visual.fitted.index} · ${visual.iterations.length} fits tried</p></div>`);
+        const redraw = () => {
+          const i = Number($('fitView').value), heat = $('fitHeat').checked, v = visual.views[i];
+          for (const id of ['fitArt','fitCad','fitDelta']) {
+            $(id).style.backgroundImage = 'url("' + host.previews.get(visual.overlay) + '")';
+            $(id).style.backgroundPositionY = (i*100/(n-1))+'%';
+          }
+          $('fitCad').style.opacity = $('fitAlpha').value/100;
+          $('fitDelta').hidden = !heat;
+          $('fitAlpha').disabled = heat;
+          $('fitLegend').textContent = heat ? 'Orange · missing     Blue · excess     Purple · unmatched edges' : 'Slide to blend the artwork and the fitted assembly.';
+          $('fitStats').textContent = 'Edge similarity '+Math.round(v.quality.detail*100)+'%  ·  Openings '+v.reference.voids+' in art, '+v.cad.voids+' in CAD. '+v.components.map(c=>c.name+' '+Math.round(c.coverage*100)+'%').join(' · ');
+        };
+        for (const id of ['fitView','fitHeat','fitAlpha']) $(id).oninput = redraw;
+        redraw();
+        break;
+      }
       case 'matchViews':
         dialog('Compare views',`<div class="reviewSheet"><img src="${host.previews.get(visual.visual)}" alt="View comparison"><p>Teal shows overlap, orange shows missing areas and blue shows extra material. Percentages beside numbered regions measure mismatched pixels.</p></div>`);
         break;
       case 'viewConcepts':
-        dialog('Exterior alternatives',`<div class="reviewSheet"><img alt="Compared designs" src="${host.previews.get(visual.selection.choices)}"><p>Green marks the chosen construction. Rank reflects silhouette and regional error. Ask in chat to fit another option as a new study.</p>${visual.selection.cards.map((v,i)=>v.error?warn((i+1)+' · '+v.error):'').join('')}</div>`);
+        dialog('Exterior alternatives',`<div class="reviewSheet"><img alt="Compared designs" src="${host.previews.get(visual.selection.choices)}"><p>Green marks the exterior study. ${visual.overlay?'Amber marks other finalists. Assembled choice '+visual.fitted.index+'.':''} Rank reflects silhouette and regional error. Ask in chat to fit another option as a new study.</p>${visual.selection.cards.map((v,i)=>v.error?warn((i+1)+' · '+v.error):'').join('')}</div>`);
         break;
       case 'outsideImage':
         dialog('Exterior fit',`<div class="reviewSheet"><img src="${host.previews.get(exterior.image)}" alt="Aligned exterior comparison"><p>${esc(exterior.intent)}</p><p>Each pair uses the same scale and position. Minimum overlap ${Math.round(exterior.minimum*100)}% per view. Fit checks apply to the saved pose.</p></div>`);

@@ -97,7 +97,7 @@ def chart(target, actual=None):
 
 
 class Study:
-    def __init__(self, plan, ref):
+    def __init__(self, plan, ref, cache=None):
         self.plan = plan
         self.bounds = box(plan["bounds"])
         self.gaps = [box(g) for g in plan.get("empty", [])]
@@ -124,7 +124,17 @@ class Study:
                 set(op).isdisjoint({"part", "op", "shift", "repeat", "useOutside"}),
                 "One independent tool per form",
             )
-            solid = artwork.form(op, {})
+            tag = json.dumps(op, sort_keys=True)
+            if cache is not None and tag in cache:
+                solid, triangles = cache[tag]
+            else:
+                solid = artwork.form(op, op.get("dimensions", {}))
+                triangles = mesh_of(solid.copy())
+                if (
+                    cache is not None
+                    and sum(x[1].nbytes for x in cache.values()) < 80000000
+                ):
+                    cache[tag] = (solid, triangles)
             require(solid.isValid() and solid.Volume() > 0, "Invalid exterior tool")
             if "part" in item:
                 require(
@@ -132,11 +142,14 @@ class Study:
                 )
                 self.tools[name] = (artwork.ident(item["part"]), item["op"], solid)
             solids.append(solid)
-            self.mesh[name] = mesh_of(solid.copy())
+            self.mesh[name] = triangles
             self.colors[name] = item.get("color", "#287e78")
             artwork.rgb(self.colors[name])
-            live.emit(name, self.mesh[name], add=len(self.mesh) > 1)
+            if cache is None:
+                live.emit(name, self.mesh[name], add=len(self.mesh) > 1)
         self.inside(dimensions(solids))
+        if cache is not None:
+            return
         self.target = project(self.mesh, self.bounds)
         chart(self.target)
         require(all(m.any() for m in self.target.values()), "Empty exterior")
@@ -298,84 +311,108 @@ def fit(spec, auto, build):
     )
     original = Path.cwd()
     log = []
-    for i, option in enumerate(
-        [{}] + (options if auto and "appraisal" not in spec else [])
-    ):
-        q = copy.deepcopy(spec)
-        require(
-            isinstance(option, dict) and len(option) <= 4, "At most four fit variables"
+    if "design" in plan.get("direction", {}):
+        import artfit
+
+        def use(study):
+            global active
+            active = study
+
+        r, work, option, log = artfit.fit_all(
+            plan, spec, auto, build, Study, use, [{}] + (options if auto else [])
         )
-        for k, v in option.items():
+    else:
+        for i, option in enumerate(
+            [{}] + (options if auto and "appraisal" not in spec else [])
+        ):
+            q = copy.deepcopy(spec)
             require(
-                type(v) in (float, int)
-                and abs(v) <= 5000
-                and type(q.get(k)) in (float, int)
-                and k not in ("tolerance", "pick"),
-                "Use existing numeric dimensions",
+                isinstance(option, dict) and len(option) <= 4,
+                "At most four fit variables",
             )
-            q[k] = v
-        work = original / f"layout{i}"
-        work.mkdir()
-        for pattern in (
-            "target*.png",
-            "input*.step",
-            "source*.json",
-            "reference.png",
-            "fidelity.json",
-            "previous.zip",
-        ):
-            for f in original.glob(pattern):
-                shutil.copyfile(f, work / f.name)
-        os.chdir(work)
-        active.used.clear()
-        try:
-            live.emit(f"Fitting layout {i+1} within the exterior")
-            r = build(q, auto)
-            require(r.get("passed") and "outside" in r, "Incomplete mechanical result")
-        except ValueError as exc:
-            log.append(dict(changes=option, reason=str(exc)[:280]))
-            continue
-        finally:
-            os.chdir(original)
-        for pattern in (
-            "Assembly.step",
-            "scene*",
-            "concept*.png",
-            "Fit.png",
-            "Visual.png",
-        ):
-            for f in work.glob(pattern):
-                shutil.copyfile(f, original / f.name)
-        r["outside"].update(
-            envelope=key,
-            intent=plan["intent"],
-            decision=decision,
-            rejected=log,
-            changes=option,
-            step=r["stepHash"],
-            study=plan["study"],
-        )
-        if r["outside"].get("direction"):
-            r["accepted"] = False
-        r["spec"].update(envelope=key, decision=decision)
-        with zipfile.ZipFile(work / "Print.zip") as src, zipfile.ZipFile(
-            "Print.zip", "w", zipfile.ZIP_DEFLATED
-        ) as out:
-            data = json.loads(src.read("Report.json"))
-            data.update(outside=r["outside"], spec=r["spec"])
-            if r["outside"].get("direction"):
-                data["accepted"] = False
-                out.write("Visual.png")
-                out.write("Choices.png")
-                for path in sorted(original.glob("target*.png")):
-                    out.write(path, "References/" + path.name)
-            for name in src.namelist():
-                if name != "Report.json":
-                    out.writestr(name, src.read(name))
-            out.writestr("Report.json", json.dumps(data, indent=2))
-            for name in ("Envelope.json", "Study.png", "Fit.png"):
-                out.write(name)
-        return r
-    return dict(
-        passed=False, saved=False, reason="No fit. " + log[-1]["reason"], rejected=log
+            for k, v in option.items():
+                require(
+                    type(v) in (float, int)
+                    and abs(v) <= 5000
+                    and type(q.get(k)) in (float, int)
+                    and k not in ("tolerance", "pick"),
+                    "Use existing numeric dimensions",
+                )
+                q[k] = v
+            work = original / f"layout{i}"
+            work.mkdir()
+            for pattern in (
+                "target*.png",
+                "input*.step",
+                "source*.json",
+                "reference.png",
+                "fidelity.json",
+                "previous.zip",
+            ):
+                for f in original.glob(pattern):
+                    shutil.copyfile(f, work / f.name)
+            os.chdir(work)
+            active.used.clear()
+            try:
+                live.emit(f"Fitting layout {i+1} within the exterior")
+                r = build(q, auto)
+                require(
+                    r.get("passed") and "outside" in r, "Incomplete mechanical result"
+                )
+            except ValueError as exc:
+                log.append(dict(changes=option, reason=str(exc)[:280]))
+                continue
+            finally:
+                os.chdir(original)
+            break
+        else:
+            return dict(
+                passed=False,
+                saved=False,
+                reason="No fit. " + log[-1]["reason"],
+                rejected=log,
+            )
+    for pattern in (
+        "Assembly.step",
+        "scene*",
+        "concept*.png",
+        "Fit.png",
+        "Visual.png",
+        "Overlay.png",
+        "Fitted.json",
+    ):
+        for f in work.glob(pattern):
+            shutil.copyfile(f, original / f.name)
+    r["outside"].update(
+        envelope=key,
+        intent=plan["intent"],
+        decision=decision,
+        rejected=log,
+        changes=option,
+        step=r["stepHash"],
+        study=plan["study"],
     )
+    if r["outside"].get("direction"):
+        r["accepted"] = False
+    r["spec"].update(envelope=key, decision=decision)
+    with zipfile.ZipFile(work / "Print.zip") as src, zipfile.ZipFile(
+        "Print.zip", "w", zipfile.ZIP_DEFLATED
+    ) as out:
+        data = json.loads(src.read("Report.json"))
+        data.update(outside=r["outside"], spec=r["spec"])
+        if r["outside"].get("direction"):
+            data["accepted"] = False
+            out.write("Visual.png")
+            if "overlay" in r["outside"]["direction"]:
+                out.write("Overlay.png")
+                out.write("Fitted.json")
+            out.write("Choices.png")
+            for path in sorted(original.glob("target*.png")):
+                out.write(path, "References/" + path.name)
+        for name in src.namelist():
+            if name != "Report.json":
+                out.writestr(name, src.read(name))
+        out.writestr("Report.json", json.dumps(data, indent=2))
+        for name in ("Envelope.json", "Study.png", "Fit.png"):
+            out.write(name)
+    return r

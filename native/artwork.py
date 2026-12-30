@@ -268,7 +268,7 @@ def validate_parts(parts, report, art, style, kind):
     return params
 
 
-def pose(mesh, colors, eye, size, frame=None):
+def pose(mesh, colors, eye, size, frame=None, owners=False, camera=None):
     """Orthographic triangle rasterizer. Depth test every covered pixel."""
     n = size * 2
     v = np.asarray(eye, dtype=float)
@@ -279,6 +279,9 @@ def pose(mesh, colors, eye, size, frame=None):
     u /= np.linalg.norm(u)
     basis = np.stack([u, np.cross(u, v), v], axis=1)
     tris = np.concatenate(list(mesh.values())) @ basis
+    if camera is not None:
+        from artfit import project
+        tris=project(np.concatenate(list(mesh.values())),camera)
     tint = np.concatenate(
         [np.broadcast_to(rgb(colors[k]), (len(t), 3)) for k, t in mesh.items()]
     )
@@ -287,6 +290,9 @@ def pose(mesh, colors, eye, size, frame=None):
     tris = (tris - (lo + hi) / 2) * (0.86 * n / max((hi - lo)[:2])) + n / 2
     cross = np.cross(tris[:, 1] - tris[:, 0], tris[:, 2] - tris[:, 0])
     mask = cross[:, 2] < -1e-9
+    if owners:
+        ids=np.repeat(np.arange(1,len(mesh)+1,dtype=np.int32),[len(t) for t in mesh.values()])[mask]
+        labels=np.zeros(n*n,np.int32)
     tris, cross, tint = tris[mask], cross[mask], tint[mask]
     normal = cross / np.linalg.norm(cross, axis=1)[:, None]
     light = np.clip(normal @ np.array([0.42, 0.66, -0.62]), 0, 1)
@@ -322,6 +328,8 @@ def pose(mesh, colors, eye, size, frame=None):
         loc = (y * n + x)[keep]
         np.maximum.at(zmap, loc, dep)
         show = dep >= zmap[loc]
+        if owners:
+            labels[loc[show]]=ids[idx[keep][show]]
         pixels[loc[show]] = tone[idx[keep][show]]
         i = j
     out = Image.fromarray(pixels.reshape(n, n, 3))
@@ -332,6 +340,8 @@ def pose(mesh, colors, eye, size, frame=None):
         mask.filter(ImageFilter.GaussianBlur(n * 0.021)), 0, int(n * 0.022)
     )
     back = Image.composite(Image.new("RGB", out.size, "#b2c2bf"), out, shade)
+    if owners:
+        return out,mask,Image.fromarray(labels.reshape(n,n))
     return Image.composite(out, back, mask).resize(
         (size, size), Image.Resampling.LANCZOS
     ), mask

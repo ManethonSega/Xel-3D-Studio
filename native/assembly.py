@@ -422,6 +422,9 @@ def generate(q, auto, ctx=None):
         from creative import check
 
         check(tri, art, report)
+        if "revolutes" in art:
+            import artfit
+            report["sweepCheck"]=artfit.motion(tri,art["revolutes"])
     if config:
         from motion import evaluate
 

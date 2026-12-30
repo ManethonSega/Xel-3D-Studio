@@ -40,10 +40,16 @@ def sections(rows, curve):
         return rows
     t = np.linspace(0, 1, len(rows))
     u = np.linspace(0, 1, 2 * len(rows) - 1)
+    if curve == "bspline":
+        from scipy.interpolate import BSpline
+
+        require(len(rows) >= 4, "Cubic B-splines need at least four controls")
+        knots = np.r_[np.zeros(3), np.linspace(0, 1, len(rows) - 2), np.ones(3)]
+        return BSpline(knots, rows, 3)(u)
     if curve == "cubic":
         return CubicSpline(t, rows, bc_type="natural")(u)
     require(
-        curve == "bezier" and (len(rows) - 1) % 3 == 0,
+        curve in ("bezier", "bezierC2") and (len(rows) - 1) % 3 == 0,
         "Bezier chains need 3n+1 controls",
     )
     result = []
@@ -54,6 +60,16 @@ def sections(rows, curve):
                 np.allclose(b - a, a - rows[i - 1], atol=1e-6),
                 "Match incoming and outgoing Bezier tangents",
             )
+            if curve == "bezierC2":
+                require(
+                    np.allclose(
+                        c - 2 * b + a,
+                        a - 2 * rows[i - 1] + rows[i - 2],
+                        rtol=0,
+                        atol=1e-6,
+                    ),
+                    "Match second derivatives at the Bezier join",
+                )
         for v in np.arange(6) / 6:
             result.append(
                 a * (1 - v) ** 3
@@ -101,6 +117,12 @@ def skin(op, p):
     )
     if mode == "XY":
         require(np.min(np.diff(path[:, 2])) > 0.001, "Use rising XY stations")
+    relief = op.get("relief", [])
+    cage = op.get("cage", [])
+    require(
+        len(cage) <= 64 and len(relief) <= 8,
+        "Use up to 64 cage offsets and 8 relief bands",
+    )
     profile = op.get("profile")
     ribs = op.get("ribs", 0)
     depth = scalar(op.get("depth", 0), p)
@@ -116,11 +138,55 @@ def skin(op, p):
             "Use normalized cage points",
         )
     else:
-        theta = np.linspace(0, math.tau, max(16, ribs * 6), endpoint=False)
+        theta = np.linspace(
+            0, math.tau, max(72 if relief else 16, ribs * 6), endpoint=False
+        )
         points = np.stack((np.cos(theta), np.sin(theta)), axis=1)
         if ribs:
             points *= (1 + depth * np.cos(theta * ribs))[:, None]
-    direct = profile is None and not ribs and not levels
+    direct = profile is None and not ribs and not levels and not cage and not relief
+    # Tensor product Bernstein displacement in the transported local frame.
+    # Tangential and radial offsets are shared by both skins.
+    t = np.linspace(0, 1, len(path))[:, None]
+
+    def basis(u, i):
+        require(
+            type(i) == int and 0 <= i <= 3, "Cubic cage indices run from zero to three"
+        )
+        return math.comb(3, i) * u**i * (1 - u) ** (3 - i)
+
+    offset = np.zeros((len(path), len(points), 2))
+    xy = np.clip((points + 1) / 2, 0, 1)
+    for i, j, k, dx, dy in cage:
+        weight = basis(xy[:, 0], i) * basis(xy[:, 1], j) * basis(t, k)
+        shift = np.array([scalar(dx, p), scalar(dy, p)])
+        require(max(abs(shift)) <= 100, "Excessive displacement")
+        offset += weight[:, :, None] * shift
+    heights = np.zeros(offset.shape[:2])
+    for band in relief:
+        repeat = band["repeat"]
+        width = band["width"]
+        h = scalar(band["height"], p)
+        phase = band.get("phase", 0)
+        twist = band.get("turns", 0)
+        require(
+            type(repeat) == int
+            and 1 <= repeat <= len(points) // 6
+            and repeat / len(points) <= width <= 0.5
+            and abs(h) <= 5
+            and abs(twist) * repeat <= (len(rows) - 1) / 3
+            and np.isfinite(phase),
+            "Undersampled surface pattern",
+        )
+        uv = np.arange(len(points)) / len(points)
+        delta = ((uv - phase - t * twist) * repeat + 0.5) % 1 - 0.5
+        heights += h * np.exp(-0.5 * (delta / width) ** 2) * np.sin(math.pi * t) ** 2
+    require(
+        np.min(rows[:, 3:5]) + heights.min() > 0.1
+        and (walls is None or np.min(thickness[:, None] + heights) >= 0.2),
+        "Relief breaches inner wall",
+    )
+
     frames = []
     u = np.array(op.get("across", [1, 0, 0]), float)
     require(u.shape == (3,) and np.isfinite(u).all(), "Expected a direction")
@@ -146,9 +212,10 @@ def skin(op, p):
                 plane = cq.Plane(tuple(origin), tuple(x), tuple(np.cross(x, y)))
                 wires.append(cq.Workplane(plane).ellipse(float(a), float(b)).val())
         else:
-            grid = (points[None, :, :] * axes[:, None, :]) @ np.array(frames) + path[
-                :, None, :
-            ]
+            local = points[None, :, :] * axes[:, None, :] + offset
+            if relief and not inner:
+                local += heights[:, :, None] * points
+            grid = local @ np.array(frames) + path[:, None, :]
             require(
                 len(grid) * len(points) * 4**levels <= 5200, "Reduce cage complexity"
             )

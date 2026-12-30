@@ -22,7 +22,7 @@ type M = map[string]any
 
 const uri = "ui://xel-3d-studio/workspace-v191.html"
 const mime = "text/html;profile=mcp-app"
-const version = "0.31.0"
+const version = "0.32.0"
 
 var template, view string
 var size = []int{80, 50, 6}

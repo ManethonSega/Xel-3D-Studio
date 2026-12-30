@@ -23,7 +23,7 @@ def normalize(image):
     return np.asarray(out) > 127
 
 
-def compare(spec, mesh, palette, save=False):
+def compare(spec, mesh, palette, save=False, mounted=None):
     views = spec["views"]
     require(
         isinstance(views, list) and 1 <= len(views) <= 4,
@@ -43,6 +43,8 @@ def compare(spec, mesh, palette, save=False):
     for j, title in enumerate(["Reference", "CAD", "Difference", "Feature checks"]):
         label(22 + 229 * j, 19, title)
     colors = {n: palette.get(n, "#268378") for n in mesh}
+    design = "design" in spec
+    atlas = Image.new("RGB", (540, 180 * len(views))) if design and save else None
     records = []
     for i, view in enumerate(views):
         path = Path(f"target{i}.png")
@@ -58,7 +60,17 @@ def compare(spec, mesh, palette, save=False):
             and abs(angle) <= 360,
             "Invalid view",
         )
-        model, sil = artwork.pose(mesh, colors, eye, 336)
+        if design:
+            import artfit
+
+            camera = artfit.calibrate(view, im.size)
+            model, sil, labels = artwork.pose(
+                mesh, colors, eye, 200, owners=True, camera=camera
+            )
+            if angle:
+                labels = labels.rotate(angle, expand=True)
+        else:
+            model, sil = artwork.pose(mesh, colors, eye, 336)
         if angle:
             sil = sil.rotate(angle, expand=True)
             model = model.rotate(
@@ -180,6 +192,27 @@ def compare(spec, mesh, palette, save=False):
                 extent=list(map(int, mask.getbbox())),
             )
         )
+        if design:
+            v = records[-1]
+            v.update(
+                artfit.measure(
+                    view,
+                    camera,
+                    im,
+                    mask,
+                    model,
+                    sil,
+                    labels,
+                    [mounted.get(k, k) if mounted else k for k in mesh],
+                    a,
+                    b,
+                    atlas,
+                    i,
+                )
+            )
+            v["passed"] = v["passed"] and all(c["passed"] for c in v["components"])
+    if atlas is not None:
+        atlas.save("Overlay.png")
     if save:
         page.save("Visual.png")
     return records
@@ -203,6 +236,10 @@ def rank(records):
 
 def explore(plan, make):
     spec = plan["direction"]
+    if "design" in spec:
+        import artfit
+
+        return artfit.search(plan, make)
     alternatives = spec.pop("alternatives", [])
     require(len(alternatives) <= 5, "Use at most five revisions")
     # Explicit replacement controls keep each candidate editable. Tuning adds
@@ -340,7 +377,13 @@ def explore(plan, make):
 def assess(plan, mesh, colors):
     spec = plan["direction"]
     views = compare(spec, mesh, colors, True)
+    extra = {}
+    if "design" in spec:
+        import artfit
+
+        extra = dict(overlay=digest("Overlay.png"), quality=artfit.quality(views))
     return dict(
+        **extra,
         views=views,
         loadRequired=spec.get("loadRequired", False),
         visual=digest("Visual.png"),

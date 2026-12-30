@@ -15,7 +15,7 @@ import (
 	"time"
 )
 
-//go:embed print_project.py direction.py surfaces.py outside.py atelier.py atelier_worker.py fidelity.py fins.py creative.py artwork.py assembly.py spatial.py camdrive.py bevel.py architect.py motion.py synthesis.py cad.py connectors.py mechanics.py vise.py manufacture.py car.py dfam.py transmission.py gears.py linkage.py iris.py
+//go:embed artfit.py print_project.py direction.py surfaces.py outside.py atelier.py atelier_worker.py fidelity.py fins.py creative.py artwork.py assembly.py spatial.py camdrive.py bevel.py architect.py motion.py synthesis.py cad.py connectors.py mechanics.py vise.py manufacture.py car.py dfam.py transmission.py gears.py linkage.py iris.py
 var assemblyFiles embed.FS
 
 func assemblySchema() M {
@@ -667,6 +667,11 @@ func assembleVariant(args M, trial *variant) (M, error) {
 			return nil, invalid
 		}
 		if d, ok := fit["direction"].(M); ok {
+			if id := arg(d, "overlay"); id != "" {
+				if err := saveFile("Overlay.png", id); err != nil {
+					return nil, err
+				}
+			}
 			if err := saveFile("Visual.png", arg(d, "visual")); err != nil {
 				return nil, err
 			}
@@ -771,7 +776,7 @@ func designImages(r *os.Root, result, report M) (M, error) {
 	if dir != nil {
 		sel, _ = dir["selection"].(M)
 	}
-	for _, id := range []string{arg(sel, "choices"), arg(dir, "visual"), arg(report, "concept"), arg(report, "study"), arg(fit, "image")} {
+	for _, id := range []string{arg(sel, "choices"), arg(dir, "visual"), arg(dir, "overlay"), arg(report, "concept"), arg(report, "study"), arg(fit, "image")} {
 		if id != "" {
 			b, e := readAsset(r, id)
 			if e != nil {
@@ -875,6 +880,17 @@ func judgeDesign(args M) (M, error) {
 		return nil, errors.New("Review the current render and every required feature")
 	}
 	weights := map[string]int{"silhouette": 15, "proportions": 15, "continuity": 20, "identity": 20, "negativeSpace": 10, "detail": 10, "material": 5, "coherence": 5}
+	threshold := 850
+	var measured map[string]float64
+	if arg(dir, "overlay") != "" {
+		threshold = 900
+		weights["continuity"] = 15
+		weights["identity"] = 15
+		weights["judgment"] = 10
+		if unpack(dir["quality"], &measured) != nil || len(measured) < 7 {
+			return nil, invalid
+		}
+	}
 	if len(vote.Scores) != len(weights) {
 		return nil, invalid
 	}
@@ -884,10 +900,14 @@ func judgeDesign(args M) (M, error) {
 		if !ok || v < 0 || v > 10 {
 			return nil, invalid
 		}
-		score += v * w
+		points := v * w
+		if q, ok := measured[name]; ok && (name == "silhouette" || name == "proportions" || name == "detail" || name == "negativeSpace" || name == "coherence") {
+			points = min(points, int(q*10*float64(w)+0.5))
+		}
+		score += points
 	}
 	checks := []M{}
-	ok := score >= 850 && report["passed"] == true
+	ok := score >= threshold && report["passed"] == true
 	if dir["loadRequired"] == true || vote.Study != "" {
 		if !assetID.MatchString(vote.Study) {
 			return nil, errors.New("Supply a structural screen for this revision")

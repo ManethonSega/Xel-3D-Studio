@@ -219,7 +219,7 @@ func provision() error {
 	eng := paths(stage)
 	ctx, cancel := context.WithTimeout(setupContext, 90*time.Second)
 	defer cancel()
-	for _, cmd := range []*exec.Cmd{exec.CommandContext(ctx, eng.python, "-I", "-c", "import cadquery as c, shapely, skfem, scipy.sparse.linalg, fcl; assert fcl.BVHModel; assert c.Workplane().box(1,1,1).val().isValid()"), exec.CommandContext(ctx, eng.parcad, "--version")} {
+	for _, cmd := range []*exec.Cmd{exec.CommandContext(ctx, eng.python, "-I", "-c", "import cadquery as c, shapely, skfem, scipy.sparse.linalg, fcl, cv2, skimage.metrics, skimage.feature; assert fcl.BVHModel; assert c.Workplane().box(1,1,1).val().isValid()"), exec.CommandContext(ctx, eng.parcad, "--version")} {
 		cmd.Dir = stage
 		if b, e := cmd.CombinedOutput(); e != nil {
 			return fmt.Errorf("Engine startup: %w %s", e, strings.TrimSpace(string(b)))
@@ -457,7 +457,7 @@ func (c *checkRun) verify() {
 func probeCAD(eng engines) error {
 	ctx, cancel := context.WithTimeout(setupContext, 90*time.Second)
 	defer cancel()
-	for _, cmd := range []*exec.Cmd{exec.CommandContext(ctx, eng.python, "-B", "-c", "import cadquery as c, OCP, numpy, PIL.Image, shapely, skfem, scipy.sparse.linalg, fcl, ezdxf; assert fcl.BVHModel; assert c.Workplane().box(1,1,1).val().isValid()"), exec.CommandContext(ctx, eng.parcad, "--version")} {
+	for _, cmd := range []*exec.Cmd{exec.CommandContext(ctx, eng.python, "-B", "-c", "import cadquery as c, OCP, numpy, PIL.Image, shapely, skfem, scipy.sparse.linalg, fcl, ezdxf, cv2, skimage.metrics, skimage.feature; assert fcl.BVHModel; assert c.Workplane().box(1,1,1).val().isValid()"), exec.CommandContext(ctx, eng.parcad, "--version")} {
 		if runtime.GOOS == "windows" && cmd.Path == eng.python {
 			cmd.Args = append([]string{eng.python, "-I"}, cmd.Args[1:]...)
 		}
@@ -514,7 +514,7 @@ func setupCall(args M) (M, error) {
 		} else {
 			res["ready"] = true
 			delete(res, "next")
-			res["engines"] = []string{"OCCT", "Manifold", "ParCAD", "CadQuery", "scikit-fem", "SciPy", "Shapely", "FCL", "PrusaSlicer", "Blender"}
+			res["engines"] = []string{"OCCT", "Manifold", "ParCAD", "CadQuery", "scikit-fem", "SciPy", "Shapely", "FCL", "OpenCV", "scikit-image", "PrusaSlicer", "Blender"}
 		}
 	default:
 	}
