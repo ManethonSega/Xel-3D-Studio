@@ -83,7 +83,7 @@ func (a archive) fetch(cache string) error {
 	}
 	defer os.Remove(tmp.Name())
 	defer tmp.Close()
-	client := http.Client{Timeout: 4 * time.Minute}
+	client := http.Client{Timeout: 12 * time.Minute}
 	resp, e := client.Get(a.URL)
 	if e != nil {
 		return e
@@ -291,13 +291,25 @@ func slicerPath() (string, error) {
 		return "", errors.New("Set XEL_TEST_SLICER for development")
 	}
 	a := archive{URL: "https://github.com/prusa3d/PrusaSlicer/releases/download/version_2.8.1/PrusaSlicer-2.8.1%2Bwin64-202409181359.zip", Size: 83934503, SHA256: "c75b640aaf5e1fab0b2d06425b538ea6e9631a6e7c76dc8c481bf410f13d6983"}
+	return portableEngine(a, "Slicing", "PrusaSlicer-2.8.1+win64-202409181359", "prusa-slicer-console.exe")
+}
+
+func blenderPath() (string, error) {
+	if runtime.GOOS != "windows" {
+		return exec.LookPath("blender")
+	}
+	a := archive{URL: "https://download.blender.org/release/Blender4.5/blender-4.5.18-windows-x64.zip", Size: 398359975, SHA256: "a30713554b8fe83e92114d7792a75cbc5204333b6edd886852c82195572a6c34"}
+	return portableEngine(a, "Rendering", "blender-4.5.18-windows-x64", "blender.exe")
+}
+
+func portableEngine(a archive, folder, distribution, program string) (string, error) {
 	h, e := engineHome()
 	if e != nil {
 		return "", e
 	}
-	cache := filepath.Join(filepath.Dir(h), "Slicing")
+	cache := filepath.Join(filepath.Dir(h), folder)
 	home := filepath.Join(cache, a.SHA256[:16])
-	bin := filepath.Join(home, "PrusaSlicer-2.8.1+win64-202409181359", "prusa-slicer-console.exe")
+	bin := filepath.Join(home, distribution, program)
 	if info, e := os.Stat(bin); e == nil && info.Mode().IsRegular() {
 		return bin, nil
 	}
@@ -305,16 +317,16 @@ func slicerPath() (string, error) {
 		return "", e
 	}
 	if e = a.fetch(cache); e != nil {
-		return "", fmt.Errorf("PrusaSlicer setup: %w", e)
+		return "", fmt.Errorf("%s setup: %w", program, e)
 	}
-	stage, e := os.MkdirTemp(cache, "slice-")
+	stage, e := os.MkdirTemp(cache, "stage-")
 	if e != nil {
 		return "", e
 	}
 	defer os.RemoveAll(stage)
 	file := filepath.Join(cache, a.SHA256)
 	if !a.verify(file) {
-		return "", errors.New("Slicer package changed")
+		return "", errors.New("Engine package changed")
 	}
 	if e = extract(file, stage); e != nil {
 		return "", e

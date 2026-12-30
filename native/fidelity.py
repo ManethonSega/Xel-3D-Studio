@@ -27,34 +27,7 @@ def spine(op, p):
     require(mode in ("ellipse", "ribbon", "polygon"), "Invalid spine profile")
     n = op.get("sides", 8)
     require(type(n) == int and 3 <= n <= 48, "Invalid facet count")
-    if "guide" in op:
-        from artwork import reference
-
-        _, im = reference("reference.png")
-        mask = foreground(im)
-        cx, cy, scale = op["guide"]
-        require(
-            0 <= cx <= 1 and 0 <= cy <= 1 and 0.001 <= scale <= 20,
-            "Specify normalized origin and mm per pixel",
-        )
-        for i, row in enumerate(values[1:-1], 1):
-            x, y, z, a, b, r = row
-            iy = round(cy * im.height - z / scale)
-            require(0 <= iy < im.height, "Section outside reference")
-            col = np.flatnonzero(mask[iy])
-            spans = np.split(col, np.where(np.diff(col) > 1)[0] + 1)
-            require(len(col) > 0, "Missing section")
-            span = min(
-                spans, key=lambda g: abs((g[0] + g[-1]) / 2 - cx * im.width - x / scale)
-            )
-            target = ((span[0] + span[-1]) / 2 - cx * im.width) * scale
-            # Bound lateral drift and avoid magnifying a near edge-on section.
-            blend = min(1.0, i / 2, (len(values) - 1 - i) / 2)
-            row[0] += np.clip(target - x, -a * 0.5, a * 0.5) * blend
-            w = abs(math.cos(math.radians(r)))
-            if w > 0.42:
-                new = (len(span) * scale / 2 - b * (1 - w)) / w
-                row[3] += np.clip(new - a, -a * 0.25, a * 0.3) * blend
+    guide(op, values)
     if mode == "polygon" and op.get("panels"):
 
         def polygon(row):
@@ -137,7 +110,7 @@ def trace(op, p):
                 0,
             ]
         )
-    return spine({**op, "sections": np.asarray(rows,dtype=float).tolist()}, p)
+    return spine({**op, "sections": np.asarray(rows, dtype=float).tolist()}, p)
 
 
 def foreground(im):
@@ -315,5 +288,58 @@ def verdict(q, a, best):
             "Explain each visible feature",
         )
         ok = passed and all(c["match"] for c in checks)
+        if cfg.get("scorecard"):
+            # Scores are supplied by the reviewing person or chat. Never infer them from overlap.
+            weights = dict(
+                silhouette=20,
+                proportions=20,
+                continuity=15,
+                identity=15,
+                negativeSpace=10,
+                detail=10,
+                material=5,
+                coherence=5,
+            )
+            marks = feedback.get("scores", {})
+            require(
+                isinstance(marks, dict)
+                and marks.keys() == weights.keys()
+                and all(type(x) is int and 0 <= x <= 10 for x in marks.values()),
+                "Rate all eight visual criteria from 0 to 10",
+            )
+            total = sum(marks[k] * w for k, w in weights.items()) / 10
+            status.update(scores=marks, score=total)
+            ok = ok and total >= 80
         status.update(feedback=checks, visual=ok, state="Accepted" if ok else "Rebuild")
     return status
+
+
+def guide(op, values):
+    if "guide" in op:
+        from artwork import reference
+
+        _, im = reference("reference.png")
+        mask = foreground(im)
+        cx, cy, scale = op["guide"]
+        require(
+            0 <= cx <= 1 and 0 <= cy <= 1 and 0.001 <= scale <= 20,
+            "Specify normalized origin and mm per pixel",
+        )
+        for i, row in enumerate(values[1:-1], 1):
+            x, y, z, a, b, r = row
+            iy = round(cy * im.height - z / scale)
+            require(0 <= iy < im.height, "Section outside reference")
+            col = np.flatnonzero(mask[iy])
+            spans = np.split(col, np.where(np.diff(col) > 1)[0] + 1)
+            require(len(col) > 0, "Missing section")
+            span = min(
+                spans, key=lambda g: abs((g[0] + g[-1]) / 2 - cx * im.width - x / scale)
+            )
+            target = ((span[0] + span[-1]) / 2 - cx * im.width) * scale
+            # Bound lateral drift and avoid magnifying a near edge-on section.
+            blend = min(1.0, i / 2, (len(values) - 1 - i) / 2)
+            row[0] += np.clip(target - x, -a * 0.5, a * 0.5) * blend
+            w = abs(math.cos(math.radians(r)))
+            if w > 0.42:
+                new = (len(span) * scale / 2 - b * (1 - w)) / w
+                row[3] += np.clip(new - a, -a * 0.25, a * 0.3) * blend

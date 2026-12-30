@@ -1,6 +1,7 @@
 """Private Xel assembly worker. Only fixed modules and verified project solids are read."""
 
 import sys
+import os
 import json
 from pathlib import Path
 import math
@@ -464,6 +465,9 @@ def generate(q, auto, ctx=None):
         stepHash=hashlib.sha256(Path("Assembly.step").read_bytes()).hexdigest(),
         passed=True,
     )
+    if os.environ.get("XEL_BLENDER"):
+        import atelier
+        atelier.capture(tri, report.get("colors", {}), ctx["index"] if ctx else 0, art if ctx else {})
     if drive:
         live.emit("Slicing print plates")
         actual = dfam.sliced(q, sorted(Path("Plates").glob("*.3mf")))
@@ -547,7 +551,11 @@ def generate(q, auto, ctx=None):
 if __name__ == "__main__":
     try:
         job = json.load(sys.stdin)
+        render = job["spec"].pop("studioRender", False)
         result = run(job["spec"], job["correct"])
+        if render and result.get("passed") and "stepHash" in result:
+            import atelier
+            result = atelier.finish(result)
     except connectors.Choice as c:
         result = c.data
     except Exception as e:

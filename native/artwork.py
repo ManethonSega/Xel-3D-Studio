@@ -59,6 +59,9 @@ def thread(op, p):
 
 
 def form(op, p):
+    if op.get("type") in ("petal", "field"):
+        import atelier
+        return atelier.organic(op, p)
     if op.get("type") in ("spine", "trace"):
         import fidelity
 

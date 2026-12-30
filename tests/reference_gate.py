@@ -22,7 +22,7 @@ def exercise(s):
         brief="A tapered test shell",
         aspect=0.9,
         eye=[0, -1, 0],
-        fidelity=dict(features=["Tapered top", "Flat foot"]),
+        fidelity=dict(scorecard=True, features=["Tapered top", "Flat foot"]),
         concepts=[
             dict(name="Rejected", features=[op("Body", "new", "rect(55,8).extrude(6)")])
         ],
@@ -75,8 +75,17 @@ def exercise(s):
     )
     assert not call(**head(match), appraisal=json.dumps(review)).get("saved")
     review["image"] = f["image"]
+    assert not call(**head(match), appraisal=json.dumps(review)).get("saved")
+    review["scores"] = dict.fromkeys(
+        "silhouette proportions continuity identity negativeSpace detail material coherence".split(),
+        8,
+    )
     checked = call(**head(match), appraisal=json.dumps(review))
-    assert gate(checked)["visual"] and checked["mechanism"]["accepted"]
+    assert (
+        gate(checked)["score"] == 80
+        and gate(checked)["visual"]
+        and checked["mechanism"]["accepted"]
+    )
     files(s, checked)
     review["checks"][0].update(
         match=False, why="The upper radius needs another construction."

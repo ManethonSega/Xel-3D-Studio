@@ -1092,6 +1092,7 @@ export function studio(document, data, host) {
   }
   const dropHeight = () => Math.min(25, span * 0.12),
     pushSpeed = () => Math.min(0.35, Math.sqrt(span * 0.0008));
+  const still = r.mechanism?.render;
   const art = r.mechanism?.artwork;
   const chosen = art?.concepts[art.chosen-1];
   function artCard(c, active, full=false) {
@@ -1108,6 +1109,7 @@ export function studio(document, data, host) {
     const fit=art.fidelity, plan=r.mechanism.breakaway;
     if(fit) return sub("Reference review",`<div id="concepts" class="xelReview">
       <div class="reviewBadge">Geometry checked · ${esc(fit.state)}</div>
+      ${fit.score!=null?`<p>Visual review · ${fit.score} / 100</p>`:''}
       <p>${esc(art.brief)}</p>
       ${artCard(chosen,true)}
       <div class="artTools">${btn('compareArt','','Compare outlines')}${plan?btn('finEdit','','Breakaway fins'):''}</div>
@@ -1216,6 +1218,9 @@ export function studio(document, data, host) {
       body +=
         (Object.keys(r.params).length || parts.some((p) => p.cad) ? parameterPanel() : '') + partsPanel();
       if (art) body=artPanel()+body;
+      if (still && host.previews.get(still.image)) body=sub('Studio render',
+        `<button class="artImage" data-act="studioImage" aria-label="Enlarge studio render"><img alt="Checked assembly" src="${host.previews.get(still.image)}"></button>
+        <p class="muted">Blender Cycles · ${still.parts} parts · Click to enlarge</p>`)+body;
     }
     if (tab === 'try') {
       const choices = [
@@ -1902,6 +1907,9 @@ export function studio(document, data, host) {
         }
         return revise(art.chosen,{breakaway:settings});
       }
+      case 'studioImage':
+        dialog('Studio render',`<div class="reviewSheet"><img src="${host.previews.get(still.image)}" alt="Rendered assembly"><p>Blender ${esc(still.version)} · ${still.triangles.toLocaleString()} triangles · STEP ${esc(still.step.slice(0,12))}</p></div>`);
+        break;
       case 'compareArt':
         if(art.fidelity) {
           dialog('Reference and CAD',`<div class="reviewSheet"><img src="${host.previews.get(chosen.image)}" alt="Reference and CAD with outline comparison"><p>${esc(art.fidelity.state)} · ${(chosen.referenceOverlap*100).toFixed(1)}% outline overlap. Compare proportions and details separately.</p></div>`);
@@ -2164,7 +2172,7 @@ export function studio(document, data, host) {
   renderTools();
   renderPanel();
   resize();
-  if (art) changeTab('design');
+  if (art || still) changeTab('design');
   else if (r.studies.length) changeTab('try');
   else if (coupled) changeTab('try');
   else if (r.mechanism?.fabrication) {trial='drive'; changeTab('try');}

@@ -3,11 +3,21 @@ name: xel-creative
 description: Lead industrial design, styling and visual refinement of printable products in Xel 3D Studio. Generate different constructions, inspect real CAD images, compare finalists and recheck function.
 ---
 
-# Run 23 | Product design
+# Run 24 | Product design
 
 Use xel-plate for the single live workspace, setup, protected engineering, local files and export. Start the workspace at the first request. Reuse its token. Use a fresh live_build run for each operation and poll status until finished. Keep the final revision there.
 
-## Run 23 | Match a visual reference
+## Design the outside and inside together
+
+For organic products, establish the silhouette, negative space, proportions, surfaces and intended contacts first. Use a user reference or an available in-chat concept image when appropriate. Keep the approved view unchanged for comparison. Reserve exact fits, motion envelopes, walls, access and print orientation in the mechanical model. Design around those volumes. Never use a concept drawing as evidence of the finished part.
+
+For a new assembly correct or build request, set studioRender:true as a top-level boolean. The first use downloads a verified portable Blender package (398 MB), then runs locally without a service or key. Use the existing workspace. For creative briefs use these data-only features in art.features or concepts[].features with part, op (new/add/cut) and optional shift and repeat.
+* type petal uses sections of [x,y,z,halfWidth,halfDepth,twistDegrees]. Supply 2 to 12 in increasing Z, radii at least 0.15 mm. Blender interpolates cubic controls and Xel lofts exact elliptical profiles. Use ruled:true for short sharp transitions. Check for self intersections.
+* type field takes balls of [x,y,z,radius], 2 to 12 overlapping spheres of radius at least 0.5 mm. blend is smooth union distance in mm (0.01 to 50, default 2). The field is sampled at 15 heights and 32 directions and fitted to periodic CAD sections. Allow for approximation and clipped poles. Each horizontal section needs one radial interval. Split branches into separate features and check CAD after union. Use CAD cuts or preserved lands for precision interfaces.
+* Use assembly review to fetch the actual Cycles image and CAD views. Compare every essential feature in the same orientation. Require fidelity.scorecard:true for new reference briefs. In appraisal add scores with integer ratings from 0 to 10 for silhouette, proportions, continuity, identity, negativeSpace, detail, material and coherence (weights 20,20,15,15,10,10,5,5). Require 80/100, all essential features and outline checks. Give candid reasons. Revise geometry for failed features and repeat all checks. Keep incomplete work in review. Ratings are subjective. Do not invent a review or imply user approval.
+* Studio.png is included in the manufacturing ZIP. Never claim the field is exact or that a rendered product is print tested.
+
+## Match a visual reference
 
 When the user supplies an image or chooses a concept drawing, this workflow takes precedence over open-ended exploration. Attach the actual image every time you start a matching project. Never substitute a guessed proportion or a text-only description. For multiple products isolate each item from shadows and other drawings. Use a transparent PNG foreground or plain contrasting background. Upload via design_asset, then pass the returned asset ID as assembly reference. Preserve the reference across revisions. If unavailable, request the missing image or clearly label a study as exploratory.
 

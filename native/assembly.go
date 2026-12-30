@@ -13,7 +13,7 @@ import (
 	"time"
 )
 
-//go:embed fidelity.py fins.py creative.py artwork.py assembly.py spatial.py camdrive.py bevel.py architect.py motion.py synthesis.py cad.py connectors.py mechanics.py vise.py manufacture.py car.py dfam.py transmission.py gears.py linkage.py iris.py
+//go:embed atelier.py atelier_worker.py fidelity.py fins.py creative.py artwork.py assembly.py spatial.py camdrive.py bevel.py architect.py motion.py synthesis.py cad.py connectors.py mechanics.py vise.py manufacture.py car.py dfam.py transmission.py gears.py linkage.py iris.py
 var assemblyFiles embed.FS
 
 func assemblySchema() M {
@@ -45,10 +45,11 @@ func assemblySchema() M {
 			"nozzle": num, "layer": num, "modulus": num, "limit": num, "strain": num,
 			"shear": num, "pull": num, "torque": num, "coupon": M{"type": "boolean"},
 			"sites": M{"type": "array", "minItems": 1, "maxItems": 8, "items": site}}},
-		"action":    M{"type": "string", "enum": []string{"build", "correct", "test", "prepare", "status", "open", "review"}},
-		"kind":      M{"type": "string", "enum": []string{"vise", "custom", "car", "transmission", "iris", "invent", "form"}},
-		"appraisal": M{"type": "string", "maxLength": 8192, "description": "Render-bound creative critique and bounded revision JSON"},
-		"art":       M{"type": "string", "maxLength": 65536, "description": "Run 23 JSON design brief, fidelity requires an attached reference and feature list. Optional breakaway support profile, optional creative study settings, with features, protected regions, visual targets, concepts and material palettes."}, "pick": M{"type": "integer", "minimum": 0, "maximum": 4}, "reference": str,
+		"action":       M{"type": "string", "enum": []string{"build", "correct", "test", "prepare", "status", "open", "review"}},
+		"kind":         M{"type": "string", "enum": []string{"vise", "custom", "car", "transmission", "iris", "invent", "form"}},
+		"studioRender": M{"type": "boolean", "description": "Local Blender studio image of checked geometry. Required for petal or field features. Downloads verified portable Blender on first use."},
+		"appraisal":    M{"type": "string", "maxLength": 8192, "description": "Render-bound creative critique and bounded revision JSON"},
+		"art":          M{"type": "string", "maxLength": 65536, "description": "Run 23 JSON design brief, fidelity requires an attached reference and feature list. Optional breakaway support profile, optional creative study settings, with features, protected regions, visual targets, concepts and material palettes."}, "pick": M{"type": "integer", "minimum": 0, "maximum": 4}, "reference": str,
 		"project": str, "base": M{"type": "integer", "minimum": 1}, "title": str, "job": str,
 		"ratio": num, "terminal": M{"type": "string", "enum": []string{"drum", "flange"}}, "direct": M{"type": "boolean"}, "backstop": M{"type": "boolean"}, "pull": num, "radius": num, "modulus": num, "allowable": num, "efficiency": num, "diameter": num, "backlash": num, "aperture": num, "blades": M{"type": "integer", "enum": []int{6, 8, 10}},
 		"components": M{"type": "array", "minItems": 2, "maxItems": 12, "items": M{"type": "object", "properties": props, "additionalProperties": false, "required": []string{"name", "project", "revision"}}},
@@ -89,10 +90,10 @@ func assemblyCall(args M) (M, error) {
 		if e != nil {
 			return nil, e
 		}
-		if m.Mechanism["artwork"] == nil {
+		if m.Mechanism["artwork"] == nil && m.Mechanism["render"] == nil {
 			return nil, invalid
 		}
-		return designImages(r, cadResult(M{"project": m.Project, "revision": n, "artwork": m.Mechanism["artwork"]}), m.Mechanism)
+		return designImages(r, cadResult(M{"project": m.Project, "revision": n, "render": m.Mechanism["render"], "artwork": m.Mechanism["artwork"]}), m.Mechanism)
 	}
 	if action == "open" {
 		if len(args) != 2 {
@@ -276,7 +277,7 @@ func assembleVariant(args M, trial *variant) (M, error) {
 	if prior, ok := gallery["fidelity"].(M); ok {
 		for k := range args {
 			switch k {
-			case "base", "action", "project", "title", "appraisal", "art", "pick":
+			case "base", "action", "project", "title", "appraisal", "art", "pick", "studioRender":
 			default:
 				return nil, invalid
 			}
@@ -506,7 +507,7 @@ func assembleVariant(args M, trial *variant) (M, error) {
 		}
 	}
 	limit := 10 * time.Minute
-	if spec["art"] != nil {
+	if spec["art"] != nil || spec["studioRender"] == true {
 		limit = 30 * time.Minute
 	}
 	ctx, cancel := engineContext(limit)
@@ -518,6 +519,16 @@ func assembleVariant(args M, trial *variant) (M, error) {
 		if v, ok := os.LookupEnv(key); ok {
 			cmd.Env = append(cmd.Env, key+"="+v)
 		}
+	}
+	if spec["studioRender"] == true {
+		if spec["kind"] == "part" {
+			return nil, errors.New("Use studioRender on an assembly or form")
+		}
+		engine, err := blenderPath()
+		if err != nil {
+			return nil, err
+		}
+		cmd.Env = append(cmd.Env, "XEL_BLENDER="+engine)
 	}
 	cmd.Env = append(cmd.Env, "OPENBLAS_NUM_THREADS=1", "OMP_NUM_THREADS=1")
 	if e := prepareLive(cmd); e != nil {
@@ -534,6 +545,15 @@ func assembleVariant(args M, trial *variant) (M, error) {
 	lines := bytes.Split(bytes.TrimSpace(out), []byte("\n"))
 	if json.Unmarshal(lines[len(lines)-1], &report) != nil {
 		return nil, errors.New("Missing assembly result")
+	}
+	if render, ok := report["render"].(M); ok {
+		b, err := os.ReadFile(filepath.Join(dir, "Studio.png"))
+		if err != nil || digest(b) != arg(render, "image") || arg(render, "step") != arg(report, "stepHash") {
+			return nil, invalid
+		}
+		if _, err = assetCall(M{"blob": base64.StdEncoding.EncodeToString(b)}); err != nil {
+			return nil, err
+		}
 	}
 	if gallery, ok := report["artwork"].(M); ok {
 		if review, ok := gallery["studio"].(M); ok {
@@ -616,6 +636,13 @@ func assembleVariant(args M, trial *variant) (M, error) {
 }
 
 func designImages(r *os.Root, result, report M) (M, error) {
+	if render, ok := report["render"].(M); ok {
+		b, e := readAsset(r, arg(render, "image"))
+		if e != nil {
+			return nil, e
+		}
+		result["content"] = append(result["content"].([]M), M{"type": "image", "mimeType": "image/png", "data": base64.StdEncoding.EncodeToString(b)})
+	}
 	gallery, ok := report["artwork"].(M)
 	if !ok {
 		return result, nil

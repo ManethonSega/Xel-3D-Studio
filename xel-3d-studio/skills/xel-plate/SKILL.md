@@ -3,6 +3,10 @@ name: xel-plate
 description: Design creative products, concept art, organic forms, textures, materials, bevel gears, cams and spatial linkages. Design snap fits, removable hinges, keyed hubs and torque connections. Create and edit 3D models in Xel 3D Studio inside ChatGPT Desktop on Windows. Use for planetary gears, transmissions, winches, mechanical irises, ring-driven apertures, DfAM, support reduction, support-free geometry, teardrop and diamond bores, slicing, elephant foot, automatic reinforcement, design improvement, print feedback, structural stress, deformation, buckling, print-in-place cars, self-centering vises, constrained mechanical assemblies, motion and fit tests, Xel 3D Studio, timeline replay, pinned 3D notes, sketch cuts, functional parts with ParCAD and CadQuery, STEP inspection and correction, visual critique, profiles, sketches, photos, CAD and mesh imports, protection marks, revisions, STL, plate arrangement, 3MF, reprints and calibration plates with STEP export.
 ---
 
+## Organic surfaces and presentation
+
+Follow xel-creative for outside-in design. Pass studioRender:true on assembly requests for Blender petal sections, signed-distance field blends or a Cycles image of checked parts. Review that image and the CAD views before presenting designs. Keep functional cuts and interfaces in solid CAD. The first use retrieves a verified 398 MB Blender archive, with no paid API or separate viewer.
+
 ## Saving a file on Windows
 
 For an export, use the saved revision in the existing Xel workspace. Select the file type under Export, then choose Save As to pick a destination in Windows. The separate export progress panel shows the verified path and Open folder after the write and read-back succeed. Retry after cancellation or failure. A saved design revision is separate from a file export. Download via ChatGPT is an alternative when the host offers it. It cannot confirm the folder or the bytes on disk. Never infer a download location or claim success from a prompt. Do not send local paths or file bytes into model context.
