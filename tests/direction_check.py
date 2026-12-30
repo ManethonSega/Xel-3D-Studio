@@ -7,7 +7,7 @@ import outside_check as legacy
 
 
 def key():
-    return sys.argv[sys.argv.index("--direction") + 1]
+    return sys.argv[sys.argv.index("--direction" if "--direction" in sys.argv else "--fidelity") + 1]
 
 
 def drawing(s, paths):
@@ -169,7 +169,7 @@ def references(s, name, plan, ref):
     ]
 
 
-def propose(s, plan, ref=None):
+def propose(s, plan, ref=None, submit=None):
     name = key()
     forms = {f["name"]: f for f in plan["forms"]}
 
@@ -355,7 +355,7 @@ def propose(s, plan, ref=None):
         )
         alt("Short wheel", Knob=cad("box(13,28,28).translate((78,0,23))"))
     cues, refs = references(s, name, plan, ref)
-    return send(s, plan, ref, cues, refs, variants)
+    return (submit or send)(s, plan, ref, cues, refs, variants)
 
 
 def send(s, plan, ref, cues, refs, variants, tune=None):
