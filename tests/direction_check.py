@@ -223,6 +223,11 @@ def propose(s, plan, ref=None):
                         twist * (1 - j / len(zs)),
                     ]
                 )
+            if tag == "Low":
+                # Keep the new leaf upright at the annular seat before it twists.
+                rows[1][1], rows[1][5] = -21, 0
+                for j, row in enumerate(rows[2:]):
+                    row[1], row[5] = -18 * (1 - j / 12), -16 * (1 - j / 12)
             profile = [
                 [1, 0],
                 [0.8, 0.46],
@@ -400,6 +405,7 @@ def start(s):
     name = key()
     if name == "Driver":
         challenge(s)
+        load_control(s)
     q = holdout(s) if name == "Guide" else legacy.design(s, name, propose)
     if name == "Driver":
         a = json.loads(q["art"])
@@ -702,3 +708,95 @@ def holdout(s):
         envelope=token,
         decision="Keep the cable path open and preserve material under the flared foot.",
     )
+
+
+def load_control(s):
+    """An overloaded abstract cube must fail even with maximum visual scores."""
+    from structural_check import study
+
+    ref = drawing(s, [(B, [(-40, -40), (40, 40)])])
+    outer = dict(
+        name="Core",
+        part="Body",
+        op="new",
+        shape=legacy.block("Blank", "box(22,22,22)")["shape"],
+    )
+    direction = dict(
+        views=[dict(asset=ref, eye=FRONT, minimum=0.91)],
+        cues=["Control"],
+        loadRequired=True,
+    )
+    plan = dict(
+        intent="Abstract assessment",
+        bounds=[-25, -25, -25, 25, 25, 25],
+        minimum=0.9,
+        forms=[outer],
+        direction=direction,
+    )
+    study0 = invoke(s, action="study", outside=json.dumps(plan), studioRender=True)[
+        "structuredContent"
+    ]
+    art = dict(
+        brief=plan["intent"],
+        aspect=1,
+        eye=FRONT,
+        concepts=[
+            dict(
+                name="Uniform",
+                features=[legacy.slot(outer)],
+                colors={"Body": "#477774"},
+            )
+        ],
+    )
+    r = invoke(
+        s,
+        action="correct",
+        kind="form",
+        art=json.dumps(art),
+        studioRender=True,
+        envelope=study0["envelope"],
+        decision="Bench verification of load gates.",
+    )["structuredContent"]
+    b = r["mechanism"]
+    vote = dict(
+        render=b["render"]["image"],
+        visual=b["outside"]["direction"]["visual"],
+        checks=[dict(match=True, why="All sides in the control")],
+        scores=dict.fromkeys(
+            "silhouette proportions continuity identity negativeSpace detail material coherence".split(),
+            10,
+        ),
+    )
+
+    def rate(m, bad):
+        return s.call(
+            "assembly",
+            action="judge",
+            project=m["project"],
+            base=m["revision"],
+            judgment=json.dumps(vote),
+            bad=bad,
+        ).get("structuredContent")
+
+    rate(r, True)
+    a, _ = study(
+        s,
+        "solid",
+        r,
+        fixed="-Z",
+        loaded="+Z",
+        direction="-Z",
+        component="Body",
+        allowable=0.01,
+        newtons=1500,
+    )
+    vote["study"] = a["id"]
+    result = rate(r, False)
+    assert (
+        not result["mechanism"]["accepted"]
+        and not result["mechanism"]["outside"]["direction"]["screen"][
+            "withinThresholds"
+        ]
+    )
+    rate(result, True)
+    print("PASS mandatory, overloaded and stale structural evidence")
