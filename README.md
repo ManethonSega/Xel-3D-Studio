@@ -9,6 +9,8 @@
 
 Describe a product and show Xel what it should look like. Compare alternative shapes, fit the moving parts and see where the resulting CAD diverges from your drawing.
 
+[Try a design](#try-a-design) · [Run 29 plan](#run-29-plan) · [Run 28 results](#run-28-results) · [Release history](CHANGELOG.md)
+
 ![The Windows workspace showing the ring-driven flower and visual review](docs/screenshots/Run28-Flower-studio.png)
 
 ## Try a design
@@ -38,6 +40,161 @@ Give ChatGPT one known dimension, the views you trust and the features that must
 In the [controlled sleeve test](tests/param_check.py), Xel changed the bulge from 1 to 5 mm while preserving the 60 mm height and 11 mm rim radius. The assembled outline reached 98.9% overlap with both landmarks in tolerance. One rejected change exceeded its dimensional bounds. [See the alternatives](docs/screenshots/Direction-Formula-Choices.png). This simple drawing supplies scale and orientation. A single photograph cannot establish hidden depth, wall thickness or mechanical fit.
 
 ![Sleeve reference, CAD and measured edge positions](docs/screenshots/Direction-Formula-Fit.png)
+
+## Run 29 plan
+
+**Planned · 25 requirements · 20 test designs.** Version 0.33.0 includes [Run 28](#run-28-results). Run 29 is a proposal awaiting implementation and Windows testing.
+
+**Can Xel work out how a shape was built, then change it correctly?** In Run 28, the pleated shade matched 99% of the silhouette in its weakest view. When asked to predict a new height, Xel did no better than leaving the shape unchanged. Run 29 will test whether Xel can recover the pleat count, underlying profile and twist, then rebuild the shade at an unseen setting.
+
+ChatGPT will interpret the design brief and critique renders. Xel will compare ways to build each feature, fit the dimensions locally and apply the simplest accurate construction that passes the engineering checks. A successful edit creates a new revision. Uncertain changes stay in review with the previous design intact.
+
+**Product boundaries.** Keep one workspace inside ChatGPT Desktop on Windows x64, with local geometry processing and **zero mandatory additional AI subscription or API costs**. No separate viewer, Xel server or paid inference service. Keep the editor usable when a specialist engine is missing. Identify the affected check and offer repair.
+
+### Proposed engines
+
+| Input | First choice | What Xel must verify |
+| --- | --- | --- |
+| Artwork or photos | ChatGPT, OpenCV and the existing Xel construction tools | Extract landmarks and proportions. Record scale, hidden surfaces and unresolved depth as assumptions. Request a dimension or another view when ambiguity affects fit. |
+| STEP solids | [Quiddity](https://github.com/pzfreo/quiddity) and Open CASCADE | Identify features, dimensions and relationships directly on the solid. Cross-check measurements and preserve mating faces. |
+| Simple mechanical meshes | [mesh2cad](https://github.com/emirmrkaljevic/mesh2cad) and CadQuery | Recover named dimensions, rebuild the model and verify that changing a parameter affects the intended feature. |
+| Freeform or mixed meshes | [SurfaceCraft](https://github.com/d0pawlus/SurfaceCraft) and Open CASCADE | Compare primitive, freeform and hybrid fits. Inspect gaps, thin walls and patch count after STEP export. |
+| Repeating or changing sections | NumPy and SciPy | Estimate symmetry, pitch, twist and taper. Fit alternative formulas and test them on sections excluded from fitting. |
+
+<details>
+<summary><strong>Why these choices? Evidence from preliminary Linux experiments</strong></summary>
+
+These were separate experiments with [Run 28](#run-28-results) data. They establish what to test on Windows. The three proposed integrations are not bundled in 0.33.0.
+
+* **Quiddity 0.7.7** returned feature records for seven STEP parts. It recovered an 8.5 mm through-hole and 14.5 mm depth on the Coast bushing. Other classifications need independent checks.
+* **mesh2cad 0.44.0** produced editable scripts for two of seven meshes. CadQuery rebuilt both after the bushing bore changed from 8.5 to 9.0 mm and the iris leaf hole from 6.4 to 6.9 mm. One rounded outline was rejected and four jobs exceeded the 65-second trial limit.
+* **SurfaceCraft 0.4.0** produced valid solids for the bushing, iris leaf and canopy. The bushing grew from 9 to 228 faces and the canopy from 120 to 3,906. An accurate surface can still be difficult to edit.
+* **SciPy** analysis of 288 saved shade sections found 24 pleats, six underlying points and about 44.8° of twist. The [ParCAD script](https://github.com/ierehon1905/parcad/blob/e68875b8b50f8ae7349236bef009d3776dff6c49/examples/pleated-shade.js) specifies 24, six and 45°. This measured three parameters. Rebuilding the shade remains an open test.
+
+</details>
+
+### Requirements
+
+<details>
+<summary><strong>1 to 5 · Recognise the construction</strong></summary>
+
+| ID | Capability | Evidence required |
+| --- | --- | --- |
+| 1 | Decompose the product | Identify components, feature boundaries and openings. Keep independently moving bodies separate. |
+| 2 | Recognise geometric primitives | Fit planes, cylinders, cones, spheres and tori. Report axes, dimensions, fit error and unmatched regions. |
+| 3 | Recognise organic surfaces | Identify where a loft, sweep or freeform patch is plausible. Record uncertain boundaries and continuity breaks. |
+| 4 | Detect symmetry and repetition | Recover mirrors, linear and circular arrays, counts, pitch and phase. Check for missing or irregular members. |
+| 5 | Infer mathematical relationships | Distinguish independent controls from derived dimensions. Test proposed constraints against another configuration and report ambiguity. |
+
+</details>
+
+<details>
+<summary><strong>6 to 12 · Predict, compare and apply geometry</strong></summary>
+
+| ID | Capability | Evidence required |
+| --- | --- | --- |
+| 6 | Propose constructions automatically | Use measured features and the brief to suggest viable ways to build each region. Explain the evidence for each. |
+| 7 | Compare different constructions | Try at least two distinct methods for ambiguous regions when feasible. Record why a method was excluded. Parameter variations alone count as one method. |
+| 8 | Optimise dimensions together | Fit bounded parameters across views and components. Preserve fixed dimensions and report starting values, final values and residual errors. |
+| 9 | Fit Bézier and NURBS geometry | Measure fit, seam gaps and tangent continuity. Record the number of control points and patches. |
+| 10 | Recover curved spines and varying sections | Estimate the centreline, profile, taper, orientation and wall thickness. Check for self-intersection and pinching. |
+| 11 | Choose the best valid construction | Reject invalid solids and engineering failures first. Compare fit and artistic fidelity, then prefer simpler geometry within the declared uncertainty. |
+| 12 | Apply the selected construction | Rebuild the whole assembly, show before and after views and save a reversible revision. Explain unresolved alternatives and let the user choose where needed. |
+
+</details>
+
+<details>
+<summary><strong>13 to 20 · Edit, critique and verify</strong></summary>
+
+| ID | Capability | Evidence required |
+| --- | --- | --- |
+| 13 | Generate editable construction scripts | Provide named parameters, units, bounds and a reproducible build. Reopen the result and change a dimension without manually rewriting the script. |
+| 14 | Recover dependencies between parts | Change a driving dimension and verify that dependent components follow while unrelated geometry stays fixed. |
+| 15 | Protect functional interfaces | Recheck bores, threads, snap fits, alignment, travel, clearance and assembly access where applicable. Keep specified round holes round. |
+| 16 | Compare multiple views | Show silhouette, interior edges, openings, feature positions and local differences from matched cameras. For 3D inputs, also measure surface distances in both directions. |
+| 17 | Critique and correct the design | ChatGPT reviews actual renders against the brief, proposes a specific edit and compares the rebuilt result. Record the critique and any manual intervention. |
+| 18 | Predict unseen settings | Save predictions before revealing targets. Test independent and combined parameter changes where identifiable. Compare against unchanged geometry and the Run 28 predictor. |
+| 19 | Roll back regressions | Deliberately test a bad edit, cancellation, timeout and missing engine. Keep the last valid revision, explain the failure and preserve the ability to retry. |
+| 20 | Qualify and publish | Test the packaged plugin on Windows. Verify the workspace, engine setup, revision recovery and exports. Publish scores, limits, screenshots, release notes and the verified plugin version. |
+
+</details>
+
+<details>
+<summary><strong>21 to 25 · Reuse open-source tools and control complexity</strong></summary>
+
+| ID | Capability | Evidence required |
+| --- | --- | --- |
+| 21 | Integrate SurfaceCraft | Run its local command-line interface on curved and mixed meshes. Independently reopen STEP, check validity and report deviation, coverage, face count and runtime. |
+| 22 | Integrate Quiddity | Compare recognised STEP features against known dimensions and revisions. Flag missed features and false positives, including reordered solids. |
+| 23 | Route suitable meshes to mesh2cad | Check suitability before conversion. Validate named edits and handle refusals or timeouts without presenting a faceted fallback as recovered parameters. |
+| 24 | Discover periodic geometry | Estimate count, phase and twist over many sections using Fourier analysis. Distinguish a fundamental pattern from its harmonics and verify on withheld sections. |
+| 25 | Penalise unnecessary complexity | Compare independent parameters, operations, faces, patches and control points at equivalent accuracy. Demonstrate that a simpler editable construction wins when it preserves detail and fit. |
+
+</details>
+
+### Acceptance tests
+
+**Eight product briefs, nine ParCAD designs and three unseen designs.** Record each outcome separately. Use the same reconstruction code for every design. The test harness keeps product identities, source scripts and expected answers separate. Prohibit product-specific branches, stored solutions and lookups by filename or geometry fingerprint.
+
+<details>
+<summary><strong>Products 1 to 8 · Artwork, form and function</strong></summary>
+
+Keep the [Run 28 view targets and comparisons](#reconstructing-the-product-exterior). The first five products still need redesign. The last three await visual review. Record any starting geometry supplied to the solver.
+
+| Test | Product | What to verify alongside the visual targets |
+| --- | --- | --- |
+| 1 | Coast 130 | Lighter canopy and rounded body, door access, steering travel and free wheel rotation. |
+| 2 | Ember lamp | Two distinct curls, central veins, open space between tips, wall thickness and LED access. |
+| 3 | Prism iris jar | Twisted facets, compact screw-on lid, visible blades, full mouth clearance and an unobstructed interior. |
+| 4 | Ratchet driver | Sculpted grip, visible selector, collar alignment and drive access. |
+| 5 | Open clock | Open dial, arch proportions, gear placement and moving clearances. |
+| 6 | Cartridge sharpener | Cartridge removal, cutting insert envelope and shavings cavity. |
+| 7 | Folding headphone stand | Arm proportions, folding travel and pivot clearance. Report physical retention and stability separately. |
+| 8 | Ring-driven flower | Repeated petals, synchronised motion and clearance throughout travel. |
+
+</details>
+
+<details>
+<summary><strong>Products 9 to 17 · ParCAD geometry and parameter recovery</strong></summary>
+
+Replay the [nine pinned ParCAD references](tests/gallery_check.py) only in the test harness. Keep anonymous mesh recovery, STEP-based prediction and artwork-only fitting as separate trials. Use the [Run 28 measurements](#can-xel-recover-the-geometry-in-the-parcad-gallery) as the comparison baseline.
+
+| Test | Reference | What the hidden configuration tests |
+| --- | --- | --- |
+| 9 | Saturn V F-1 engine | Pump displacement and part correspondence when the number of solids changes. |
+| 10 | Wright J-5 Whirlwind | Crank angle and coordinated movement of linked components. |
+| 11 | Block Island lighthouse lens | Scale changes while preserving repeated lens details. |
+| 12 | Armillary sphere | Ring tilt about the correct pivot and axis. |
+| 13 | Ship’s screw | Blade radius and the resulting change in blade shape. |
+| 14 | Folding fan | Thin sticks, correct count and angular spacing as the fan opens. |
+| 15 | Camera iris | Blade motion and the aperture at a new setting. |
+| 16 | Pleated lampshade | Pleat count, underlying profile, twist and the rebuilt surface after changing height. |
+| 17 | Pendant lamp | Rim position and the corresponding change in the curved shell. |
+
+</details>
+
+<details>
+<summary><strong>Products 18 to 20 · Unseen designs</strong></summary>
+
+Freeze the implementation before selecting three new briefs. Reserve one mechanical part, one organic form and one assembly combining both. Keep identities, target geometry and expected measurements out of development. Record the frozen commit, inputs and first attempt for each. Publish the briefs with the results. Label any later tuning as a retest.
+
+</details>
+
+### How to judge Run 29
+
+1. **Declare the evidence first.** Set units, tolerances, fixed interfaces, cameras, material, printer and required edits before fitting. Separate supplied facts from inferred dimensions. Record any missing evidence.
+2. **Measure geometry and editability separately.** For 3D comparisons report mean, 95th percentile and worst sampled surface distance, coverage and local feature error. Match sampling and tessellation across candidates. A predicted change must improve on leaving the part unchanged beyond numerical uncertainty and meet the specified feature tolerances. Report regressions against Run 28.
+3. **Check the assembled design.** For artwork approval, require the brief’s view targets, critical details, a recorded critique and the existing 90/100 minimum. Check applicable clearances, motion, wall thickness, print orientation, support removal and build volume. Reopen STEP and verify one combined 3MF project containing every planned plate for printable assemblies.
+4. **Publish the full outcome.** Use **Pass**, **Rebuild**, **Review** or **Blocked** per test, with evidence and the reason for any missing result. Report first attempts separately from assisted corrections. Distinguish automated Windows runs, signed-in Desktop checks and physical prints. A green software test does not certify a design.
+
+### Delivery sequence
+
+| Stage | Work | Exit check |
+| --- | --- | --- |
+| 29.1 | Freeze the 17 known inputs and Run 28 measurements. Pin engine versions, checksums and licence notices. | The startup check detects, installs, verifies and repairs the three local engines on Windows. Test first use and an offline restart. |
+| 29.2 | Recognise features and fit alternative constructions. | Show the recovered parameters and errors for a mechanical part, a curved shell and a periodic surface. |
+| 29.3 | Integrate selection, editing and rollback in the workspace. | Demonstrate a successful edit, a rejected edit and a saved revision reopened with its constraints intact. |
+| 29.4 | Run the known suite, freeze the candidate and test three unseen designs. | Publish all 25 requirement outcomes and 20 design results. Mark unresolved work explicitly before deciding whether to release. |
 
 ## Run 28 results
 
@@ -140,61 +297,5 @@ For the older six-fin lamp example see [Run 23](CHANGELOG.md#run-23). Those cont
 All 60 Windows jobs passed. The tests used the packaged executable, local CAD engines and Microsoft Edge in a simulated ChatGPT host. The gallery trials invoked the Windows executable directly. No additional AI subscription or API key was used. A signed-in ChatGPT Desktop session and physical prints remain unverified.
 
 An independent Linux check reopened 74 STEP files from the eight product packages, compared 66 assembly solids with the individual parts and read eight combined 3MF projects with lib3mf. The packages declare 14 build plates. Another check reopened 27 gallery STEP files across the starting, predicted and reference settings.
-
-Xel adapts the tessellation and records both triangle counts and tolerances in Benchmark.json. The STEP files retain their exact solids.
-
-The geometry trials use [ParCAD’s deferred clearance mode](https://github.com/ierehon1905/parcad/blob/e68875b8b50f8ae7349236bef009d3776dff6c49/crates/parcad-occt/src/protocol.rs) to avoid spending the export budget on every possible body pair. In a separate Linux run with those checks enabled, ParCAD reported 44 overlapping pairs of named groups in the F-1 display model. Treat the gallery as a reference for shape and movement.
-
-The two tests answer different questions. Contour recovery can join moving parts or lose thin walls. The STEP predictor reuses the start solids and assumes stable body order. Unresolved bodies keep their initial pose. A low average error can conceal a missed change on a small moving part. Differences near the tessellation tolerance may be numerical. Neither test establishes mechanical function, recovers the author's feature tree or creates hidden geometry from a photograph.
-
-<details>
-<summary>Repeat with your own inputs</summary>
-
-After local engine setup, use the bundled executable with a new destination directory for each run. Keep inputs in millimetres. Run only trusted scripts.
-
-| Command | Input and output |
-| --- | --- |
-| `xel.exe reconstruct Source.js Example` | Runs ParCAD locally and exports Reference.step, part.stl, views and measurements. |
-| `xel.exe reconstruct scan.stl Surface` | Recovers Sections.json, Recovered.stl and a comparison. |
-| `xel.exe reconstruct Surface/Sections.json Edited` | Rebuilds the mesh after editing contours, axis scales or twist. |
-| `xel.exe reconstruct Pair.json Estimate` | Put Start.step and End.step beside Pair.json containing `{"format":"xel-pair-1","fraction":0.5}`. |
-| `xel.exe reconstruct Motion.json Pose` | Copy the generated Motion.json beside Start.step and change the fraction between 0 and 1. |
-| `xel.exe reconstruct Audit.json Check` | Place Start.stl, Target.stl and Predicted.stl beside Audit.json containing `{"format":"xel-audit-1"}`. |
-
-</details>
-
-[Construction logic](native/reconstruct.py) · [Mesh recovery and STEP prediction](native/section_model.py) · [Earlier results](CHANGELOG.md#run-27-results)
-
-## Organic surfaces and rendering
-
-Ask for a Blender studio render, a curved loft or a signed distance field (SDF) blend in chat. The startup check includes a verified 398 MB [Blender 4.5.18 LTS](https://download.blender.org/release/Blender4.5/) package for Windows x64. It runs locally in the background. No additional AI subscription, API key or separate viewer is required.
-
-Blender interpolates curved sections and blends overlapping spheres. CadQuery and Open CASCADE build the solid and cut the precise mechanical features. Leave clearance around moving parts and use CAD for mating surfaces. The field is an approximation. It works best with connected sections such as a tool grip. [Geometry limits, scorecard, sample request and libfive comparison](CHANGELOG.md#run-24)
-
-The interactive model remains in the workspace. The **Studio render** is a still of the saved pose made with Blender Cycles. The manufacturing ZIP includes **Studio.png**. Its checksum and the STEP checksum appear together in **Report.json**.
-
-## Print preparation
-
-Xel checks the saved assembly and any requested print trials. **Review the layers in your slicer.** Check bridges, overhangs and removal access before choosing ordinary supports or breakaway fins.
-
-Select eligible parts and mark keep-out areas around threads, joints and show surfaces. Use [Breakaway fins](docs/screenshots/Match-Clock-fins.png) to edit the neck, spacing and XY positions. Record a clean release only after printing a sample with the same printer, material, nozzle and layer height.
-
-Choose **Export → All plates 3MF**. Open the file **as a project** in OrcaSlicer and retain its layout. Check the bed size, material for each plate and your printer settings before slicing. Mesh-only importers can lose plate assignments. Xel uses PrusaSlicer for internal trial slices. OrcaSlicer is optional.
-
-The manufacturing ZIP includes one production project, **Plates/Xel.3mf**, with modeled breakaway fins on the affected plates. The STEP and individual STL parts stay clean. In the layout editor **All plates ZIP** contains one **Xel.3mf** and the manifest. **Reprint** intentionally exports only the selected replacement. Rebuild an older saved revision to get the new format. The old archive stays unchanged.
-
-[Six plates in the layout editor](docs/screenshots/Export-six.png) · [Project format and checks](CHANGELOG.md#0310)
-
-For the older six-fin lamp example see [Run 23](CHANGELOG.md#run-23). Those contacts apply to that earlier shade.
-
-## Verification and further reading
-
-[Windows checks](https://github.com/ManethonSega/Xel-3D-Studio/actions/runs/52863617214) · [Tested code](https://github.com/ManethonSega/Xel-3D-Studio/commit/41ca56ea63ed38b7f4f22b69bcf0c30490dc71d9) · [Release history](CHANGELOG.md)
-
-Independent Linux checks reopened 74 STEP files, matched the 66 assembly solids to the individual parts and read all eight print projects with lib3mf. OrcaSlicer retained 14 build plates across the eight projects. The Windows motion tests sampled 121 positions each for the stand and flower.
-
-All 51 Windows jobs passed. The suite exercised the packaged executable and Microsoft Edge in a simulated ChatGPT host. The eight product tests check that missing requirements stay visible. A signed-in ChatGPT Desktop session and physical prints remain unverified.
-
-Independent checks reopened 74 STEP files, confirmed 66 assembly solids, and verified eight all-plate 3MF projects. OrcaSlicer on Linux retained all 14 plate assignments in the round trip. This checks packaging. Inspect the layers and supports for your printer.
 
 Xel adapts [Open3DBuilds](https://github.com/limin112/Open3DBuilds/tree/1086cc4c4dc6f7a3936d0eb2235c5d1f3f8c191e). Copyright 2026 The Open3DBuilds contributors. See the [Apache 2.0 license](editor/open3d/LICENSE), [NOTICE](editor/open3d/NOTICE), [third-party credits](editor/open3d/THIRD_PARTY_NOTICES.md), [Go license](xel-3d-studio/GO-LICENSE.txt) and [engine details](CHANGELOG.md#integration-strategy). The packaged notices are available under **About**.

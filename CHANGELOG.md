@@ -15,6 +15,12 @@
 
 ### Run 27 results
 
+[Windows checks](https://github.com/ManethonSega/Xel-3D-Studio/actions/runs/52863617214) · [Tested code](https://github.com/ManethonSega/Xel-3D-Studio/commit/41ca56ea63ed38b7f4f22b69bcf0c30490dc71d9)
+
+Independent Linux checks reopened 74 STEP files, matched the 66 assembly solids to the individual parts and read all eight print projects with lib3mf. OrcaSlicer retained 14 build plates across the eight projects. The Windows motion tests sampled 121 positions each for the stand and flower.
+
+All 51 Windows jobs passed. The suite exercised the packaged executable and Microsoft Edge in a simulated ChatGPT host. The eight product tests check that missing requirements stay visible. A signed-in ChatGPT Desktop session and physical prints remain unverified.
+
 Each brief uses the same local fitting process. ChatGPT defines dimensions and visible features. Xel builds 12 initial candidates, refines three and attempts to assemble three finalists. It compares the resulting CAD with the same references. You can inspect the selected dimensions in **Fitted.json** inside the manufacturing ZIP.
 
 The first five trials reuse the original artwork and the separate elevation sketches. The last three use two new simple drawings each. These drawings test the mechanism and shape workflow, with less detail than the original artwork. Select a product to see its Windows workspace. Select the first percentage for the original comparison or the state for the heatmap. Candidate numbers show how the choice changed after assembly.
@@ -1557,6 +1563,8 @@ These layouts are controlled examples. The plugin records the material and load 
 - Each full-size design revision can have a local plate job. The plugin publishes checksummed checkpoints using hard links on the local filesystem. Use a project location supporting hard links, such as a local NTFS volume. Reopening verifies geometry identity and placements. A stale panel cannot replace a newer checkpoint. Keep the entire Designs directory when backing up mixed jobs.
 
 ## Product roadmap
+
+**Next planned work** · [Run 29, editable geometric reconstruction](README.md#run-29-plan) · [25 requirements](README.md#requirements) · [20 acceptance tests](README.md#acceptance-tests)
 
 Xel 3D Studio is one interactive plugin for **ChatGPT Desktop on Windows**. The roadmap covers design, mechanical testing and preparation for fabrication. The editor can split a finished part. It can now arrange those sections across multiple plates.
 
