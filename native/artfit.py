@@ -143,6 +143,19 @@ def measure(view, cam, im, mask, model, sil, labels, names, a, b, atlas, index):
                 passed=coverage >= c["minimum"],
             )
         )
+    # Occlusion makes this 2-D attribution provisional. Empty pixels have no owner.
+    hints=[]
+    if atlas is not None:
+        for i,name in enumerate(names,1):
+            owner=ids==i
+            excess=owner & b & ~a
+            mismatch=owner & a & b & (e ^ f)
+            count=int(excess.sum()+mismatch.sum())
+            if count:
+                yy,xx=np.nonzero(excess|mismatch)
+                hints.append(dict(part=name,excess=int(excess.sum()),detail=int(mismatch.sum()),
+                                  center=[round(float(xx.mean()/180),3),round(float(yy.mean()/180),3)]))
+        hints.sort(key=lambda t:t['excess']+t['detail'],reverse=True)
     shape = min(ref["aspect"], cad["aspect"]) / max(ref["aspect"], cad["aspect"])
     material = 1 - np.linalg.norm(x[a].mean(0) - y[b].mean(0)) / 442
     continuity = 1 - abs(ref["curvature"] - cad["curvature"]) / max(
@@ -163,6 +176,7 @@ def measure(view, cam, im, mask, model, sil, labels, names, a, b, atlas, index):
         cad=cad,
         camera=cam or "orthographic",
         components=components,
+        discrepancy=hints[:6],
         quality={
             k: round(float(v), 5)
             for k, v in dict(

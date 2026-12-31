@@ -67,7 +67,7 @@ def mapped(item,solid):
 
 def validate(plan):
     s=plan['sculpt']
-    require(set(s)<=set('edits locks probes section axis source effect evidence uncertainty scalar'.split()),'Unknown refinement field')
+    require(set(s)<=set('edits locks probes section axis source effect evidence uncertainty scalar dimensions critique round'.split()),'Unknown refinement field')
     require(all(isinstance(s.get(k),str) and 2<=len(s[k].strip())<=360 for k in ('effect','evidence','uncertainty')),'Record effect, evidence view and uncertainty')
     require(s.get('source') in ('user','observed','inferred'),'Identify source')
     forms={f['name']:f for f in plan['forms'] if 'part' in f}
@@ -76,7 +76,10 @@ def validate(plan):
     vector([s['section']],1)
     require(s.get('axis','Z') in ('X','Y','Z'),'Choose a section axis')
     for raw in s.get('locks',[]):region(raw)
-    for e in s['edits']:
+    require(len(forms)==sum('part' in f for f in plan['forms']),'Ambiguous form identity')
+    require(plan.get('parent') or not {'critique','round'}.intersection(s),'Supply parent revision for critique')
+    parent_checks(plan,forms)
+    for e in dimensions(s):
         require(set(e)<=set('name id set mode tool zone'.split()) and e['name'] in forms,'Unknown or unmounted feature')
         require(e.get('id',digest(forms[e['name']]))==digest(forms[e['name']]),'Stale feature')
         if 'zone' in e:region(e['zone'])
@@ -190,13 +193,119 @@ def evidence(plan,active,step):
         for seg in (segments-b.mean(0))*[370/(b[1]-b[0]).max(),-370/(b[1]-b[0]).max()]+[x+210,695]:
             pen.line(list(map(tuple,seg)),fill=color,width=2)
         return len(segments)
+    for raw in s.get('locks',[]):
+        lo,hi=np.asarray(raw).reshape(2,3)
+        if lo[a]<=h<=hi[a]:
+            xy=(np.delete(np.array([lo,hi]),a,axis=1)-b.mean(0))*[370/(b[1]-b[0]).max(),-370/(b[1]-b[0]).max()]+[630,695]
+            pen.rectangle([*xy.min(0),*xy.max(0)],fill='#f5dfb1',outline='#90630e')
     title(420,456,'Exterior section  /  orange before, teal after')
     lines(before,420,'#d67539')
     lines(active.mesh,420,'#087269')
     title(840,456,'STEP section  /  '+ 'XYZ'[a]+' = '+str(h)+' mm')
     count=lines(actual,840,'#14373a')
     require(count>0,'Choose a section crossing the assembled STEP')
+    radius=float(np.ptp(active.bounds,axis=0)[a])*.05
+    samples=[section_stats(actual,a,round(h+c*radius,5)) for c in (-1,0,1)]
     sheet.save('Geometry.png')
     return dict(step=step,image=hashlib.sha256(Path('Geometry.png').read_bytes()).hexdigest(),solids=len(obj),
         camera=eye,sectionSegments=count,checks=active.checks,features=active.features,
-        transaction=s,review='pending',unit='mm',cameraKey=digest([plan['bounds'],eye,plan.get('roll',0),plan['direction']['views']]))
+        transaction=s,review='pending',unit='mm',samples=samples,cameraKey=camera(plan),parent=plan.get('parent'))
+
+
+def dimensions(s):
+    """Resolve named, bounded local dimensions. No input is executable."""
+    fields=s.get('dimensions',{})
+    require(isinstance(fields,dict) and len(fields)<=48,'Use up to 48 linked dimensions')
+    values={}
+    visiting=set()
+    def get(name):
+        require(isinstance(name,str) and name in fields,'Missing dimension '+str(name))
+        if name in values:return values[name]
+        require(name not in visiting,'Cyclic dimension at '+name)
+        visiting.add(name)
+        entry=fields[name]
+        unit=entry['unit']
+        require(unit in ('mm','deg','ratio','count'),'Unknown unit for '+name)
+        lo,hi=vector(entry['bounds'],2)
+        require(lo<=hi,'Conflicting bounds for '+name)
+        if 'value' in entry:
+            require(set(entry)=={'value','unit','bounds'},'Conflicting definition for '+name)
+            value=vector([entry['value']],1)[0]
+        else:
+            require(set(entry)=={'expr','unit','bounds'},'Invalid expression for '+name)
+            op,l,r=entry['expr']
+            a,u=get(l)
+            b,v=get(r)
+            scalar=('ratio','count')
+            if op in ('+','-') and u==v==unit:
+                value=a+b if op=='+' else a-b
+            elif op=='*' and ((u in scalar and unit==v) or (v in scalar and unit==u)):
+                value=a*b
+            elif op=='/' and b!=0 and ((v in scalar and unit==u) or (u==v and unit in scalar)):
+                value=a/b
+            else:
+                raise ValueError(f'Cannot use {l} ({u}) {op} {r} ({v}) for {name} ({unit})')
+        require(lo<=value<=hi,f'{name} = {value} {unit} outside [{lo}, {hi}]')
+        if unit=='count':
+            require(value==int(value) and value>=1,'Expected a positive whole count for '+name)
+            value=int(value)
+        visiting.remove(name)
+        values[name]=value,unit
+        return values[name]
+    for k in fields:get(k)
+    def walk(v,path):
+        if isinstance(v,dict) and set(v)=={'dim'}:
+            value,unit=get(v['dim'])
+            key=path[-1]
+            kinds={'ribs':'count','sides':'count','repeat':'count','depth':'ratio','width':'ratio',
+                   'height':'mm','turns':'ratio','phase':'ratio','walls':'mm'}
+            kind=kinds.get(key)
+            if 'sections' in path:kind='deg' if str(key)=='5' else 'mm'
+            elif any(k in path for k in ('origin','edges','start','zone','walls')):kind='mm'
+            require(kind==unit,'Wrong unit or unsupported linked property '+str(key))
+            return value
+        if isinstance(v,list):return [walk(x,path+[i]) for i,x in enumerate(v)]
+        if isinstance(v,dict):return {k:walk(x,path+[k]) for k,x in v.items()}
+        return v
+    return walk(s['edits'],[])
+
+
+def camera(plan):
+    return digest([plan['bounds'],plan.get('eye',[1.2,-1.7,1]),plan.get('roll',0),plan['direction']['views']])
+
+
+def parent_checks(plan,forms):
+    s=plan['sculpt']
+    if not plan.get('parent'):return
+    raw=Path('Parent.json').read_bytes()
+    require(hashlib.sha256(raw).hexdigest()==plan['parent'],'Stale parent study')
+    prior=json.loads(raw)
+    require(camera(prior)==camera(plan) and prior.get('reference')==plan.get('reference'),
+            'Camera or reference changed. Preserve the previous result and start a fresh baseline')
+    old=prior.get('sculpt',{})
+    for k in ('locks','probes'):
+        require(all(v in s.get(k,[]) for v in old.get(k,[])),'Restore protected '+k)
+    require(prior.get('empty',[])==plan.get('empty',[]),'Restore reserved spaces')
+    original=prior.get('sourceForms',prior['forms'])
+    require(len(original)==len(plan['forms']) and sorted(map(digest,original))==sorted(map(digest,plan['forms'])),
+            'Source geometry changed. Re-select the parent or start a new baseline')
+    for edit in s['edits']:
+        edit.setdefault('id',digest(forms[edit['name']]))
+    if 'critique' in s:
+        row=s['critique']
+        require(set(row)=={'step','image','defect','prediction'} and
+                all(isinstance(row[k],str) and 2<=len(row[k])<=320 for k in ('defect','prediction')),
+                'Identify the defect and expected difference')
+        for k in ('step','image'):
+            require(isinstance(row[k],str) and len(row[k])==64 and all(c in '0123456789abcdef' for c in row[k]),'Invalid evidence identifier')
+    if 'round' in s:
+        require(type(s['round'])==int and s['round']==old.get('round',0)+1<=3 and 'critique' in s,
+                'Recheck the correction round and evidence')
+
+
+def section_stats(mesh,axis,h):
+    segments=section(mesh,axis,h)
+    if not len(segments):return dict(at=h,segments=0)
+    pts=segments.reshape(-1,2)
+    return dict(at=h,segments=len(segments),span=np.ptp(pts,axis=0).round(4).tolist(),
+                perimeter=round(float(np.linalg.norm(segments[:,1]-segments[:,0],axis=1).sum()),4))

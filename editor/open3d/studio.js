@@ -2017,7 +2017,11 @@ export function studio(document, data, host) {
         });return;
       case 'inspectShape': {
         const g=visual.geometry,t=g.transaction;
-        dialog('Inspect geometry',`<div class="reviewSheet"><p>${esc(t.evidence)}</p><img src="${host.previews.get(g.image)}" alt="Assembled STEP inspection"><p>Orange shows the source exterior. Teal shows the local edit. The dark section includes assembly cuts.</p><p>Unverified · ${esc(t.uncertainty)}</p><details><summary>Local controls and protected volumes</summary><pre style="white-space:pre-wrap">${esc(JSON.stringify(t,null,2))}</pre></details></div>`);
+        dialog('Inspect geometry',`<div class="reviewSheet"><p>${esc(t.evidence)}</p><img src="${host.previews.get(g.image)}" alt="Assembled STEP inspection"><p>Orange shows the source exterior. Teal shows the local edit. The dark section includes assembly cuts. Gold indicates protected areas at this height.</p>
+          <p>${esc(t.effect)}</p>
+          ${g.features.filter(f=>f.edited).map(f=>`<p>${esc(f.name)} · ${f.deltaMM3>0?'+':''}${Number(f.deltaMM3).toFixed(2)} mm³</p>`).join('')}
+          <details><summary>Sampled STEP sections</summary>${(g.samples||[]).map(r=>`<p>${esc(t.axis||'Z')} = ${Number(r.at).toFixed(2)} mm · ${r.span?r.span.map(n=>Number(n).toFixed(2)).join(' × ')+' mm':'No intersection'}</p>`).join('')}</details>          ${(visual.views||[]).some(v=>v.discrepancy?.length)?`<details><summary>Where the views differ</summary><p>Visible parts only. Check a second angle before changing depth. Shading can affect internal edges.</p>${visual.views.map((v,i)=>`<p>View ${i+1} · ${(v.discrepancy||[]).map(d=>esc(d.part)+' ('+Number(d.excess)+' outline, '+Number(d.detail)+' detail pixels)').join(', ')}</p>`).join('')}</details>`:''}
+<p>Unverified · ${esc(t.uncertainty)}</p><details><summary>Local controls and protected volumes</summary><pre style="white-space:pre-wrap">${esc(JSON.stringify(t,null,2))}</pre></details></div>`);
         return;
       }
       case 'editIntent':

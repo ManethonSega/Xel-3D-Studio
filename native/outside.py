@@ -115,6 +115,7 @@ class Study:
         self.before={}
         self.checks=[]
         task=plan.get("sculpt")
+        compiled=sculpt.dimensions(task) if task else []
         self.tools = {}
         self.used = set()
         self.mesh = {}
@@ -129,7 +130,7 @@ class Study:
                 set(op).isdisjoint({"part", "op", "shift", "repeat", "useOutside"}),
                 "One independent tool per form",
             )
-            ops=[e for e in task["edits"] if e["name"]==name] if task else []
+            ops=[e for e in compiled if e["name"]==name]
             tag = json.dumps([op,ops], sort_keys=True)
             if cache is not None and tag in cache:
                 solid, triangles = cache[tag]

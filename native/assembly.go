@@ -366,6 +366,8 @@ func assembleVariant(args M, trial *variant) (M, error) {
 			}
 		}
 		var plan struct {
+			Parent    string
+			Sculpt    M
 			Direction *struct {
 				Views  []struct{ Asset string }
 				Design struct{ Brief struct{ Mode string } }
@@ -374,6 +376,16 @@ func assembleVariant(args M, trial *variant) (M, error) {
 		}
 		if json.Unmarshal(data, &plan) != nil {
 			return nil, invalid
+		}
+		if action == "correct" && plan.Sculpt != nil {
+			if critique, ok := plan.Sculpt["critique"].(M); ok && plan.Parent != "" && args["envelope"] != nil {
+				prev, _ := source.Mechanism["outside"].(M)
+				dir, _ := prev["direction"].(M)
+				geo, _ := dir["geometry"].(M)
+				if project == "" || plan.Parent != arg(prev, "envelope") || arg(critique, "step") != source.Asset || arg(critique, "image") != arg(geo, "image") {
+					return nil, errors.New("Reopen the parent STEP and inspection sheet before applying this critique")
+				}
+			}
 		}
 		if plan.Direction != nil {
 			if len(plan.Direction.Views) > 4 || (len(plan.Direction.Views) == 0 && plan.Direction.Design.Brief.Mode != "Invent") {
@@ -385,6 +397,11 @@ func assembleVariant(args M, trial *variant) (M, error) {
 					return invalid
 				}
 				return os.WriteFile(filepath.Join(dir, name), b, 0600)
+			}
+			if action == "study" && plan.Parent != "" && plan.Sculpt != nil {
+				if err := transfer(plan.Parent, "Parent.json"); err != nil {
+					return nil, err
+				}
 			}
 			for i, v := range plan.Direction.Views {
 				if err := transfer(v.Asset, fmt.Sprintf("target%d.png", i)); err != nil {
