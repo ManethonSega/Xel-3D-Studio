@@ -10,7 +10,7 @@ The native host runs the design engine and owns the files. A web browser can sho
 
 ## Download
 
-Sign in to GitHub. Open a successful [browser workflow](https://github.com/ManethonSega/Xel-3D-Studio/actions/workflows/run32.yml) and scroll to **Artifacts**. Extract the outer Actions ZIP, then extract the archive inside it. Keep all files together. These are unsigned builds from source. Check the source revision before running them.
+Sign in to GitHub. Open [the verified 0.37.0 run](https://github.com/ManethonSega/Xel-3D-Studio/actions/runs/53015646842) or a newer successful [browser workflow](https://github.com/ManethonSega/Xel-3D-Studio/actions/workflows/run32.yml) and scroll to **Artifacts**. Extract the outer Actions ZIP, then extract the archive inside it. Keep all files together. These are unsigned builds from source. Check the source revision before running them.
 
 | Host | Artifact | Inside |
 | --- | --- | --- |
@@ -76,6 +76,15 @@ A ChatGPT call can send prompts, selected geometry, previews, tool results and p
 Save before switching hosts. Under the same OS user, open a saved revision in another session or reload it if a concurrent edit is rejected. Running jobs belong to their original process. Separate computers have separate storage. Close Xel and back up the entire Projects folder before moving it. Engine caches can be rebuilt separately.
 
 ## Integration and tests
+
+[Run 53015646842](https://github.com/ManethonSega/Xel-3D-Studio/actions/runs/53015646842) passed both jobs on 31 December 2026 at source revision `c479d7f`. Both installed all six engine groups, corrected two parts, reopened a saved STEP and downloaded and reimported a calibration plate.
+
+| Browser | Job log | Screenshot | Executable SHA-256 inside the package |
+| --- | --- | --- | --- |
+| Edge on Windows | [Passed](https://github.com/ManethonSega/Xel-3D-Studio/actions/runs/53015646842/job/164156037481) | [Bracket](screenshots/Run32-Windows.png) | `318be2d98178c4a237e01882e031b77b4e6011382eaded90de6397c814099f00` |
+| Chrome on Ubuntu 24.04 | [Passed](https://github.com/ManethonSega/Xel-3D-Studio/actions/runs/53015646842/job/164156037101) | [Local Chromium capture](screenshots/Run32-Linux.png) | `593000a268bf2de402b489703facf53329c9fe2b038946cab7e9ad86bb4a7d38` |
+
+The Windows executable built on Linux has SHA-256 `6e8202fa9b3e265dd800fdbf7d93b39122396ca4367f782cb155de40f8b6013d`. Its two embedded gzip OS marker bytes and Go build ID differ from the Windows runner build. The decompressed readers and remaining executable bytes match.
 
 The bare executable speaks stdio. The `mcp-http` mode implements single-user Streamable HTTP with JSON responses to POST, 202 for notifications and 405 for unsupported streams. The default `/mcp` route expects a bearer token. The console also prints a private capability URL for direct local clients. Anyone with that URL can use the tools. Prefer the bundled launcher and avoid putting secrets into proxy or shell logs. Do not forward this service to a public network.
 

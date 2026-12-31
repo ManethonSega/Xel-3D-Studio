@@ -62,7 +62,7 @@ Standalone works without a ChatGPT account after local setup. It has no built-in
 
 ## What has been tested
 
-[Run 32](docs/Run32.md#integration-and-tests) covers the two browser packages, MCP discovery, CAD correction, saved model loading and STEP round trips. Check [the latest two-platform run](https://github.com/ManethonSega/Xel-3D-Studio/actions/runs/53015646842) for job outcomes and artifacts. Live account access and the ChatGPT web widget still need verification on a connected host.
+[Run 32](docs/Run32.md#integration-and-tests) covers the two browser packages, MCP discovery, CAD correction, saved model loading and STEP round trips. [Both Run 32 jobs passed](https://github.com/ManethonSega/Xel-3D-Studio/actions/runs/53015646842) on 31 December 2026. Compare the saved bracket in [Windows Edge](docs/screenshots/Run32-Windows.png) and [Linux Chromium](docs/screenshots/Run32-Linux.png). Live account access and the ChatGPT web widget still need verification on a connected host.
 
 **0.36.0** adds editable profiles, linked dimensions and section comparisons against a reopened STEP assembly. The Windows suite passed **56 scripted trials across 26 briefs**. **None of the five artwork reconstructions met all original visual criteria.** A passing trial can mean the software correctly flagged a mismatch.
 
