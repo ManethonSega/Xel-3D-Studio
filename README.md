@@ -17,7 +17,7 @@
 
 ![A bracket reopened from STEP in Xel on Linux, with the six measured checks and editable dimensions.](docs/screenshots/Run33-Linux.png)
 
-*Run 33 in Chromium on Linux. Changing the pin radius to 3.3 mm gives the bracket a 6.6 mm horizontal bore.* [Open the illustrated guide](docs/Guide.md) · [See the assembly workspace](docs/screenshots/Run31-Driver-workspace.png)
+*Run 33 in Chrome on Linux. Changing the pin radius to 3.3 mm gives the bracket a 6.6 mm horizontal bore.* [See the same bracket on Windows](docs/screenshots/Run33-Windows.png) · [See the assembly workspace](docs/screenshots/Run31-Driver-workspace.png)
 
 ## Choose how to open Xel
 
@@ -29,7 +29,9 @@
 | **Standalone browser** | Extract the [Windows package](docs/Run32.md#windows) and open **Start Xel.cmd** | Extract the [Linux package](docs/Run32.md#linux) and run `./xel web` |
 | **ChatGPT website** (optional) | [Private MCP connection](docs/Run32.md#connect-chatgpt-web) | [Private MCP connection](docs/Run32.md#connect-chatgpt-web) |
 
-[**Download the packages from GitHub Actions**](https://github.com/ManethonSega/Xel-3D-Studio/actions/workflows/run32.yml) · [Build from source](docs/Tools.md#build-from-source) · [Back up your projects](docs/Run32.md#storage-and-recovery)
+[**Windows download**](https://github.com/ManethonSega/Xel-3D-Studio/actions/runs/53027928147/artifacts/18357256553) · [**Linux download**](https://github.com/ManethonSega/Xel-3D-Studio/actions/runs/53027928147/artifacts/18357286530) · [Latest builds](https://github.com/ManethonSega/Xel-3D-Studio/actions/workflows/run32.yml) · [Build from source](docs/Tools.md#build-from-source) · [Back up your projects](docs/Run32.md#storage-and-recovery)
+
+Sign in to GitHub for downloads. Extract the platform archive inside the Actions ZIP to run standalone. The separate `xel-3d-studio.zip` contains the desktop plugin.
 
 Standalone works without a ChatGPT account and has no built-in language model. Only the optional ChatGPT website connection uses the Run 32 tunnel launcher. Desktop and standalone both support automatic engine setup and repair.
 
@@ -64,7 +66,7 @@ Standalone works without a ChatGPT account and has no built-in language model. O
 
 ## What has been tested
 
-[Run 33](docs/Run33.md#what-the-tests-cover) checks native plugin loading, all 19 tools, Save As, installation and repair, and standalone browser workflows. [Windows and Ubuntu test results](https://github.com/ManethonSega/Xel-3D-Studio/actions/runs/53025531413). Signed-in ChatGPT Desktop sessions still need verification on both platforms.
+[Run 33](docs/Run33.md#what-the-tests-cover) passed on Windows and Ubuntu 24.04 with all 19 tools, native Save As, automatic installation and repair, and standalone browser workflows. [View both jobs](https://github.com/ManethonSega/Xel-3D-Studio/actions/runs/53027928147). Signed-in ChatGPT Desktop sessions still need verification on both platforms.
 
 [Run 32](docs/Run32.md#integration-and-tests) covers the two browser packages, MCP discovery, CAD correction, saved model loading and STEP round trips. [Both Run 32 jobs passed](https://github.com/ManethonSega/Xel-3D-Studio/actions/runs/53015646842) on 31 December 2026. Compare the saved bracket in [Windows Edge](docs/screenshots/Run32-Windows.png) and [Linux Chromium](docs/screenshots/Run32-Linux.png). Live account access and the ChatGPT web widget still need verification on a connected host.
 
