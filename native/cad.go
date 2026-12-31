@@ -278,3 +278,54 @@ func timeline(a M) (M, error) {
 	}
 	return M{"_meta": result, "content": []M{{"type": "text", "text": "Local geometry replay"}}}, nil
 }
+
+//go:embed section_model.py
+var sectionModel []byte
+
+// Local command for full-sized reference geometry. Never pass host paths over MCP.
+func reconstructLocal(input, destination string) error {
+	eng, e := installed()
+	if e != nil {
+		return e
+	}
+	src, e := filepath.Abs(input)
+	if e != nil {
+		return e
+	}
+	st, e := os.Stat(src)
+	if e != nil {
+		return e
+	}
+	if !st.Mode().IsRegular() || st.Size() > 256<<20 {
+		return invalid
+	}
+	dest, e := filepath.Abs(destination)
+	if e != nil {
+		return e
+	}
+	if e = os.Mkdir(dest, 0700); e != nil {
+		return e
+	}
+	dir, e := os.MkdirTemp("", "xel-sections-")
+	if e != nil {
+		return e
+	}
+	defer os.RemoveAll(dir)
+	program := filepath.Join(dir, "sections.py")
+	if e = os.WriteFile(program, sectionModel, 0600); e != nil {
+		return e
+	}
+	ctx, cancel := engineContext(35 * time.Minute)
+	defer cancel()
+	cmd := exec.CommandContext(ctx, eng.python, "-I", program, eng.parcad, src)
+	cmd.Dir = dest
+	for _, key := range []string{"PATH", "SystemRoot", "WINDIR", "TEMP", "TMP", "USERPROFILE", "LOCALAPPDATA", "APPDATA", "HOME", "LANG", "LD_LIBRARY_PATH"} {
+		if v := os.Getenv(key); v != "" {
+			cmd.Env = append(cmd.Env, key+"="+v)
+		}
+	}
+	cmd.Env = append(cmd.Env, "OPENBLAS_NUM_THREADS=1", "OMP_NUM_THREADS=1", "VTK_SMP_MAX_THREADS=3")
+	cmd.Stdout = os.Stdout
+	cmd.Stderr = os.Stderr
+	return cmd.Run()
+}

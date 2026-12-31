@@ -1246,6 +1246,7 @@ export function studio(document, data, host) {
         <button class="artImage" data-act="matchViews" aria-label="Inspect reference differences"><img alt="Reference, CAD and regional differences" src="${host.previews.get(visual.visual)}"></button>
         ${visual.views.map((v,i)=>`<p><b>View ${i+1}</b> · ${(v.overlap*100).toFixed(1)}% of ${(v.minimum*100).toFixed(0)}% target · ${v.passed?'Met':'Revise'}</p>`).join('')}
         <div class="artTools">${visual.overlay?btn('fitOverlay','','Overlay'):''}${btn('matchViews','','Compare views')}${btn('viewConcepts','','Alternatives')}</div>
+        ${visual.reconstruction?`<div class="artTools">${btn('rebuildLog','','Construction history')}<span>${esc(visual.fitted.method || 'Original')} · #${visual.fitted.index}</span></div>`:''}
         <details><summary>Feature checks · ${visual.cues.length}</summary>
         ${visual.cues.map((s,i)=>`<p><b>${esc(s)}</b><br>${rating?esc((rating.checks[i].match?'Met · ':'Revise · ')+rating.checks[i].why):'Pending'}</p>`).join('')}
         ${visual.views.flatMap((v,i)=>(v.landmarks||[]).map(r=>`<p>View ${i+1} · ${esc(r.name)} · ${r.actual.length!==r.expected.length?'Different edge count':(r.error*100).toFixed(1)+'% edge shift'} · ${r.passed?'Met':'Revise'}</p>`)).join('')}
@@ -1936,6 +1937,24 @@ export function studio(document, data, host) {
           }
         }
         return revise(art.chosen,{breakaway:settings});
+      }
+      case 'rebuildLog': {
+        const {baseline,attempts,selected} = visual.reconstruction;
+        const percent = row => row.overlap?.map(v=>(v*100).toFixed(1)+'%').join(' / ') || 'No fit';
+        const chosen = [baseline,...attempts].find(row=>row.index===selected);
+        dialog('Construction history', `<div class="reviewSheet">
+          <div class="reviewBadge">${esc(chosen?.method || 'Original construction')} selected</div>
+          <p>Overlap in reference view order. Each replacement uses cross-sections from the best assembly so far.</p>
+          <table id="rebuildTable" style="border-collapse:collapse;width:100%;text-align:left;font-size:13px">
+            <thead><tr><th>Construction</th><th>Views</th><th>Result</th></tr></thead>
+            <tbody>${attempts.map(row=>`<tr style="border-top:1px solid #84979266"><td style="padding:10px 4px 10px 0">${esc(row.method)}<br><small>From #${row.parent}</small></td>
+              <td>${esc(percent(row))}</td><td>${row.reason?'Rejected':selected===row.index?'Selected':row.adopted?'Superseded':'Skipped'}</td></tr>`).join('')}</tbody>
+          </table>
+          <p>Original #${baseline.index} · ${esc(percent(baseline))}</p>
+          ${attempts.map(row=>`<details><summary>#${row.index} · ${esc(row.method)}</summary><p>${esc(row.reason || row.declined || (row.adopted?'Improved the assembled fit':'No improvement in the combined comparison'))}</p>
+          ${Object.entries(row.edits||{}).map(([name,v])=>`<p><b>${esc(name)}</b> · ${esc(v.skipped || (v.stations+' sections, '+(100*v.volumeRatio).toFixed(1)+'% of previous volume'))}</p>`).join('')}</details>`).join('')}
+        </div>`);
+        return;
       }
       case 'fitOverlay': {
         const n = visual.views.length;

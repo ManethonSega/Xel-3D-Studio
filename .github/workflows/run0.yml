@@ -87,7 +87,7 @@ jobs:
           python tests/geometry.py
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: Xel-3D-Studio-0.32.0
+          name: Xel-3D-Studio-0.33.0
           path: build/xel-3d-studio.zip
 
   print-trials:
@@ -618,3 +618,32 @@ jobs:
             build/Fidelity-*.png
             build/Fidelity-*.zip
           if-no-files-found: error
+
+  gallery-tests:
+    strategy:
+      fail-fast: false
+      matrix:
+        product: [f1-engine, wright-j5, lighthouse-lens, armillary-sphere, ship-screw, folding-fan, camera-iris, pleated-shade, pendant-lamp]
+    runs-on: windows-latest
+    timeout-minutes: 65
+    env:
+      PYTHONIOENCODING: utf-8
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version: '1.26.4'
+          cache: false
+      - name: Build native Windows plugin
+        run: python native/build.py
+      - name: Recompute published model, recover sections, compare surfaces and vary a dimension
+        run: python -u tests/gallery_check.py ${{ matrix.product }}
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: always()
+        with:
+          name: Xel-gallery-${{ matrix.product }}
+          path: build/Gallery-${{ matrix.product }}/
+          if-no-files-found: warn

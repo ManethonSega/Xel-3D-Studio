@@ -206,6 +206,8 @@ class Study:
     def check(self, parts, mesh, colors):
         live.emit("Comparing the saved pose with the locked exterior")
         require(self.used == set(self.tools), "Missing exterior mounts")
+        if "reconstruct" in self.plan.get("direction",{}).get("design",{}):
+            self.fitted_mesh=mesh
         margin = self.inside(dimensions(parts.values()))
         for i, area in enumerate(self.gaps):
             region = cq.Solid.makeBox(*(area[1] - area[0]), pnt=tuple(area[0]))

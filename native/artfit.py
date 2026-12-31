@@ -251,6 +251,9 @@ def assign(plan, values=None):
 
 
 def search(plan, make):
+    import reconstruct
+
+    reconstruct.validate(plan)
     spec = plan["direction"]
     d = spec["design"]
     n = d.get("count", 12)
@@ -378,7 +381,14 @@ def fit_all(plan, spec, auto, build, make, set_active, options):
     finalists = plan["selection"]["shortlist"]
     log = []
     best = None
-    for j, c in enumerate(finalists):
+    import reconstruct
+
+    config = plan["direction"]["design"].get("reconstruct")
+    attempts = []
+    baseline = None
+
+    def try_fit(j, c, revision=None):
+        nonlocal best
         for i, changes in enumerate(options):
             q = copy.deepcopy(spec)
             for k, v in changes.items():
@@ -406,7 +416,12 @@ def fit_all(plan, spec, auto, build, make, set_active, options):
             row = dict(index=c["index"], values=c["values"], changes=changes)
             log.append(row)
             try:
-                trial = dict(plan, forms=assign(plan, c["values"]))
+                trial = dict(
+                    plan,
+                    forms=revision["forms"] if revision else assign(plan, c["values"]),
+                )
+                if revision:
+                    row.update(method=revision["method"], parent=revision["parent"])
                 active = make(trial, spec.get("reference"))
                 set_active(active)
                 report = build(q, auto)
@@ -421,6 +436,21 @@ def fit_all(plan, spec, auto, build, make, set_active, options):
                     overlap=[w["overlap"] for w in v],
                 )
                 score = (row["passed"], row["rank"])
+                if revision:
+                    if best and any(
+                        a["passed"] and not b["passed"]
+                        for a, b in zip(best[1]["outside"]["direction"]["views"], v)
+                    ):
+                        row["declined"] = "Previously satisfied view regressed"
+                        continue
+                    if (
+                        best
+                        and not (row["passed"] and not best[0][0])
+                        and min(np.subtract(row["overlap"], baseline["overlap"]))
+                        < -0.015
+                    ):
+                        row["declined"] = "View lost more than 1.5 percentage points"
+                        continue
                 if best is None or score > best[0]:
                     best = (score, report, work, changes, active, row)
                 break
@@ -428,16 +458,59 @@ def fit_all(plan, spec, auto, build, make, set_active, options):
                 row["reason"] = str(exc)[:240]
             finally:
                 os.chdir(root)
+
+    for j, c in enumerate(finalists):
+        try_fit(j, c)
     if not best:
         raise ValueError("No fit. " + str(log)[:580])
+    if config:
+        baseline = best[-1]
+        for k, mode in enumerate(reconstruct.MODES[: config.get("rounds", 2)]):
+            parent = best[-1]
+            record = dict(
+                method=mode,
+                parent=parent["index"],
+                index=len(plan["selection"]["cards"]) + k + 1,
+            )
+            attempts.append(record)
+            live.emit("Rebuilding the assembly: " + mode)
+            try:
+                forms, notes = reconstruct.propose(best[-2], mode, config)
+                record["edits"] = notes
+                require(
+                    any("volumeRatio" in x for x in notes.values()),
+                    "No editable section survived the constraints",
+                )
+                try_fit(
+                    len(finalists) + k,
+                    dict(index=record["index"], values=parent["values"]),
+                    dict(record, forms=forms),
+                )
+                outcome = log[-1]
+                for field in ("rank", "overlap", "reason", "declined", "passed"):
+                    if field in outcome:
+                        record[field] = outcome[field]
+                record["adopted"] = best[-1] is outcome
+            except Exception as exc:
+                record["reason"] = str(exc)[:180]
     _, r, work, changes, active, row = best
     set_active(active)
     r["outside"]["direction"].update(
         fitted=row, iterations=log, design=plan["direction"]["design"]
     )
+    if attempts:
+        r["outside"]["direction"]["reconstruction"] = dict(
+            baseline=baseline, attempts=attempts, selected=row["index"]
+        )
     (work / "Fitted.json").write_text(
         json.dumps(
-            dict(forms=active.plan["forms"], winner=row, iterations=log), indent=2
+            dict(
+                forms=active.plan["forms"],
+                winner=row,
+                iterations=log,
+                reconstruction=attempts,
+            ),
+            indent=2,
         )
     )
     return r, work, changes, [e for e in log if "reason" in e]

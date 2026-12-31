@@ -1,4 +1,4 @@
-"""Run 27 black box client. Only ordinary JSON and images go to the plugin."""
+"""Run 28 black box client. Only ordinary JSON and images go to the plugin."""
 
 import json, zipfile
 from playwright.sync_api import expect
@@ -35,6 +35,12 @@ def submit(s, plan, ref, cues, refs, variables, parts):
         design=dict(
             scale=plan["intent"] + " Dimensions in mm, outer limits in bounds.",
             variables=variables,
+            reconstruct=dict(
+                forms=sorted(
+                    {target[0] for var in variables for target in var["targets"]}
+                ),
+                rounds=3,
+            ),
         ),
     )
     args = dict(action="study", outside=json.dumps(plan), studioRender=True)
@@ -177,6 +183,11 @@ def start(s):
     b = m["mechanism"]
     d = b["outside"]["direction"]
     assert not b["accepted"] and len(d["iterations"]) >= 3
+    study = d["reconstruction"]
+    print("RECONSTRUCTION", json.dumps(study), flush=True)
+    assert len(study["attempts"]) == 3 and study["selected"] == d["fitted"]["index"]
+    assert any("rank" in x for x in study["attempts"]), study
+    assert d["fitted"]["rank"] >= study["baseline"]["rank"] or d["fitted"]["passed"]
     if name in ("Stand", "Flower"):
         sweep = b["sweepCheck"]
         assert sweep["poses"] == 121 and sweep["pairChecks"] >= 121
@@ -232,6 +243,10 @@ def exercise(page, ui, initial, server, saved):
     page.set_viewport_size({"width": 1460, "height": 990})
     loc = lambda selector: ui.locator("#studioHost " + selector)
     expect(loc("h1")).to_have_text(initial["structuredContent"]["title"])
+    loc('[data-act="rebuildLog"]').first.click()
+    expect(ui.locator("#rebuildTable tbody tr")).to_have_count(3)
+    loc(".page").screenshot(path=OUT / f"Fidelity-{key()}-rebuild.png")
+    page.keyboard.press("Escape")
     loc('[data-act="fitOverlay"]').first.click()
     loc("#fitAlpha").fill("34")
     expect(loc("#fitCad")).to_have_css("opacity", "0.34")

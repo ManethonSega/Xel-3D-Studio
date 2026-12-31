@@ -22,7 +22,7 @@ type M = map[string]any
 
 const uri = "ui://xel-3d-studio/workspace-v191.html"
 const mime = "text/html;profile=mcp-app"
-const version = "0.32.0"
+const version = "0.33.0"
 
 var template, view string
 var size = []int{80, 50, 6}
@@ -479,6 +479,9 @@ func run() error {
 	view, e = read("workspace.html")
 	if e != nil {
 		return e
+	}
+	if len(os.Args) == 4 && os.Args[1] == "reconstruct" {
+		return reconstructLocal(os.Args[2], os.Args[3])
 	}
 	if len(os.Args) == 3 && os.Args[1] == "--live-worker" {
 		return liveWorker(os.Args[2])

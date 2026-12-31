@@ -3,6 +3,8 @@ name: xel-plate
 description: Design creative products, concept art, organic forms, textures, materials, bevel gears, cams and spatial linkages. Design snap fits, removable hinges, keyed hubs and torque connections. Create and edit 3D models in Xel 3D Studio inside ChatGPT Desktop on Windows. Use for planetary gears, transmissions, winches, mechanical irises, ring-driven apertures, DfAM, support reduction, support-free geometry, teardrop and diamond bores, slicing, elephant foot, automatic reinforcement, design improvement, print feedback, structural stress, deformation, buckling, print-in-place cars, self-centering vises, constrained mechanical assemblies, motion and fit tests, Xel 3D Studio, timeline replay, pinned 3D notes, sketch cuts, functional parts with ParCAD and CadQuery, STEP inspection and correction, visual critique, profiles, sketches, photos, CAD and mesh imports, protection marks, revisions, STL, plate arrangement, 3MF, reprints and calibration plates with STEP export.
 ---
 
+For measured designs, use the creative workflow for construction changes after assembly. For geometry benchmarking, read its Geometry benchmarks section. Use xel.exe reconstruct only for local reference work the user requested.
+
 ## Startup and final plates
 
 Open the single live workspace first. It automatically verifies the Windows runtime and repairs missing or damaged packages. Call cad_setup until ready before any design work, including headless work. If it fails, get status with poll true. Show the failing group and reason. Use retry true once after addressing the cause. The first download or an upgrade can be large. The panel shows progress via Projects and About. Do not start a second workspace.
