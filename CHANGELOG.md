@@ -2,6 +2,10 @@
 
 [Studio overview](README.md) · [Current guide](docs/Guide.md) · [Design trials](docs/Trials.md) · [Earlier Windows runs](#verification) · [Earlier user guide](#start-or-continue-a-design) · [Roadmap](#product-roadmap)
 
+## 0.36.1
+
+The chameleon now appears in the plugin picker, composer, workspace, Studio, Replay, About and GitHub banner. The [light](xel-3d-studio/assets/xel.svg) and [dark](xel-3d-studio/assets/xel-dark.svg) icons share the same outline. Earlier test captures retain their original branding.
+
 ## 0.36.0
 
 ### Run 31

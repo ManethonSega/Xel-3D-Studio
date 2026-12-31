@@ -1,7 +1,7 @@
 ![Xel 3D Studio. CAD, motion and 3D printing. A camera holder with a 73 mm outside width.](docs/studio.svg)
 
 <p align="center">
-  <strong>0.36.0</strong> &nbsp; · &nbsp; ChatGPT Desktop for Windows x64 &nbsp; · &nbsp; STEP / STL / 3MF
+  <strong>0.36.1</strong> &nbsp; · &nbsp; ChatGPT Desktop for Windows x64 &nbsp; · &nbsp; STEP / STL / 3MF
 </p>
 <p align="center">
   <a href="#first-project">First project</a> &nbsp; · &nbsp;

@@ -1,4 +1,5 @@
 """Check the real packaged workspace, Studio and replay in the host harness."""
+from pathlib import Path
 from playwright.sync_api import expect
 
 
@@ -12,15 +13,24 @@ def exercise(page, ui, initial, server, saved):
     page.set_viewport_size({"width": 1240, "height": 920})
     home = ui.locator("#root > header")
     surface = ui.locator("#studioHost .page > header")
+    artwork = (Path(__file__).resolve().parents[1] / "xel-3d-studio/assets/xel.svg").read_text()
+    def check_mark(view):
+        svg = view.locator("[data-xel-mark] svg")
+        expect(svg).to_be_visible()
+        assert svg.evaluate("""(svg, source) => {
+            const expected = new DOMParser().parseFromString(source, "image/svg+xml").documentElement;
+            return svg.isEqualNode(expected);
+        }""", artwork), "Embedded mark differs from the packaged chameleon"
+
     def check(view, label):
         expect(view.locator("[data-xel-name]")).to_have_text("Xel 3D Studio")
-        expect(view.locator("[data-xel-mark] svg")).to_be_visible()
-        expect(view.locator("path[fill='#08665C']")).to_have_count(2)
+        check_mark(view)
         expect(view).not_to_contain_text("Open3DBuilds")
         about = view.locator("[data-about]")
         about.click()
         expect(dialog).to_be_visible()
-        expect(dialog).to_contain_text("Mechanical Design · v0.36.0")
+        check_mark(dialog)
+        expect(dialog).to_contain_text("Mechanical Design · v0.36.1")
         dialog.locator("summary").click()
         text = dialog.locator("pre")
         expect(text).to_contain_text("Copyright 2026 The Open3DBuilds contributors")
@@ -60,5 +70,5 @@ def exercise(page, ui, initial, server, saved):
     expect(ui.locator("#designName")).to_have_value("Alignment block")
     ui.locator("#plateMode").click()
     expect(ui.locator("#plates")).to_be_visible()
-    expect(home.locator("[data-xel-mark] svg")).to_be_visible()
+    check_mark(home)
     print("PASS Replay Home retains project, calibration mark visible")

@@ -8,6 +8,7 @@ from pathlib import Path
 import subprocess
 import tempfile
 import zipfile
+from xml.etree import ElementTree as ET
 
 ROOT = Path(__file__).resolve().parents[1]
 OUT = ROOT / "build"
@@ -27,9 +28,21 @@ def package():
         assert not z.testzip() and sorted(z.namelist()) == sorted(FILES)
         manifest = json.loads(z.read("plugin.json"))
         branding = manifest["extensions"]["com.openai"]["interface"]
-        for field in ("logo","composerIcon","logoDark","composerIconDark"):
-            icon = z.read(branding[field].removeprefix("./"))
-            assert b'width="128" height="128"' in icon and icon.count(b"<path ") == 3
+        icons = []
+        for suffix in ("", "Dark"):
+            assert branding["logo"+suffix] == branding["composerIcon"+suffix]
+            icon = ET.fromstring(z.read(branding["logo"+suffix].removeprefix("./")))
+            assert icon.get("width") == icon.get("height") == "128"
+            assert icon.get("viewBox") == "-13 42 1152 1152"
+            assert [node.get("fill") for node in icon.findall("{*}ellipse")] == ["#FFFFFF", "#F9801B"]
+            icons.append(icon)
+        light, dark = icons
+        assert light[0].get("fill") != dark[0].get("fill")
+        assert [node.get("d") for node in light.findall("{*}path")] == [
+            node.get("d") for node in dark.findall("{*}path")]
+        banner = ET.parse(ROOT / "docs/studio.svg")
+        assert [node.attrib for node in dark] == [
+            node.attrib for node in banner.find(".//{*}g[@id='xel-chameleon']")]
         notices = z.read("EDITOR-LICENSES.txt")
         for label in (b"Copyright 2026 The Open3DBuilds contributors", b"Apache License", b"three/LICENSE", b"fflate/LICENSE", b"cannon-es/LICENSE", b"license.occt.txt"):
             assert label in notices, label
@@ -100,7 +113,7 @@ def workflow(s):
     assert {e["type"] for e in entry["entrypoints"]}=={"thread","global"}
     discover = s.request("server/discover",{})
     assert discover["resultType"]=="complete" and "2026-07-28" in discover["supportedVersions"]
-    assert discover["_meta"]["io.modelcontextprotocol/serverInfo"]["version"]=="0.36.0"
+    assert discover["_meta"]["io.modelcontextprotocol/serverInfo"]["version"]=="0.36.1"
     view = s.request("resources/read", {"uri":uri})["contents"][0]
     assert view["mimeType"] == "text/html;profile=mcp-app" and "ui/initialize" in view["text"]
     s.call("show_plate", bad=True, diameter=41)

@@ -6,6 +6,10 @@
 
 The target is **ChatGPT Desktop on Windows x64**. The private plugin is distributed separately. This repository provides source and a Windows test build. A package alone cannot grant account access.
 
+Version **0.36.1** introduces the chameleon icon. For the latest package, open [Windows plugin and project recovery](https://github.com/ManethonSega/Xel-3D-Studio/actions/workflows/run0.yml) and select a successful main build with the **Xel-3D-Studio-0.36.1** artifact. You can also [build from source](#build-from-source).
+
+### Previous Windows build
+
 For the tested 0.36.0 build, sign in to GitHub and open [Windows plugin and project recovery](https://github.com/ManethonSega/Xel-3D-Studio/actions/runs/52986520599). Under **Artifacts**, choose **Xel-3D-Studio-0.36.0** while retained. The outer archive contains `xel-3d-studio.zip`. GitHub lists the artifact expiry as 31 March 2027. Use the build instructions below if it is unavailable.
 
 The following SHA-256 identifies the **outer Actions download** for that specific run.
