@@ -443,23 +443,45 @@ def motion(path, plan):
     result = cq.Compound.makeCompound([interpolate(x, y, t) for x, y in zip(a, ops)])
     result.exportStep("Predicted.step")
     # Use the same tessellator and tolerances for the baseline and prediction.
-    for shape, output in (
-        (cq.Compound.makeCompound(a), "Initial.stl"),
-        (result, "Predicted.stl"),
-    ):
-        check(
-            shape.exportStl(
-                output,
-                tolerance=0.035,
-                angularTolerance=0.12,
-                relative=False,
-                parallel=False,
-            ),
-            "STL prediction failed",
-        )
+    from OCP.BRepTools import BRepTools
+
+    surfaces = [(cq.Compound.makeCompound(a), "Initial.stl"), (result, "Predicted.stl")]
+    # Only comparison meshes are adaptive. Exact STEP solids remain untouched.
+    levels = [(0.035, 0.12), (0.075, 0.38), (0.1, 0.55)]
+    if sum(len(body.Faces()) for body in a) > 6000:
+        levels = levels[1:]
+    for tol, angle in levels:
+        counts = []
+        for shape, output in surfaces:
+            BRepTools.Clean_s(shape.wrapped)
+            check(
+                shape.exportStl(
+                    output,
+                    tolerance=tol,
+                    angularTolerance=angle,
+                    relative=False,
+                    parallel=False,
+                ),
+                "STL prediction failed",
+            )
+            with Path(output).open("rb") as reader:
+                reader.seek(80)
+                count = int.from_bytes(reader.read(4), "little")
+            check(
+                count and Path(output).stat().st_size == 84 + count * 50,
+                "Invalid comparison mesh",
+            )
+            counts.append(count)
+            if count > 4000000:
+                break
+        if max(counts) <= 4000000:
+            break
+    else:
+        raise ValueError("Comparison too dense after adaptive meshing")
     Path("Motion.json").write_text(json.dumps(plan, indent=2, allow_nan=False))
     return dict(
         mode="STEP interpolation",
+        meshing=dict(deflectionMM=tol, angularRadians=angle, triangles=counts),
         fraction=t,
         solids=len(a),
         fitted=sum(o["mode"] == "fitted" for o in ops),

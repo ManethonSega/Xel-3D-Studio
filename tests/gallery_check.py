@@ -163,6 +163,12 @@ def main(key):
             prediction = Path(tmp) / "prediction"
             motion = run(s, request, prediction)
             assert motion["solids"] > 0 and motion["fraction"] == 0.5
+            tess = motion["meshing"]
+            assert (
+                len(tess["triangles"]) == 2
+                and max(tess["triangles"]) <= 4000000
+                and tess["deflectionMM"] <= 0.1
+            )
             for name in ("Predicted.step", "Motion.json"):
                 shutil.copyfile(prediction / name, folder / name)
             middle = (metrics["parameters"][param] + value) / 2
