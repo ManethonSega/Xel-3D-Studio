@@ -39,6 +39,19 @@ def start(s):
     )
     blob = base64.b64encode(sleeve()).decode()
     key = s.call("design_asset", blob=blob)["_meta"]["asset"]
+    from gallery_check import run
+
+    with tempfile.TemporaryDirectory() as test:
+        source = Path(test)
+        (source / "Input.stl").write_bytes(sleeve())
+        spec = source / "Fit.json"
+        spec.write_text(json.dumps(dict(format="xel-recover-1", seconds=1)))
+        report = run(s, spec, source / "short")
+        assert any(
+            "exceeded" in r.get("reason", "") or "timed out" in r.get("reason", "")
+            for r in report["attempts"]
+        )
+        print("PASS bounded recovery", flush=True)
     return s.call(
         "design_model",
         action="create",
@@ -62,10 +75,26 @@ def exercise(page, ui, initial, server, saved):
     expect(summary).to_contain_text("Selected Script")
     expect(summary).to_contain_text("Surface")
     ui.locator("#root").screenshot(path=OUT / "Recognition-fit.png")
+    field = ui.locator("#fitSize")
+    expect(field).to_have_value("8")
+    field.fill("8.5")
+    ui.locator("#fitChange").click()
+    expect(summary).to_contain_text("8 → 8.5 mm", timeout=120000)
+    first = initial["structuredContent"]
+    result = server.call(
+        "design_model",
+        action="recognise",
+        project=first["project"],
+        base=first["base"],
+        parameter="hole_1_d",
+        measurement=55,
+    )["structuredContent"]
+    assert "asset" not in result and result["status"] == "Review"
+    ui.locator("#root").screenshot(path=OUT / "Recognition-edit.png")
     keep.click()
     expect(button).to_have_text("Recognise features", timeout=90000)
     button.click()
-    expect(summary).to_contain_text("Cylinder confirmed", timeout=150000)
+    expect(summary).to_contain_text("8.5 mm · Cylinder confirmed", timeout=150000)
     print("FEATURES", summary.inner_text(), flush=True)
     ui.locator("#root").screenshot(path=OUT / "Recognition-features.png")
     assert (

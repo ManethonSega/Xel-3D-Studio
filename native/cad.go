@@ -382,7 +382,18 @@ func recogniseProject(a M) (M, error) {
 	}
 	if m.Format == "stl" {
 		input = filepath.Join(tmp, "Fit.json")
-		if e = os.WriteFile(input, []byte(`{"format":"xel-recover-1"}`), 0600); e != nil {
+		options := M{"format": "xel-recover-1"}
+		if field := arg(a, "parameter"); field != "" {
+			if len(field) > 100 {
+				return nil, invalid
+			}
+			options["change"] = M{"name": field, "mm": a["measurement"]}
+		}
+		config, err := json.Marshal(options)
+		if err != nil {
+			return nil, err
+		}
+		if e = os.WriteFile(input, config, 0600); e != nil {
 			return nil, e
 		}
 	}

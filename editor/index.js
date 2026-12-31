@@ -776,6 +776,42 @@ btn('recognise', async () => {
   if(result.asset){
     recovered=result.asset;
     el('keepRecovered').hidden=false;
+    const test=result.attempts?.find(row=>row.method===result.selected)?.tests?.[0];
+    if(test){
+      const label=document.createElement('label');
+      const size=document.createElement('input');
+      const apply=document.createElement('button');
+      label.textContent=test.parameter.replaceAll('_',' ').replace(/ d$/,' diameter')+' · mm ';
+      size.id='fitSize';
+      size.type='number';
+      size.step='any';
+      size.min=test.minimumMM.toFixed(5);
+      size.max=test.maximumMM.toFixed(5);
+      size.value=test.before;
+      size.required=true;
+      label.append(size);
+      apply.id='fitChange';
+      apply.textContent='Rebuild edited copy';
+      const hint=document.createElement('small');
+      hint.textContent='Edit within 10% of the original. Check fit before printing.';
+      const note=document.createElement('p');
+      note.setAttribute('role','status');
+      panel.append(label,hint,apply,note);
+      apply.onclick=task(async()=>{
+        guard();
+        check(size.reportValidity()&&size.valueAsNumber!==test.before,'Choose a different size in the indicated range.');
+        const mm=size.valueAsNumber;
+        note.textContent='Checking the edited solid…';
+        try{
+          const update=await request({action:'recognise',...head(),parameter:test.parameter,measurement:mm});
+          check(source===current && update.asset && update.change?.after===mm,update.attempts?.[0]?.reason||'Edit rejected. Check size and geometry.');
+          note.textContent='Reopened STEP · '+test.before+' → '+mm+' mm';
+          recovered=update.asset;
+          el('keepRecovered').textContent='Open edited STEP as new design';
+        }catch(e){note.textContent='Edit declined. Previous copy retained.'; throw e}
+      });
+    }
+    el('keepRecovered').textContent='Open STEP as new design';
     line('Review the copy before printing. STEP contains solids only.');
   }
   status(result.status+' · original design unchanged');

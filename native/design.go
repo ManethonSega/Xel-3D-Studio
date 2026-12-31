@@ -78,7 +78,7 @@ func designSchema() M {
 	return M{"pins": M{"type": "array", "maxItems": 64, "items": M{"type": "object", "properties": M{"point": vec, "normal": vec, "text": str, "part": str, "radiusMm": M{"type": "number"}}, "required": []string{"part", "point", "normal", "radiusMm", "text"}, "additionalProperties": false}}, "action": M{"type": "string", "enum": []string{"create", "open", "edit", "preview", "restore", "list", "setups", "fit", "recognise"}},
 		"kind":  M{"type": "string", "enum": []string{"camera", "panel", "box", "profile", "solid", "mesh", "drawing", "surface"}},
 		"split": splitSchema(), "printer": setupSchema(), "setupId": str, "sizes": M{"type": "array", "items": M{"type": "array", "items": M{"type": "number"}, "minItems": 3, "maxItems": 3}},
-		"title": str, "project": str, "view": M{"type": "integer", "minimum": 1}, "measurement": M{"type": "number"}, "base": M{"type": "integer"}, "revision": M{"type": "integer"},
+		"parameter": str, "title": str, "project": str, "view": M{"type": "integer", "minimum": 1}, "measurement": M{"type": "number"}, "base": M{"type": "integer"}, "revision": M{"type": "integer"},
 		"dimensions": M{"type": "object", "properties": fields, "additionalProperties": false},
 		"protected":  M{"type": "array", "items": str}, "remember": str, "apply": str,
 		"asset": str, "format": str, "outline": M{"type": "array", "items": M{"type": "array", "items": M{"type": "number"}, "minItems": 2, "maxItems": 2}},

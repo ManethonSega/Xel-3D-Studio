@@ -54,6 +54,11 @@ def specialist(kind):
 
     body = model(src, "Script")
     tests = []
+    requested = (
+        json.loads(Path("Change.json").read_text())
+        if Path("Change.json").exists()
+        else None
+    )
     for field, v in sorted(
         info["parameters"].items(), key=lambda x: (not x[0].endswith("_d"), x[0])
     ):
@@ -63,6 +68,14 @@ def specialist(kind):
         ):
             continue
         new = round(v + min(0.5, v * 0.05), 6)
+        if requested:
+            if field != requested["name"]:
+                continue
+            new = float(requested["mm"])
+            if not (v * 0.9 <= new <= v * 1.1) or abs(v - new) < 1e-6:
+                raise ValueError(
+                    "Choose a different size within 10 percent of the recovered value"
+                )
         edit, n = re.subn(
             r"(?m)^(" + re.escape(field) + r"\s*=\s*)[-+.0-9eE]+",
             lambda m: m[1] + str(new),
@@ -73,6 +86,12 @@ def specialist(kind):
             continue
         try:
             changed = model(edit, "Edit")
+            changed = cq.importers.importStep("Edit.step").solids().vals()
+            if len(changed) != 1 or not changed[0].isValid():
+                continue
+            changed = changed[0]
+            if len(changed.Faces()) != len(body.Faces()):
+                continue
             if abs(changed.Volume() - body.Volume()) < 1.0e-6:
                 continue
             if field.endswith("_d"):
@@ -84,11 +103,24 @@ def specialist(kind):
                         if f.geomType() == "CYLINDER"
                     ]
 
-                if not any(abs(x - new) < 1e-5 for x in cylinders(changed)):
+                expected = cylinders(body)
+                index = next(
+                    (i for i, d in enumerate(expected) if abs(d - v) < 1e-5), None
+                )
+                if index is None:
                     continue
+                expected[index] = new
+                actual = cylinders(changed)
+                if len(actual) != len(expected) or not np.allclose(
+                    sorted(expected), sorted(actual), atol=1e-5, rtol=0
+                ):
+                    continue
+            Path("Edited.py").write_text(edit)
             tests.append(
                 dict(
                     parameter=field,
+                    minimumMM=v * 0.9,
+                    maximumMM=v * 1.1,
                     before=v,
                     after=new,
                     deltaVolume=changed.Volume() - body.Volume(),
@@ -207,6 +239,7 @@ def diagnostics(body):
             owners.setdefault(edge, []).append(face)
     angles = []
     gaps = []
+    distances = []
     skipped = 0
     for edge, pair in list(owners.items())[:4096]:
         if len(pair) != 2:
@@ -216,6 +249,10 @@ def diagnostics(body):
             n, m = [face.normalAt(pt).toTuple() for face in pair]
             angles.append(math.degrees(math.acos(np.clip(abs(np.dot(n, m)), 0, 1))))
             gaps.append(BRep_Tool.Tolerance_s(edge.wrapped))
+            if len(distances) < 256:
+                # Project the same edge midpoint onto each underlying surface.
+                first, second = (face.positionAt(*face.paramAt(pt)) for face in pair)
+                distances.append((first - second).Length)
         except Exception:
             skipped += 1
     return dict(
@@ -224,6 +261,8 @@ def diagnostics(body):
         checkedSeams=len(angles),
         skipped=skipped,
         edgeToleranceMM=max(gaps, default=None),
+        sampledGapMM=max(distances, default=None),
+        gapSamples=len(distances),
         tangentBreaks=sum(a > 5 for a in angles),
         maxNormalAngleDeg=max(angles, default=None),
     )
@@ -315,8 +354,12 @@ def step_features(path, other=None):
                 )
             )
         report["bores"] = bores
+        report["cylinderCandidates"] = sum(r["type"] == "CYLINDER" for r in regions)
+        report["unconfirmedHoles"] = sum(not h["matched"] for h in bores)
         report["correspondence"] = Path("Correspondence.json").exists()
-        report["status"] = "Measured" if all(h["matched"] for h in bores) else "Review"
+        report["status"] = (
+            "Measured" if bores and all(h["matched"] for h in bores) else "Review"
+        )
     except Exception as e:
         report["issue"] = str(e)[:190]
     return report
@@ -413,7 +456,16 @@ def recover(path, section, options=None):
     # Distinguish concentrated planar normals from curved scans before fitting.
     planar = float(sum(a for a in mesh.facets_area if a > mesh.area * 0.01) / mesh.area)
     report["planarShare"] = planar
-    for name in ["Script", "Surface"]:
+    change = opts.get("change")
+    if change:
+        if (
+            not isinstance(change, dict)
+            or not isinstance(change.get("name"), str)
+            or type(change.get("mm")) not in (int, float)
+        ):
+            raise ValueError("Choose a known parameter and a size in mm")
+        write("Change.json", change)
+    for name in (["Script"] if change else ["Script", "Surface"]):
         row = dict(method=name, eligible=False)
         rows.append(row)
         start = time.monotonic()
@@ -446,6 +498,11 @@ def recover(path, section, options=None):
             count = len(row.get("parameters", {}))
             row.update(
                 faces=faces,
+                operations=(
+                    len(re.findall(r"\.\w+\(", Path("Parameters.py").read_text()))
+                    if name == "Script"
+                    else row.get("patches", 0)
+                ),
                 complexity=faces
                 + count
                 + row.get("patches", 0)
@@ -459,6 +516,7 @@ def recover(path, section, options=None):
                     abs(section.bounds(scan) - section.bounds(check)).max()
                 ),
             )
+            row["complexity"] += row["operations"] * 0.1
             row["eligible"] = bool(
                 row["p95mm"] <= tolerance
                 and row["maxMM"] <= 2 * tolerance
@@ -475,6 +533,12 @@ def recover(path, section, options=None):
     best = choose(rows, tolerance)
     if best:
         name = best["method"]
+        if change:
+            name = "Edit"
+            report["change"] = best["tests"][0]
+            cq.importers.importStep("Edit.step").val().exportStl(
+                "Edit.stl", 0.02, 0.1, relative=False, parallel=False
+            )
         shutil.copyfile(name + ".step", "Recovered.step")
         metrics = section.compare(
             scan,
@@ -485,7 +549,7 @@ def recover(path, section, options=None):
             selected=name,
             status="Measured",
             comparison=metrics,
-            editable=name == "Script",
+            editable=name in ("Script", "Edit"),
         )
     return report
 
