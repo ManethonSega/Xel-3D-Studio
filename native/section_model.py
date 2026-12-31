@@ -244,6 +244,7 @@ def compare(ref, res, plan):
         maxBoundError=float(delta.max()),
         overlap=scores,
         p95mm=float(np.percentile(np.r_[a, b], 95)),
+        meanMM=float(np.r_[a, b].mean()),
         forward95=float(np.percentile(a, 95)),
         reverse95=float(np.percentile(b, 95)),
         recoveredBounds=bounds(res).tolist(),
@@ -308,6 +309,162 @@ def replay(pc, path):
     )
 
 
+def features(s):
+    # STEP boundary vertices include trimmed edges. Centroids of faces provide
+    # more landmarks on periodic faces with only one or two distinct vertices.
+    return np.array([v.Center().toTuple() for v in s.Vertices() + s.Faces()], float)
+
+
+def register(a, b):
+    from scipy.spatial import cKDTree
+    from scipy.spatial.transform import Rotation
+
+    p, q = features(a), features(b)
+    fixed = dict(rotation=[0.0, 0.0, 0.0], shift=[0.0, 0.0, 0.0], scale=1.0)
+    if not len(p) or not len(q):
+        return dict(**fixed, mode="unresolved")
+    # Keep body order. Never force a correspondence when a translation,
+    # rotation or uniform scaling cannot account for the change.
+    A, B = cKDTree(p), cKDTree(q)
+
+    def loss(r, s, d):
+        moved = s * (p @ r.T) + d
+        back = ((q - d) @ r) / s
+        return float(max(np.max(B.query(moved)[0]), s * np.max(A.query(back)[0])))
+
+    eye = np.eye(3)
+    raw = loss(eye, 1.0, np.zeros(3))
+    if raw < 1e-5:
+        return dict(**fixed, mode="stationary", error=raw)
+    x, y = p.mean(0), q.mean(0)
+    candidates = [(raw, eye, 1.0, np.zeros(3))]
+
+    def consider(r, s):
+        if 0.1 < s < 10:
+            d = y - s * (r @ x)
+            candidates.append((loss(r, s, d), r, s, d))
+
+    consider(eye, 1.0)
+    if len(p) == len(q) and np.linalg.norm(p - x) > 1e-8:
+        scale = np.linalg.norm(q - y) / np.linalg.norm(p - x)
+        consider(eye, scale)
+        if np.linalg.matrix_rank(p - x, tol=1e-7) >= 2:
+            u, _, v = np.linalg.svd((p - x).T @ (q - y))
+            if np.linalg.det(v.T @ u.T) < 0:
+                v[-1] *= -1
+            r = v.T @ u.T
+            consider(r, 1.0)
+            consider(r, scale)
+    err, r, s, d = min(candidates, key=lambda k: k[0])
+    if err > max(0.005, 0.0001 * np.max(np.ptp(p, axis=0))):
+        return dict(**fixed, mode="unresolved", error=err)
+    return dict(
+        rotation=Rotation.from_matrix(r).as_rotvec().tolist(),
+        scale=float(s),
+        shift=d.tolist(),
+        mode="fitted",
+        error=err,
+    )
+
+
+def interpolate(body, op, t):
+    from scipy.spatial.transform import Rotation
+
+    v, d = map(lambda a: np.array(a, float), [op["rotation"], op["shift"]])
+    s = float(op["scale"])
+    check(
+        v.shape == d.shape == (3,)
+        and np.isfinite(v).all()
+        and np.linalg.norm(v) <= 3.142
+        and np.max(np.abs(d)) < 1e6
+        and 0.1 < s < 10,
+        "Invalid body transform",
+    )
+    # Model a constant rotation axis with screw translation. Use linear
+    # interpolation for size so a linearly dimensioned part stays linear.
+    angle = np.linalg.norm(v)
+    offset = t * d
+    if angle > 1e-7:
+        axis = v / angle
+        rot = Rotation.from_rotvec(v).as_matrix()
+        along = (d @ axis) * axis
+        center = np.linalg.lstsq(np.eye(3) - rot, d - along, rcond=1e-8)[0]
+        offset = center - Rotation.from_rotvec(t * v).apply(center) + t * along
+        body = body.rotate((0, 0, 0), tuple(axis), math.degrees(t * angle))
+    if abs(s - 1) > 1.0e-9:
+        body = body.scale(1.0 + t * (s - 1.0))
+    if np.linalg.norm(offset) > 1.0e-9:
+        body = body.translate(tuple(offset))
+    return body
+
+
+def motion(path, plan):
+    import cadquery as cq
+
+    def bodies(name):
+        p = path.with_name(name + ".step")
+        check(p.stat().st_size <= 256 * 1024 * 1024, "Oversized STEP")
+        solids = cq.importers.importStep(str(p)).solids().vals()
+        check(0 < len(solids) <= 2500, "Expected a solid assembly")
+        return solids
+
+    a = bodies("Start")
+    t = float(plan.get("fraction", 0.5))
+    check(0 <= t <= 1, "Use a fraction from zero to one")
+    if plan["format"] == "xel-pair-1":
+        b = bodies("End")
+        plan = dict(
+            format="xel-drive-1",
+            fraction=t,
+            endpointBodies=len(b),
+            bodies=(
+                [register(x, y) for x, y in zip(a, b)]
+                if len(a) == len(b)
+                else [
+                    dict(mode="unresolved", shift=[0] * 3, rotation=[0] * 3, scale=1.0)
+                    for x in a
+                ]
+            ),
+        )
+    ops = plan["bodies"]
+    check(len(a) == len(ops), "Body count changed")
+    result = cq.Compound.makeCompound([interpolate(x, y, t) for x, y in zip(a, ops)])
+    result.exportStep("Predicted.step")
+    check(
+        result.exportStl(
+            "Predicted.stl",
+            tolerance=0.035,
+            angularTolerance=0.12,
+            relative=False,
+            parallel=False,
+        ),
+        "STL prediction failed",
+    )
+    Path("Motion.json").write_text(json.dumps(plan, indent=2, allow_nan=False))
+    return dict(
+        mode="STEP interpolation",
+        fraction=t,
+        solids=len(a),
+        fitted=sum(o["mode"] == "fitted" for o in ops),
+        unresolved=sum(o["mode"] == "unresolved" for o in ops),
+        endpointBodies=plan["endpointBodies"],
+    )
+
+
+def audit(path):
+    ref, base, pred = [
+        load(path.with_name(n + ".stl")) for n in ("Target", "Start", "Predicted")
+    ]
+    result = compare(ref, pred, dict(pitch=None))
+    before = np.r_[distances(ref, base), distances(base, ref)]
+    result.update(
+        mode="held out",
+        baseline95=float(np.percentile(before, 95)),
+        baselineMean=float(before.mean()),
+    )
+    return result
+
+
 def main(pc, path):
     path = Path(path)
     check(path.stat().st_size <= 256 * 1024 * 1024, "Use a smaller reference")
@@ -321,12 +478,18 @@ def main(pc, path):
         result = compare(p, mesh, plan)
         result["mode"] = "STL only"
     elif path.suffix.lower() == ".json":
-        mesh = generate(json.loads(path.read_text()), "Recovered.stl")
-        result = dict(
-            mode="profile rebuild",
-            triangles=mesh.GetNumberOfCells(),
-            bounds=bounds(mesh).tolist(),
-        )
+        plan = json.loads(path.read_text())
+        if plan["format"] in ("xel-pair-1", "xel-drive-1"):
+            result = motion(path, plan)
+        elif plan["format"] == "xel-audit-1":
+            result = audit(path)
+        else:
+            mesh = generate(plan, "Recovered.stl")
+            result = dict(
+                mode="profile rebuild",
+                triangles=mesh.GetNumberOfCells(),
+                bounds=bounds(mesh).tolist(),
+            )
     else:
         raise ValueError("Supply a ParCAD JS, binary STL or Xel section model")
     Path("Measurements.json").write_text(json.dumps(result, indent=2, allow_nan=False))

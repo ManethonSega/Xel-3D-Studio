@@ -38,6 +38,13 @@ def submit(s, plan, ref, cues, refs, variables, parts):
             reconstruct=dict(
                 forms=sorted(
                     {target[0] for var in variables for target in var["targets"]}
+                    | {
+                        f["name"]
+                        for f in plan["forms"]
+                        if "part" in f
+                        and f["shape"].get("type")
+                        in ("skin", "petal", "spine", "silhouette")
+                    }
                 ),
                 rounds=3,
             ),

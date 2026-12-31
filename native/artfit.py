@@ -373,6 +373,39 @@ def search(plan, make):
     )
 
 
+def adjust(plan, parent, finalists, config):
+    """If re-sectioning was rejected, vary one original bounded control."""
+    values = list(parent["values"])
+    allowed = set(config["forms"])
+    options = []
+    for i, control in enumerate(plan["direction"]["design"]["variables"]):
+        names = {target[0] for target in control["targets"]}
+        if not names <= allowed:
+            continue
+        lo, hi = control["range"]
+        start = values[i]
+        # Prefer an interior station with a short move toward another finalist.
+        end = next(
+            (x["values"][i] for x in finalists if abs(x["values"][i] - start) > 1e-4),
+            (lo + hi) / 2,
+        )
+        if abs(end - start) <= 1.0e-5:
+            end = lo if start > (lo + hi) / 2 else hi
+        change = np.clip(
+            (end - start) * 0.125, -config.get("travel", 3), config.get("travel", 3)
+        )
+        if abs(change) > 1.0e-6:
+            options.append((len(names), i, float(change), sorted(names)))
+    require(options, "No eligible original control")
+    _, i, change, names = min(options)
+    values[i] += change
+    edits = {
+        name: dict(control=i, delta=change, construction="Original stations")
+        for name in names
+    }
+    return values, edits
+
+
 def fit_all(plan, spec, auto, build, make, set_active, options):
     """Run isolated full assembly checks and compare the resulting geometry."""
     import os, shutil
@@ -423,6 +456,14 @@ def fit_all(plan, spec, auto, build, make, set_active, options):
                 if revision:
                     row.update(method=revision["method"], parent=revision["parent"])
                 active = make(trial, spec.get("reference"))
+                if revision and revision["method"] == "Bounded correction":
+                    for name in revision["edits"]:
+                        before = best[-2].tools[name][-1]
+                        after = active.tools[name][-1]
+                        reconstruct.verify_locks(before, after, config)
+                        ratio = after.Volume() / before.Volume()
+                        require(0.72 < ratio < 1.28, "Excessive volume change")
+                        revision["edits"][name]["volumeRatio"] = round(ratio, 7)
                 set_active(active)
                 report = build(q, auto)
                 require(
@@ -467,6 +508,8 @@ def fit_all(plan, spec, auto, build, make, set_active, options):
         baseline = best[-1]
         for k, mode in enumerate(reconstruct.MODES[: config.get("rounds", 2)]):
             parent = best[-1]
+            if k == 2 and all("rank" not in a for a in attempts):
+                mode = "Bounded correction"
             record = dict(
                 method=mode,
                 parent=parent["index"],
@@ -475,15 +518,21 @@ def fit_all(plan, spec, auto, build, make, set_active, options):
             attempts.append(record)
             live.emit("Rebuilding the assembly: " + mode)
             try:
-                forms, notes = reconstruct.propose(best[-2], mode, config)
-                record["edits"] = notes
-                require(
-                    any("volumeRatio" in x for x in notes.values()),
-                    "No editable section survived the constraints",
-                )
+                values = parent["values"]
+                if mode == "Bounded correction":
+                    values, notes = adjust(plan, parent, finalists, config)
+                    record["edits"] = notes
+                    forms = assign(plan, values)
+                else:
+                    forms, notes = reconstruct.propose(best[-2], mode, config)
+                    record["edits"] = notes
+                    require(
+                        any("volumeRatio" in x for x in notes.values()),
+                        "No editable section survived the constraints",
+                    )
                 try_fit(
                     len(finalists) + k,
-                    dict(index=record["index"], values=parent["values"]),
+                    dict(index=record["index"], values=values),
                     dict(record, forms=forms),
                 )
                 outcome = log[-1]

@@ -1952,7 +1952,7 @@ export function studio(document, data, host) {
           </table>
           <p>Original #${baseline.index} · ${esc(percent(baseline))}</p>
           ${attempts.map(row=>`<details><summary>#${row.index} · ${esc(row.method)}</summary><p>${esc(row.reason || row.declined || (row.adopted?'Improved the assembled fit':'No improvement in the combined comparison'))}</p>
-          ${Object.entries(row.edits||{}).map(([name,v])=>`<p><b>${esc(name)}</b> · ${esc(v.skipped || (v.stations+' sections, '+(100*v.volumeRatio).toFixed(1)+'% of previous volume'))}</p>`).join('')}</details>`).join('')}
+          ${Object.entries(row.edits||{}).map(([name,v])=>`<p><b>${esc(name)}</b> · ${esc(v.skipped || ((v.construction==='revolution'?'Revolved wall, ':'')+v.stations+' sections, '+(100*v.volumeRatio).toFixed(1)+'% of previous volume'))}</p>`).join('')}</details>`).join('')}
         </div>`);
         return;
       }

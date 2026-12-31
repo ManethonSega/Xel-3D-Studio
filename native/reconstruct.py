@@ -180,8 +180,83 @@ def construct(op):
     return single(cq.Solid.makeLoft(wires, ruled=op["method"] == "Ruled loft"))
 
 
+def annulus(solid, updated, before, mode, limit):
+    """Recognize coaxial cylindrical walls and rebuild a meridian without a coincident Boolean."""
+    from OCP.BRepAdaptor import BRepAdaptor_Surface
+
+    walls = [
+        BRepAdaptor_Surface(face.wrapped).Cylinder()
+        for face in solid.Faces()
+        if face.geomType() == "CYLINDER"
+    ]
+    if len(walls) != 2 or len(solid.Faces()) != 4:
+        return None
+    origins = np.array([[w.Location().X(), w.Location().Y()] for w in walls])
+    if not np.allclose(origins[0], origins[1], atol=1.0e-6, rtol=0) or any(
+        abs(w.Axis().Direction().Z()) < 0.999999 for w in walls
+    ):
+        return None
+    inner, outer = sorted(w.Radius() for w in walls)
+    heights = before[:, 0, 2]
+    expected = math.pi * (outer**2 - inner**2) * (heights[-1] - heights[0])
+    if abs(expected - solid.Volume()) > expected * 1.0e-5:
+        return None
+
+    def radii(v):
+        return np.linalg.norm(np.asarray(v)[:, :, :2] - origins[0], axis=2).mean(axis=1)
+
+    t = (heights - heights[0]) / (heights[-1] - heights[0])
+    amount = min(limit, (outer - inner) * 0.22)
+    taper = np.sin(math.pi * t)
+    if mode == "Folded loft":
+        taper *= 0.6 + 0.4 * np.cos(4 * math.pi * t)
+    if mode == "Ruled loft":
+        taper *= t
+    inset = np.clip(
+        (radii(before) - radii(updated)) * 0.35 + taper * amount * 0.55,
+        amount * 0.12 * taper,
+        amount,
+    )
+    return dict(
+        center=origins[0].tolist(),
+        inner=inner,
+        profile=np.c_[outer - inset, heights].tolist(),
+    )
+
+
+def turned(m):
+    center = np.asarray(m["center"], float)
+    profile = np.asarray(m["profile"], float)
+    inner = float(m["inner"])
+    require(
+        center.shape == (2,)
+        and np.max(abs(center)) < 5000
+        and profile.ndim == 2
+        and profile.shape[1] == 2
+        and 3 <= len(profile) <= 14
+        and np.max(abs(profile)) < 5000
+        and 0 < inner < min(profile[:, 0])
+        and np.all(np.diff(profile[:, 1]) > 0),
+        "Check the revolved wall and bore",
+    )
+    p = [
+        (inner, float(profile[0, 1])),
+        *map(tuple, profile),
+        (inner, float(profile[-1, 1])),
+    ]
+    return single(
+        cq.Workplane("XZ", origin=(*center, 0))
+        .polyline(p)
+        .close()
+        .revolve(360, (0, 0), (0, 1))
+        .val()
+    )
+
+
 def build(op):
     require(op["method"] in MODES and "type" in op, "Unknown reconstruction")
+    if "meridian" in op:
+        return turned(op["meridian"])
     source = op.get("source")
     obj = construct(op)
     if source is not None:
@@ -217,7 +292,12 @@ def propose(parent, mode, config):
             )
             old = parent.tools[name][-1]
             if hollow:
-                nextop["source"] = f["shape"]
+                m = annulus(old, nextop["rings"], rings, mode, span)
+                if m is not None:
+                    nextop.pop("rings")
+                    nextop["meridian"] = m
+                else:
+                    nextop["source"] = f["shape"]
             rebuilt = build(nextop)
             ratio = rebuilt.Volume() / old.Volume()
             require(
@@ -227,7 +307,10 @@ def propose(parent, mode, config):
             verify_locks(old, rebuilt, config)
             f["shape"] = nextop
             notes[name] = dict(
-                volumeRatio=round(ratio, 6), stations=len(rings), trim=hollow
+                volumeRatio=round(ratio, 6),
+                stations=len(rings),
+                trim="source" in nextop,
+                construction="revolution" if "meridian" in nextop else mode,
             )
         except Exception as exc:
             notes[name] = dict(skipped=str(exc)[:145])
@@ -239,6 +322,10 @@ def verify_locks(before, after, config):
         box = np.array(raw, float).reshape(2, 3)
         gauge = cq.Solid.makeBox(*(box[1] - box[0]), pnt=tuple(box[0]))
         x, y = before.intersect(gauge), after.intersect(gauge)
-        require(
-            x.cut(y).Volume() + y.cut(x).Volume() < 1.0e-5, "Changed protected region"
-        )
+        vx, vy = x.Volume(), y.Volume()
+        require(abs(vx - vy) < 1.0e-5, "Changed protected region")
+        if vx + vy > 1.0e-5:
+            require(
+                x.cut(y).Volume() + y.cut(x).Volume() < 1.0e-5,
+                "Changed protected region",
+            )

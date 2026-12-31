@@ -55,3 +55,79 @@ refuses(
 print(
     "PASS calibrated projection, bad correspondences, C2 joins, B-spline shell, cage, relief and engraving"
 )
+
+
+def check_reconstruction():
+    import cadquery as cq
+    import reconstruct as rc
+    import os, tempfile
+    from PIL import Image, ImageDraw
+    from types import SimpleNamespace
+    from manufacture import mesh_of
+
+    old = os.getcwd()
+    with tempfile.TemporaryDirectory() as work:
+        try:
+            os.chdir(work)
+            image = Image.new("RGB", (300, 300), "white")
+            ImageDraw.Draw(image).ellipse((20, 60, 280, 240), "black")
+            image.save("target0.png")
+            ring = cq.Workplane("XY").circle(42).circle(33).extrude(6).val()
+            stem = (
+                cq.Workplane("XY")
+                .ellipse(18, 9)
+                .workplane(offset=15)
+                .ellipse(22, 12)
+                .workplane(offset=17)
+                .ellipse(12, 9)
+                .loft()
+                .val()
+            )
+            for item, hole in [(ring, True), (stem, False)]:
+                tri = mesh_of(item)
+                data = SimpleNamespace(
+                    plan=dict(
+                        forms=[dict(name="Tool", shape={})],
+                        direction=dict(views=[dict(eye=[0, -1, 0.4])]),
+                    ),
+                    mesh={"Tool": tri},
+                    tools={"Tool": (None, None, item)},
+                    fitted_mesh={"Tool": tri},
+                )
+                for mode in rc.MODES:
+                    forms, notes = rc.propose(data, mode, dict(forms=["Tool"]))
+                    assert "volumeRatio" in notes["Tool"], notes
+                    rebuilt = rc.build(forms[0]["shape"])
+                    assert rebuilt.isValid()
+                    assert (
+                        abs(
+                            notes["Tool"]["volumeRatio"]
+                            - rebuilt.Volume() / item.Volume()
+                        )
+                        < 1.0e-6
+                    )
+                    if hole:
+                        assert notes["Tool"]["construction"] == "revolution"
+                        assert (
+                            rebuilt.intersect(
+                                cq.Workplane("XY").circle(32.999).extrude(6).val()
+                            ).Volume()
+                            < 0.0001
+                        )
+                        assert any(
+                            abs(e.radius() - 33) < 0.00001
+                            for e in rebuilt.Edges()
+                            if e.geomType() == "CIRCLE"
+                        )
+                refuses(
+                    lambda: rc.verify_locks(
+                        item, rebuilt, dict(locks=[[-50, -50, -1, 50, 50, 50]])
+                    )
+                )
+                rc.verify_locks(item, rebuilt, dict(locks=[[48, 48, 1, 49, 49, 2]]))
+        finally:
+            os.chdir(old)
+    print("PASS resection, repeatable profiles, exact bore and locked volume")
+
+
+check_reconstruction()

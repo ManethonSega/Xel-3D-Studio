@@ -151,7 +151,47 @@ def main(key):
                 variant / "part.stl"
             ).read_bytes()
             shutil.copyfile(variant / "views.png", folder / "Variant.png")
+            # Learn body transforms from two STEP files in isolation. Generate the
+            # hidden reference only AFTER the prediction has been written.
+            pair = Path(tmp) / "inputs"
+            pair.mkdir()
+            shutil.copyfile(original / "Reference.step", pair / "Start.step")
+            shutil.copyfile(variant / "Reference.step", pair / "End.step")
+            request = pair / "Pair.json"
+            request.write_text(json.dumps(dict(format="xel-pair-1", fraction=0.5)))
+            prediction = Path(tmp) / "prediction"
+            motion = run(s, request, prediction)
+            assert motion["solids"] > 0 and motion["fraction"] == 0.5
+            for name in ("Predicted.step", "Motion.json"):
+                shutil.copyfile(prediction / name, folder / name)
+            middle = (metrics["parameters"][param] + value) / 2
+            code, count = re.subn(
+                r"(?m)^(const\s+" + param + r"\s*=\s*)-?\d+(?:\.\d+)?\s*;",
+                lambda m: m.group(1) + str(middle) + ";",
+                raw.decode(),
+            )
+            assert count == 1
+            source.write_text(code, encoding="utf-8")
+            held = Path(tmp) / "middle"
+            target = run(s, source, held)
+            assert target["parameters"][param] == middle
+            audit = pair / "Audit.json"
+            audit.write_text(json.dumps(dict(format="xel-audit-1")))
+            for src, dst in [
+                (original / "part.stl", "Start"),
+                (held / "part.stl", "Target"),
+                (prediction / "Predicted.stl", "Predicted"),
+            ]:
+                shutil.copyfile(src, pair / (dst + ".stl"))
+            check = Path(tmp) / "result"
+            measured = run(s, audit, check)
+            assert len(measured["overlap"]) == 3 and measured["p95mm"] >= 0
+            shutil.copyfile(check / "Comparison.png", folder / "Midpoint.png")
+            shutil.copyfile(held / "Reference.step", folder / "Target.step")
             data = dict(
+                motion=motion,
+                heldOut=measured,
+                midpoint=middle,
                 path=path,
                 revision=VERSION,
                 reference=metrics,
