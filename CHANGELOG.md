@@ -2,6 +2,17 @@
 
 [Current guide](README.md) · [Earlier Windows runs](#verification) · [Earlier user guide](#start-or-continue-a-design) · [Roadmap](#product-roadmap)
 
+## 0.36.0
+
+### Run 31
+
+[Editing guide](docs/Run31.md) · [Results and known gaps](docs/Run31-results.md) · [Trial records](docs/Run31-trials.csv)
+
+* Edit mounted features with closed local profiles, surface stations, additions, cuts and replacements. Link dimensions with unit and bound checks.
+* Preserve parent geometry, protected regions, probes and camera settings between corrections. Supply a specific defect and prediction tied to the previous STEP and inspection sheet.
+* Inspect sampled sections, material changes, reference discrepancies and neutral views of reopened STEP solids in the existing workspace.
+* Compare supplied creative inputs and original reconstruction criteria separately. Keep incomplete evidence visible. The five artwork reconstructions remain open.
+
 ## 0.35.0
 
 ### Run 30

@@ -5,17 +5,17 @@
 
 # Xel 3D Studio
 
-**0.35.0 · ChatGPT Desktop for Windows x64**
+**0.36.0 · ChatGPT Desktop for Windows x64**
 
 Describe a product and show Xel what it should look like. Compare alternative shapes, fit the moving parts and see where the resulting CAD diverges from your drawing.
 
-[Try a design](#try-a-design) · [Run 30 results](#run-30-results) · [Run 29 results](#run-29-results) · [Run 28 results](#run-28-results) · [Release history](CHANGELOG.md)
+[Try a design](#try-a-design) · [Run 31 results](#run-31-results) · [Edit geometry](docs/Run31.md) · [Run 30 results](#run-30-results) · [Run 29 results](#run-29-results) · [Run 28 results](#run-28-results) · [Release history](CHANGELOG.md)
 
-![Windows design brief with the pen rest, its protected opening and a measured waist](docs/screenshots/Run30-Reed-T-workspace.webp)
+![Xel on Windows showing the fitted driver, the grip edit in orange and teal, and a section of the exported solid](docs/screenshots/Run31-driver-review.webp)
 
 ## Try a design
 
-1. Select Xel 3D Studio in ChatGPT Desktop and check **About** for version 0.35.0. On first use let the local engine check finish. There is no mandatory extra AI subscription, API key, Xel server or separate CAD installation. ChatGPT usage limits still apply.
+1. Select Xel 3D Studio in ChatGPT Desktop and check **About** for version 0.36.0. On first use let the local engine check finish. There is no mandatory extra AI subscription, API key, Xel server or separate CAD installation. ChatGPT usage limits still apply.
 2. For multi-view fitting, provide two to four consistent views, dimensions, material and printer volume. Tell Xel which features matter most. For example, try this request.
 
    > Design a lamp with two curling leaves around a 40 × 12 mm removable LED puck. Keep a clear opening between the tips. Fit the best three surface studies before selecting the base. Compare the finished parts with my drawings and point out anything that still looks wrong.
@@ -40,6 +40,20 @@ Give ChatGPT one known dimension, the views you trust and the features that must
 In the [controlled sleeve test](tests/param_check.py), Xel changed the bulge from 1 to 5 mm while preserving the 60 mm height and 11 mm rim radius. The assembled outline reached 98.9% overlap with both landmarks in tolerance. One rejected change exceeded its dimensional bounds. [See the alternatives](docs/screenshots/Direction-Formula-Choices.png). This simple drawing supplies scale and orientation. A single photograph cannot establish hidden depth, wall thickness or mechanical fit.
 
 ![Sleeve reference, CAD and measured edge positions](docs/screenshots/Direction-Formula-Fit.png)
+
+## Run 31 results
+
+Ask ChatGPT to draw a new profile, link dimensions or replace a feature on an existing exterior. Open **Design**, then **Inspect sections** on the fitted result. Orange shows the original section and teal shows the revised profile. The section on the right includes the cuts and neighbouring parts in the reopened STEP.
+
+> Keep the mounting faces and through-hole fixed. Change the grip so the grooves fade into the collar. Show two sections and explain where the new form is still too bulky.
+
+**Windows qualification.** All 56 software trials across 26 briefs passed their scripted checks. The five artwork reconstructions remain below their original thresholds. In a masked internal review the GPT reviewer preferred the directly edited driver, clock and jar. The car and lamp tied. This is a preliminary judgement with prior exposure. None has independent artistic sign-off or a physical print test.
+
+[Read the 20 requirements and remaining gaps](docs/Run31-results.md) · [Open all 56 trial records](docs/Run31-trials.csv) · [Review the edit format](docs/Run31.md)
+
+![Actual STEP sections through the car roof, with the original profile overlaid](docs/screenshots/Run31-Coast-step.webp)
+
+The assembly checks include the steering and door limits, independent wheel rotation and insertion samples. STEP and 3MF checks, simulated host interaction and physical performance are reported separately. All CAD and checks run on local engines. New GPT decisions use the current chat, with no separate AI key or paid model service.
 
 ## Run 30 results
 
