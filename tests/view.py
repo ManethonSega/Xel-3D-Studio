@@ -1,5 +1,5 @@
 """Simulate MCP Apps host messages in a sandboxed iframe, never the Desktop client."""
-import fidelity_check
+import fidelity_check, recognition_check
 import direction_check
 import outside_check
 import atelier_check
@@ -26,7 +26,7 @@ from workflow import OUT, ROOT, Server
 storage=tempfile.TemporaryDirectory(prefix="Xel panel test ")
 os.environ["LOCALAPPDATA"]=storage.name
 server=Server()
-scenarios={"--fidelity":fidelity_check,"--direction":direction_check,"--outside":outside_check,"--atelier":atelier_check,"--reference":reference_check,"--creative":creative_check,"--art":art_check,"--cam":cam_check,"--spatial":spatial_check,"--invent":invention_check,"--synthesis":synthesis_check,"--coupled":coupled_check,"--joints":connector_check,"--exports":export_check,"--live":live_check,"--workspace":workspace_check,"--drives":drive_check,"--dfam":dfam_check,"--structure":structural_check,"--branding":branding,"--assembly":assembly_check,"--studio":open3d_check,"--cad":cad_check, "--cases":packing_cases, "--interface":interface, "--jobs":jobs,
+scenarios={"--recognition":recognition_check,"--fidelity":fidelity_check,"--direction":direction_check,"--outside":outside_check,"--atelier":atelier_check,"--reference":reference_check,"--creative":creative_check,"--art":art_check,"--cam":cam_check,"--spatial":spatial_check,"--invent":invention_check,"--synthesis":synthesis_check,"--coupled":coupled_check,"--joints":connector_check,"--exports":export_check,"--live":live_check,"--workspace":workspace_check,"--drives":drive_check,"--dfam":dfam_check,"--structure":structural_check,"--branding":branding,"--assembly":assembly_check,"--studio":open3d_check,"--cad":cad_check, "--cases":packing_cases, "--interface":interface, "--jobs":jobs,
            "--sections":split_check, "--printer":print_check, "--design":design}
 scenario=next((v for k,v in scenarios.items() if k in sys.argv),None)
 design_test=scenario is not None

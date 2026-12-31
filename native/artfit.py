@@ -476,7 +476,15 @@ def fit_all(plan, spec, auto, build, make, set_active, options):
                     passed=all(w["passed"] for w in v),
                     overlap=[w["overlap"] for w in v],
                 )
-                score = (row["passed"], row["rank"])
+                row["complexity"] = reconstruct.complexity(active)
+                # Resolve visual ties within half a per mille in favour of fewer
+                # CAD faces and control points. Keep the unadjusted score visible.
+                score = (
+                    row["passed"],
+                    round(row["rank"] * 2000),
+                    -row["complexity"]["cost"],
+                    row["rank"],
+                )
                 if revision:
                     if best and any(
                         a["passed"] and not b["passed"]
@@ -492,6 +500,14 @@ def fit_all(plan, spec, auto, build, make, set_active, options):
                     ):
                         row["declined"] = "View lost more than 1.5 percentage points"
                         continue
+                if (
+                    revision
+                    and best
+                    and row["rank"] < baseline["rank"]
+                    and not row["passed"]
+                ):
+                    row["declined"] = "Do not regress below the saved baseline"
+                    continue
                 if best is None or score > best[0]:
                     best = (score, report, work, changes, active, row)
                 break
@@ -536,7 +552,14 @@ def fit_all(plan, spec, auto, build, make, set_active, options):
                     dict(record, forms=forms),
                 )
                 outcome = log[-1]
-                for field in ("rank", "overlap", "reason", "declined", "passed"):
+                for field in (
+                    "rank",
+                    "overlap",
+                    "reason",
+                    "declined",
+                    "passed",
+                    "complexity",
+                ):
                     if field in outcome:
                         record[field] = outcome[field]
                 record["adopted"] = best[-1] is outcome

@@ -279,6 +279,9 @@ func timeline(a M) (M, error) {
 	return M{"_meta": result, "content": []M{{"type": "text", "text": "Local geometry replay"}}}, nil
 }
 
+//go:embed recognition.py
+var recognitionModel []byte
+
 //go:embed section_model.py
 var sectionModel []byte
 
@@ -312,12 +315,15 @@ func reconstructLocal(input, destination string) error {
 	}
 	defer os.RemoveAll(dir)
 	program := filepath.Join(dir, "sections.py")
+	if e = os.WriteFile(filepath.Join(dir, "recognition.py"), recognitionModel, 0600); e != nil {
+		return e
+	}
 	if e = os.WriteFile(program, sectionModel, 0600); e != nil {
 		return e
 	}
 	ctx, cancel := engineContext(35 * time.Minute)
 	defer cancel()
-	cmd := exec.CommandContext(ctx, eng.python, "-I", program, eng.parcad, src)
+	cmd := exec.CommandContext(ctx, eng.python, "-I", "-B", program, eng.parcad, src)
 	cmd.Dir = dest
 	for _, key := range []string{"PATH", "SystemRoot", "WINDIR", "TEMP", "TMP", "USERPROFILE", "LOCALAPPDATA", "APPDATA", "HOME", "LANG", "LD_LIBRARY_PATH"} {
 		if v := os.Getenv(key); v != "" {
@@ -328,12 +334,90 @@ func reconstructLocal(input, destination string) error {
 	if e != nil {
 		return e
 	}
-	cmd.Env = append(cmd.Env, "XEL_GEOMETRY_HOST="+host)
+	lib, surface, err := recognitionPaths()
+	if err != nil {
+		return err
+	}
+	cmd.Env = append(cmd.Env, "XEL_RECOGNITION="+lib, "XEL_SURFACE="+surface, "XEL_GEOMETRY_HOST="+host)
 	if os.Getenv("XEL_TEST_PARCAD") != "" {
 		cmd.Env = append(cmd.Env, "XEL_TEST_PARCAD="+eng.parcad)
 	}
 	cmd.Env = append(cmd.Env, "OPENBLAS_NUM_THREADS=1", "OMP_NUM_THREADS=1", "VTK_SMP_MAX_THREADS=3")
-	cmd.Stdout = os.Stdout
+	// Keep worker output off the MCP transport.
+	cmd.Stdout = os.Stderr
 	cmd.Stderr = os.Stderr
 	return cmd.Run()
+}
+
+// Inspect a saved local asset only. Keep the original and derived STEP separate.
+func recogniseProject(a M) (M, error) {
+	r, e := designRoot()
+	if e != nil {
+		return nil, e
+	}
+	defer r.Close()
+	m, head, e := latest(r, arg(a, "project"))
+	if e != nil {
+		return nil, e
+	}
+	var base int
+	if unpack(a["base"], &base) != nil || head != base {
+		return nil, stale
+	}
+	if m.Format != "step" && m.Format != "stp" && m.Format != "stl" {
+		return nil, invalid
+	}
+	b, e := readAsset(r, m.Asset)
+	if e != nil {
+		return nil, e
+	}
+	tmp, e := os.MkdirTemp("", "xel-recover-")
+	if e != nil {
+		return nil, e
+	}
+	defer os.RemoveAll(tmp)
+	input := filepath.Join(tmp, "Input."+m.Format)
+	if e = os.WriteFile(input, b, 0600); e != nil {
+		return nil, e
+	}
+	if m.Format == "stl" {
+		input = filepath.Join(tmp, "Fit.json")
+		if e = os.WriteFile(input, []byte(`{"format":"xel-recover-1"}`), 0600); e != nil {
+			return nil, e
+		}
+	}
+	dest := filepath.Join(tmp, "study")
+	if e = reconstructLocal(input, dest); e != nil {
+		return nil, fmt.Errorf("Check engine setup and source geometry: %w", e)
+	}
+	raw, e := os.ReadFile(filepath.Join(dest, "Measurements.json"))
+	if e != nil {
+		return nil, e
+	}
+	var report M
+	if json.Unmarshal(raw, &report) != nil {
+		return nil, invalid
+	}
+	if bores, ok := report["bores"].([]any); ok && len(bores) > 64 {
+		report["bores"] = bores[:64]
+		report["totalBores"] = len(bores)
+	}
+	if arg(report, "selected") != "" {
+		step, e := os.ReadFile(filepath.Join(dest, "Recovered.step"))
+		if e != nil {
+			return nil, e
+		}
+		if len(step) > maxFile {
+			report["issue"] = "Result exceeds the workspace import limit. Use the local reconstruction command."
+		} else {
+			if _, e = assetCall(M{"blob": base64.StdEncoding.EncodeToString(step)}); e != nil {
+				return nil, e
+			}
+			report["asset"] = digest(step)
+		}
+	}
+	if _, n, e := latest(r, m.Project); e != nil || n != head {
+		return nil, stale
+	}
+	return cadResult(report), nil
 }

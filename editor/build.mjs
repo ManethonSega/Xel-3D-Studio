@@ -10,6 +10,11 @@ writeFileSync(
 );
 for (const name of ['occt.wasm.gz','sections.wasm.gz']) writeFileSync('../native/'+name,readFileSync('../build/'+name));
 const notices = [
+  'Local feature recognition and surface fitting. See native/recognition.json and native/engines.go for archive pins.',
+  'Quiddity 0.7.7 (Apache-2.0) https://github.com/pzfreo/quiddity',
+  'mesh2cad 0.44.0 (MIT) https://github.com/emirmrkaljevic/mesh2cad',
+  'trimesh 5.2.6 (MIT) https://github.com/mikedh/trimesh and Rtree 1.4.1 (MIT) https://github.com/Toblerity/rtree',
+  'SurfaceCraft 0.4.0 (MIT or Apache-2.0) https://github.com/d0pawlus/SurfaceCraft',
   readFileSync('open3d/NOTICE', 'utf8'),
   readFileSync('open3d/THIRD_PARTY_NOTICES.md', 'utf8'),
   readFileSync('open3d/LICENSE', 'utf8'),

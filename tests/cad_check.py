@@ -96,13 +96,15 @@ def test():
             probe,=folder.glob("**/Engines/*/py/Lib/site-packages/cadquery/__init__.py")
             content=probe.read_bytes()
             probe.unlink()
+            specialists = [next(folder.glob("**/Recognition/*/quiddity/__init__.py")), next(folder.glob("**/Surfaces/*/*/surfacecraft-cli.exe"))]
+            for f in specialists: f.unlink()
         s=Server()
         for _ in range(45):
             check=s.call("cad_setup")["structuredContent"]
             if check["ready"]:break
-        assert check["ready"] and list(check["checks"].values())==["Ready"]*4
+        assert check["ready"] and list(check["checks"].values())==["Ready"]*6
         if os.name=="nt":
-            assert probe.read_bytes()==content
+            assert probe.read_bytes()==content and all(f.is_file() for f in specialists)
             print("PASS automatic dependency repair after missing CAD module",flush=True)
         r=run("inspect",project=g["project"],base=3)
         assert r["passed"] and not r["saved"] and r["report"]["volume"]==g["cad"]["report"]["volume"]

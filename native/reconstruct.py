@@ -133,6 +133,83 @@ def feedback(spec, mesh):
     return frames
 
 
+def characterise(rings):
+    """Section evidence for picking a family. No product or part name is used."""
+    center = rings.mean(axis=1)
+    centered = rings - center[:, None, :]
+    radii = np.linalg.norm(centered[:, :, :2], axis=2)
+    power = (
+        np.median(
+            abs(np.fft.rfft(radii / radii.mean(axis=1, keepdims=True), axis=1)), axis=0
+        )
+        * 2
+        / radii.shape[1]
+    )
+    k = int(2 + np.argmax(power[2:]))
+    path = center[:, :2]
+    chord = (
+        path[0]
+        + (path[-1] - path[0])
+        * ((center[:, 2] - center[0, 2]) / np.ptp(center[:, 2]))[:, None]
+    )
+    return dict(
+        symmetry=k if power[k] > 0.025 else 0,
+        variation=round(float(power[k]), 4),
+        bendMM=round(float(np.max(np.linalg.norm(path - chord, axis=1))), 4),
+        taper=round(float(radii[-1].mean() / radii[0].mean()), 5),
+    )
+
+
+def guide_fit(rings, target, limit):
+    """Fit a cubic Bezier centreline and elliptical changes to the residual.
+    The two end stations and their Z coordinates are fixed by the seats."""
+    from scipy.optimize import lsq_linear
+
+    z = rings[:, 0, 2]
+    t = (z - z.min()) / np.ptp(z)
+    basis = np.c_[3 * t * (1 - t) ** 2, 3 * t * t * (1 - t)]
+    center = rings.mean(axis=1)
+    rel = rings - center[:, None, :]
+    delta = np.asarray(target) - rings
+    length = np.linalg.norm(rel[:, :, :2], axis=2)
+    offsets = np.zeros_like(rings)
+    controls = []
+    for axis in (0, 1):
+        scaled = rel[:, :, axis] / np.maximum(length, 1.0e-6)
+        weights = np.concatenate(
+            [
+                np.broadcast_to(basis[:, None, :], (*length.shape, 2)),
+                basis[:, None, :] * scaled[:, :, None],
+            ],
+            axis=-1,
+        ).reshape(-1, 4)
+        vals = lsq_linear(
+            weights, delta[:, :, axis].ravel(), bounds=(-limit * 0.65, limit * 0.65)
+        ).x
+        offsets[:, :, axis] = (weights @ vals).reshape(length.shape)
+        controls.append(vals.round(6).tolist())
+    mag = np.linalg.norm(offsets, axis=2)
+    offsets /= np.maximum(1, mag / limit)[:, :, None]
+    return (rings + offsets).round(6).tolist(), dict(
+        bezierMM=controls,
+        rmsMM=round(float(np.sqrt(np.mean((offsets - delta) ** 2))), 6),
+    )
+
+
+def complexity(active):
+    faces = 0
+    poles = 0
+    for group in active.tools.values():
+        for solid in [group[-1]]:
+            for face in solid.Faces():
+                faces += 1
+                if face.geomType() == "BSPLINE":
+                    surf = face._geomAdaptor()
+                    if hasattr(surf, "NbUPoles"):
+                        poles += surf.NbUPoles() * surf.NbVPoles()
+    return dict(faces=faces, controlPoints=poles, cost=faces + round(poles / 32, 3))
+
+
 def reshape(rings, frames, mode, limit):
     push = np.zeros_like(rings)
     for proj, center, scale, tree, shift in frames:
@@ -272,7 +349,7 @@ def build(op):
     return obj
 
 
-MODES = ("Fair loft", "Folded loft", "Ruled loft", "Sculpted loft")
+MODES = ("Fair loft", "Guided sweep", "Ruled loft", "Folded loft")
 
 
 def propose(parent, mode, config):
@@ -290,6 +367,10 @@ def propose(parent, mode, config):
             nextop = dict(
                 type="resection", method=mode, rings=reshape(rings, frames, mode, span)
             )
+            info = characterise(rings)
+            if mode == "Guided sweep":
+                nextop["rings"], fit = guide_fit(rings, nextop["rings"], span)
+                info.update(fit)
             old = parent.tools[name][-1]
             if hollow:
                 m = annulus(old, nextop["rings"], rings, mode, span)
@@ -309,6 +390,9 @@ def propose(parent, mode, config):
             notes[name] = dict(
                 volumeRatio=round(ratio, 6),
                 stations=len(rings),
+                evidence=info,
+                valid=bool(rebuilt.isValid()),
+                closed=bool(all(s.wrapped.Closed() for s in rebuilt.Shells())),
                 trim="source" in nextop,
                 construction="revolution" if "meridian" in nextop else mode,
             )

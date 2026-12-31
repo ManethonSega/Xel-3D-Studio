@@ -354,6 +354,11 @@ async function show(m, retain = false) {
     (parts.length === 1 ? ' body' : ' bodies') +
     (m.format ? ' · ' + m.format.toUpperCase() : '');
   showCAD(m);
+  recovered = null;
+  el('recoverPanel').hidden = !m.asset || !['step','stp','stl'].includes(m.format) || m.revision!==m.base;
+  el('recognise').textContent = m.format==='stl' ? 'Compare solid fits' : 'Recognise features';
+  el('recognitionResult').replaceChildren();
+  el('keepRecovered').hidden = true;
   el('inspectBuilds').hidden = !m.split;
   el('dims').replaceChildren();
   select('');
@@ -737,6 +742,51 @@ el('pan').onclick = () => {
   el('pan').setAttribute('aria-pressed', String(on));
   for (const view of [stage, splitPanel.view]) view.pan(on);
 };
+let recovered = null;
+btn('recognise', async () => {
+  guard();
+  const source=current;
+  recovered=null;
+  el('keepRecovered').hidden=true;
+  const panel=el('recognitionResult');
+  panel.replaceChildren();
+  status(current.format==='stl'?'Fitting local solids and checking deviations…':'Reading original STEP features…');
+  const result=await request({action:'recognise',...head()});
+  check(current===source,'Source changed. Inspect the new revision.');
+  function line(text) {
+    const node=document.createElement('p');
+    node.style.cssText='font-size:13px;overflow-wrap:anywhere;line-height:1.55';
+    node.textContent=text;
+    panel.append(node);
+  }
+  if(result.faces){
+    line(result.source+' · '+result.solids+' solid(s)');
+    for(const entries of [result.faces,result.families]){
+      if(entries) line(Object.entries(entries).map(([k,v])=>v+' '+k.toLowerCase().replaceAll('_',' ')).join(' · '));
+    }
+    for(const bore of (result.bores||[]).slice(0,8))
+      line('Ø '+Number(bore.diameter.toFixed(3))+' mm · '+(bore.matched?'Cylinder confirmed':'Review axis or size'));
+  }
+  for(const item of result.attempts||[]){
+    line([item.method===result.selected?'Selected '+item.method:item.method,
+      item.faces && item.faces+' faces',item.p95mm!=null && 'P95 '+item.p95mm.toFixed(3)+' mm',item.reason].filter(Boolean).join(' · '));
+    if(item.parameters)line(Object.entries(item.parameters).map(([k,v])=>k.replaceAll('_',' ')+' '+v).join(' · '));
+  }
+  if(result.issue)line(result.issue);
+  if(result.asset){
+    recovered=result.asset;
+    el('keepRecovered').hidden=false;
+    line('Review the copy before printing. STEP contains solids only.');
+  }
+  status(result.status+' · original design unchanged');
+});
+btn('keepRecovered',async()=>{
+  guard();
+  check(recovered,'Run the fit again.');
+  const asset=recovered;
+  const {kind,dimensions}=await decode(await read(asset),'step');
+  await create({kind,format:'step',dimensions,title:current.title.slice(0,55)+' recovered',asset});
+});
 el('bring').onclick = () => el('modelFile').click();
 el('modelFile').onchange = task(async (e) => {
   const f = e.target.files[0];

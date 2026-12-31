@@ -1944,15 +1944,15 @@ export function studio(document, data, host) {
         const chosen = [baseline,...attempts].find(row=>row.index===selected);
         dialog('Construction history', `<div class="reviewSheet">
           <div class="reviewBadge">${esc(chosen?.method || 'Original construction')} selected</div>
-          <p>Overlap in reference view order. Each replacement uses cross-sections from the best assembly so far.</p>
+          <p>Overlap in reference view order. Close fits favour fewer faces and control points.</p>
           <table id="rebuildTable" style="border-collapse:collapse;width:100%;text-align:left;font-size:13px">
-            <thead><tr><th>Construction</th><th>Views</th><th>Result</th></tr></thead>
+            <thead><tr><th>Construction</th><th>Views</th><th>Faces</th><th>Result</th></tr></thead>
             <tbody>${attempts.map(row=>`<tr style="border-top:1px solid #84979266"><td style="padding:10px 4px 10px 0">${esc(row.method)}<br><small>From #${row.parent}</small></td>
-              <td>${esc(percent(row))}</td><td>${row.reason?'Rejected':selected===row.index?'Selected':row.adopted?'Superseded':'Skipped'}</td></tr>`).join('')}</tbody>
+              <td>${esc(percent(row))}</td><td>${esc(row.complexity?.faces ?? "·")}</td><td>${row.reason?'Rejected':selected===row.index?'Selected':row.adopted?'Superseded':'Skipped'}</td></tr>`).join('')}</tbody>
           </table>
-          <p>Original #${baseline.index} · ${esc(percent(baseline))}</p>
+          <p>Original #${baseline.index} · ${esc(percent(baseline))} ${baseline.complexity ? "· "+esc(baseline.complexity.faces)+" faces" : ""}</p>
           ${attempts.map(row=>`<details><summary>#${row.index} · ${esc(row.method)}</summary><p>${esc(row.reason || row.declined || (row.adopted?'Improved the assembled fit':'No improvement in the combined comparison'))}</p>
-          ${Object.entries(row.edits||{}).map(([name,v])=>`<p><b>${esc(name)}</b> · ${esc(v.skipped || ((v.construction==='revolution'?'Revolved wall, ':'')+v.stations+' sections, '+(100*v.volumeRatio).toFixed(1)+'% of previous volume'))}</p>`).join('')}</details>`).join('')}
+          ${Object.entries(row.edits||{}).map(([name,v])=>`<p><b>${esc(name)}</b> · ${esc(v.skipped || ((v.construction==='revolution'?'Revolved wall, ':'')+(v.stations ? v.stations+' sections, ' : 'Adjusted dimension, ')+(100*v.volumeRatio).toFixed(1)+'% of previous volume'+(v.evidence?' · bend '+v.evidence.bendMM+' mm · end radius ratio '+v.evidence.taper+(v.evidence.symmetry?' · radial order '+v.evidence.symmetry:''):'')))}</p>`).join('')}</details>`).join('')}
         </div>`);
         return;
       }

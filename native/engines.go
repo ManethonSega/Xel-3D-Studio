@@ -373,7 +373,7 @@ func stopCheck() {
 
 var setupMu sync.Mutex
 var running *checkRun
-var groups = []string{"Workspace", "CAD and analysis", "PrusaSlicer", "Blender"}
+var groups = []string{"Workspace", "CAD and analysis", "PrusaSlicer", "Blender", "Quiddity and mesh2cad", "SurfaceCraft"}
 
 func (c *checkRun) state(name, status string) {
 	setupMu.Lock()
@@ -424,6 +424,10 @@ func (c *checkRun) verify() {
 					err = probeCAD(eng)
 				}
 			}
+		case 4:
+			err = recognitionSetup(c)
+		case 5:
+			err = checkSurface(c)
 		case 2, 3:
 			var path string
 			if i == 2 {
@@ -514,7 +518,7 @@ func setupCall(args M) (M, error) {
 		} else {
 			res["ready"] = true
 			delete(res, "next")
-			res["engines"] = []string{"OCCT", "Manifold", "ParCAD", "CadQuery", "scikit-fem", "SciPy", "Shapely", "FCL", "OpenCV", "scikit-image", "PrusaSlicer", "Blender"}
+			res["engines"] = []string{"OCCT", "Manifold", "ParCAD", "CadQuery", "scikit-fem", "SciPy", "Shapely", "FCL", "OpenCV", "scikit-image", "PrusaSlicer", "Blender", "Quiddity", "mesh2cad", "SurfaceCraft"}
 		}
 	default:
 	}
@@ -554,6 +558,9 @@ func portableEngine(a archive, folder, distribution, program string, check ...*c
 	}
 	if len(check) > 0 {
 		group := "Blender"
+		if folder == "Surfaces" {
+			group = "SurfaceCraft"
+		}
 		if folder == "Slicing" {
 			group = "PrusaSlicer"
 		}
@@ -609,4 +616,97 @@ func readWasm(name string) ([]byte, error) {
 		return b, nil
 	}
 	return fallback, nil
+}
+
+// Recognition modules are independently repairable. Do not invalidate the CAD
+// interpreter or the existing project store when only these wheels change.
+//
+//go:embed recognition.json
+var recognitionLock []byte
+
+const surfaceFolder = "surfacecraft-0.4.0-windows-x64-portable"
+
+var surfaceArchive = archive{
+	URL:  "https://github.com/d0pawlus/SurfaceCraft/releases/download/v0.4.0/surfacecraft-0.4.0-windows-x64-portable.zip",
+	Size: 56371918, SHA256: "434298fc9a3af3c1030fa86016a54d71ac729cf839e0f3841d80cacbce68f3d8",
+}
+
+func recognitionPaths() (string, string, error) {
+	if runtime.GOOS != "windows" {
+		return os.Getenv("XEL_TEST_RECOGNITION"), os.Getenv("XEL_TEST_SURFACE"), nil
+	}
+	h, e := engineHome()
+	if e != nil {
+		return "", "", e
+	}
+	root := filepath.Dir(h)
+	return filepath.Join(root, "Recognition", digest(recognitionLock)[:16]), filepath.Join(root, "Surfaces", surfaceArchive.SHA256[:16], surfaceFolder, "surfacecraft-cli.exe"), nil
+}
+func recognitionSetup(c *checkRun) error {
+	lib, _, e := recognitionPaths()
+	if e != nil {
+		return e
+	}
+	pin := digest(recognitionLock)
+	if runtime.GOOS == "windows" && !intact(lib, pin) {
+		c.state(groups[4], "Installing verified packages")
+		cache := filepath.Dir(lib)
+		if e = os.MkdirAll(cache, 0700); e != nil {
+			return e
+		}
+		stage, e := os.MkdirTemp(cache, "stage-")
+		if e != nil {
+			return e
+		}
+		defer os.RemoveAll(stage)
+		var packages []archive
+		if json.Unmarshal(recognitionLock, &packages) != nil || len(packages) != 4 {
+			return invalid
+		}
+		for _, a := range packages {
+			if e = a.fetch(cache); e != nil {
+				return e
+			}
+			file := filepath.Join(cache, a.SHA256)
+			if !a.verify(file) {
+				return invalid
+			}
+			if e = extract(file, stage); e != nil {
+				return e
+			}
+		}
+		if e = replaceEngine(stage, lib, pin); e != nil {
+			return e
+		}
+	}
+	eng, e := installed()
+	if e != nil {
+		return e
+	}
+	ctx, cancel := context.WithTimeout(setupContext, 90*time.Second)
+	defer cancel()
+	cmd := exec.CommandContext(ctx, eng.python, "-I", "-B", "-c", "import sys; sys.path.insert(0,sys.argv[1]); import quiddity, mesh2cad.cli, trimesh, rtree; assert callable(quiddity.recognise) and callable(mesh2cad.cli.main)", lib)
+	if b, err := cmd.CombinedOutput(); err != nil {
+		return fmt.Errorf("recognition startup: %w %s", err, b)
+	}
+	return nil
+}
+func checkSurface(c *checkRun) error {
+	_, path, err := recognitionPaths()
+	if err != nil {
+		return err
+	}
+	if runtime.GOOS == "windows" {
+		path, err = portableEngine(surfaceArchive, "Surfaces", surfaceFolder, "surfacecraft-cli.exe", c)
+		if err != nil {
+			return err
+		}
+	}
+	ctx, cancel := context.WithTimeout(setupContext, 60*time.Second)
+	defer cancel()
+	out, e := exec.CommandContext(ctx, path, "describe", "scan.to_solid").CombinedOutput()
+	if e != nil || !strings.Contains(string(out), "scan.to_solid") {
+		return fmt.Errorf("SurfaceCraft probe failed (%v)", e)
+	}
+	return nil
 }

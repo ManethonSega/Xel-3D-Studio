@@ -118,7 +118,7 @@ def main(key):
             fit = run(s, surface, neutral)
             assert 0 < fit["triangles"] and len(fit["overlap"]) == 3
             assert 0 <= fit["p95mm"] < max(b - a for a, b in zip(*fit["bounds"]))
-            for name in ("Comparison.png", "Sections.json", "Recovered.stl"):
+            for name in ("Comparison.png", "Sections.json", "Patterns.json", "Recovered.stl"):
                 shutil.copyfile(neutral / name, folder / name)
             sections = json.loads((neutral / "Sections.json").read_text())
             sections["scale"][2] = 1.05

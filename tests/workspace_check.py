@@ -76,7 +76,7 @@ def exercise(page,ui,initial,server,saved):
         page.locator("iframe").evaluate("el=>el.style.height='1160px'")
         expect(loc("engineSummary")).to_have_text("All local engines ready",timeout=600000)
         loc("engineSummary").click()
-        expect(ui.locator("#engineList b")).to_have_text(["Ready"]*4)
+        expect(ui.locator("#engineList b")).to_have_text(["Ready"]*6)
         page.screenshot(path=OUT/"Workspace-engines.png")
         loc("engineRetry").click()
         expect(loc("engineRetry")).to_be_enabled(timeout=180000)

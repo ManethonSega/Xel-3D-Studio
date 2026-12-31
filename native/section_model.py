@@ -49,7 +49,8 @@ def sections(poly, n):
     lo, hi = bounds(poly)
     check(np.min(hi - lo) > 0 and np.isfinite(hi - lo).all(), "Expected a 3D reference")
     # Sample staggered interior planes, with two empty border cells at each end.
-    dims = np.maximum(16, np.ceil((hi - lo) / max(hi - lo) * n)).astype(int)
+    # Preserve detail along short axes rather than quantising thin features away.
+    dims = np.full(3, n, dtype=int)
     step = (hi - lo) / dims
     origin = lo - step * 1.5
     scan = vtkPolyDataToImageStencil()
@@ -82,6 +83,136 @@ def sections(poly, n):
         twistDegrees=0.0,
         profiles=layers,
     )
+
+
+def spectrum(plan):
+    """Measure circular harmonics without assuming a fold count or a linear twist."""
+    from scipy.fft import rfft
+
+    loops = plan["profiles"]
+    xy = np.asarray(plan["origin"])[:2]
+    dx = np.asarray(plan["pitch"])[:2]
+    angles = np.arange(1024) * math.tau / 1024
+    rows = []
+    for i, layer in enumerate(loops):
+        if not layer:
+            continue
+        contour = max(layer, key=lambda a: abs(cv.contourArea(np.float32(a))))
+        if len(contour) < 12:
+            continue
+        points = np.asarray(contour) * dx + xy
+        center = (points.max(0) + points.min(0)) / 2
+        if cv.pointPolygonTest(points.astype("f"), tuple(center), False) < 0:
+            continue
+        points -= center
+        phase = np.arctan2(points[:, 1], points[:, 0])
+        radius = np.interp(
+            angles, phase, np.linalg.norm(points, axis=1), period=math.tau
+        )
+        co = rfft(radius) / len(angles)
+        rows.append((i, co[:97], center))
+    report = dict(usable=len(rows), patterns=[])
+    if len(rows) < 12:
+        return report
+    z = np.array([v[0] for v in rows])
+    z = (z - z.min()) / np.ptp(z)
+    f = np.stack([v[1] for v in rows])
+    training = np.arange(len(rows)) % 5 != 2
+    valid = ~training
+    strength = 2 * np.median(abs(f[training]), axis=0)
+    report.update(
+        centerline=np.array([q[2] for q in rows])[:: max(1, len(rows) // 16)]
+        .round(4)
+        .tolist(),
+        withheld=int(valid.sum()),
+    )
+    for k in np.argsort(-strength[2:])[:8] + 2:
+        if strength[k] < max(0.35 * max(dx), strength[0] * 0.002):
+            break
+        phase = -np.unwrap(np.angle(f[:, k])) / k
+        amp = abs(f[:, k]) * 2
+        # Compare straight, quadratic and cubic phase laws using the same unseen slices.
+        options = []
+        for degree in (1, 2, 3):
+            fn = np.polynomial.Polynomial.fit(
+                z[training], phase[training], degree
+            ).convert()
+            mag = np.polynomial.Polynomial.fit(
+                z[training], amp[training], degree
+            ).convert()
+            predicted = mag(z[valid]) * np.exp(-1j * k * fn(z[valid]))
+            err = np.sqrt(np.mean(abs(predicted - 2 * f[valid, k]) ** 2))
+            options.append((err + degree * max(dx) * 0.008, err, fn, mag))
+        _, err, fn, mag = min(options, key=lambda o: o[0])
+        twist = math.degrees(fn(1) - fn(0))
+        report["patterns"].append(
+            dict(
+                count=int(k),
+                strengthMM=round(float(strength[k]), 5),
+                twistDegrees=round(twist, 4),
+                observedDegrees=round(math.degrees(phase[-1] - phase[0]), 4),
+                phaseRad=fn.coef.tolist(),
+                amplitudeMM=mag.coef.tolist(),
+                withheldRMSE=round(float(err), 5),
+                stable=bool(err < 0.35 * strength[k] and abs(twist) <= 720),
+            )
+        )
+    stable = [p for p in report["patterns"] if p["stable"]]
+    if stable:
+        strongest = stable[0]
+        family = [
+            p
+            for p in stable
+            if abs(p["twistDegrees"] - strongest["twistDegrees"]) < 3
+            and p["strengthMM"] > 0.15 * strongest["strengthMM"]
+        ]
+        base = math.gcd(*(p["count"] for p in family))
+        report.update(
+            dominant=strongest["count"],
+            fundamental=base,
+            twistDegrees=strongest["twistDegrees"],
+        )
+        for p in family:
+            p["multiple"] = p["count"] // base
+    return report
+
+
+def parametric_edit(plan):
+    """Optional radial displacement applied to all shells together, in mm."""
+    spec = plan.get("harmonics", [])
+    check(
+        isinstance(spec, list) and len(spec) <= 8, "Supply up to eight radial controls"
+    )
+    if not spec:
+        return None
+    for term in spec:
+        check(
+            type(term["count"]) == int
+            and 2 <= term["count"] <= 96
+            and abs(term["gain"]) <= 0.4
+            and 1 <= len(term["phaseRad"]) <= 4
+            and 1 <= len(term["amplitudeMM"]) <= 4
+            and all(abs(x) <= 1e4 for x in term["phaseRad"] + term["amplitudeMM"]),
+            "Invalid wave controls",
+        )
+
+    def deform(pts, center, height):
+        p = pts[:, :2] - center[:2]
+        r = np.linalg.norm(p, axis=1)
+        theta = np.arctan2(p[:, 1], p[:, 0])
+        t = (pts[:, 2] - center[2]) / height + 0.5
+        dr = np.zeros_like(r)
+        for term in spec:
+            a = np.polynomial.polynomial.polyval(t, term["amplitudeMM"])
+            phase = np.polynomial.polynomial.polyval(t, term["phaseRad"])
+            dr += term["gain"] * a * np.cos(term["count"] * (theta - phase))
+        check(
+            (np.abs(dr) < 0.4 * np.maximum(r, 1e-6)).all(),
+            "Radial edit could close an internal interface",
+        )
+        pts[:, :2] += p * (dr / np.maximum(r, 1e-6))[:, None]
+
+    return deform
 
 
 def generate(plan, filename):
@@ -119,6 +250,9 @@ def generate(plan, filename):
     check(g.any() and not (g[0].any() or g[-1].any()), "Open end section")
     pts, faces, _, _ = marching_cubes(g, 0.5, allow_degenerate=False)
     pts = pts[:, ::-1] * pitch + off
+    edit = parametric_edit(plan)
+    if edit:
+        edit(pts, off + (size - 1) * pitch / 2, (size[2] - 4) * pitch[2])
     if turn:
         center = off + (size - 1) * pitch / 2
         a = np.radians(turn) * (pts[:, 2] - off[2]) / (size[2] * pitch[2])
@@ -207,7 +341,11 @@ def compare(ref, res, plan):
     canvas = Image.new("RGB", (1074, 870), "#f5f8f8")
     pen = ImageDraw.Draw(canvas)
     for i, name in enumerate(
-        ["Reference surface", "Xel from sections", "Missing / excess"]
+        [
+            "Reference surface",
+            plan.get("label", "Xel from sections"),
+            "Missing / excess",
+        ]
     ):
         pen.text(
             (20 + i * 354, 14),
@@ -245,6 +383,8 @@ def compare(ref, res, plan):
         overlap=scores,
         p95mm=float(np.percentile(np.r_[a, b], 95)),
         meanMM=float(np.r_[a, b].mean()),
+        worstSampleMM=float(max(a.max(), b.max())),
+        withinPoint1MM=float(np.mean(np.r_[a, b] <= 0.1)),
         forward95=float(np.percentile(a, 95)),
         reverse95=float(np.percentile(b, 95)),
         recoveredBounds=bounds(res).tolist(),
@@ -410,6 +550,170 @@ def interpolate(body, op, t):
     return body
 
 
+def extent(body):
+    b = body.BoundingBox()
+    return np.array([[b.xmin, b.ymin, b.zmin], [b.xmax, b.ymax, b.zmax]])
+
+
+def correspond(a, b):
+    """Minimum-cost one-to-one pairing. Use stable order for congruent moving copies."""
+    from scipy.optimize import linear_sum_assignment
+    from scipy.spatial.distance import cdist
+
+    def describe(parts):
+        boxes = np.stack([extent(s) for s in parts])
+        centers = boxes.mean(axis=1)
+        size = boxes[:, 1] - boxes[:, 0]
+        # Length and topology descriptors also work on translated bodies.
+        descriptors = np.log(
+            np.array([[len(s.Faces()) + 1, len(s.Vertices()) + 1] for s in parts])
+        )
+        return centers, np.c_[np.log(np.maximum(np.sort(size), 0.001)), descriptors]
+
+    if len(a) == len(b) and len(a) == 1:
+        return [0]
+    p, x = describe(a)
+    q, y = describe(b)
+    span = max(np.ptp(p, axis=0).max(), 1.0)
+    cost = cdist(x, y, "cityblock")
+    cost += np.minimum(cdist(p, q) / span, 0.4)
+    if len(a) == len(b):
+        idx = np.arange(len(a))
+        # Prefer existing order unless a materially stronger assignment exists.
+        cost[idx, idx] *= 0.85
+    rows, cols = linear_sum_assignment(cost)
+    pairs = [None] * len(a)
+    for i, j in zip(rows, cols):
+        if cost[i, j] < 1.4 or (i == j and len(a) == len(b)):
+            pairs[i] = int(j)
+    return pairs
+
+
+def trim(body, axis, side, plane):
+    import cadquery as cq
+
+    box = extent(body)
+    margin = max(np.ptp(box, axis=0)) + 0.5
+    box[0] -= margin
+    box[1] += margin
+    box[side, axis] = plane
+    check((box[1] > box[0]).all(), "Empty trim")
+    result = body.intersect(cq.Solid.makeBox(*(box[1] - box[0]), pnt=tuple(box[0])))
+    check(len(result.Solids()) == 1 and result.isValid(), "Invalid trim result")
+    return result.Solids()[0]
+
+
+def stretch(body, scale, shift):
+    import cadquery as cq
+
+    check(
+        len(scale) == len(shift) == 3
+        and all(0.25 < s < 4 for s in scale)
+        and max(abs(np.asarray(shift))) < 1.0e5,
+        "Invalid axis fit",
+    )
+    matrix = np.c_[np.diag(scale), shift]
+    candidate = body.transformGeometry(cq.Matrix(matrix.tolist()))
+    check(
+        len(candidate.Solids()) == 1 and candidate.isValid(),
+        "Axis fit failed solid validation",
+    )
+    return candidate.Solids()[0]
+
+
+def deformation(a, b):
+    x, y = extent(a), extent(b)
+    diff = y - x
+    h = x[1] - x[0]
+    if np.min(h) < 1e-4 or np.max(abs(diff)) < 1e-5:
+        return None
+    changed = np.argwhere(abs(diff) > 1.0e-4)
+    va, vb = a.Volume(), b.Volume()
+    if len(changed) == 1:
+        side, axis = map(int, changed[0])
+        if (1 - 2 * side) * diff[side, axis] > 0:
+            try:
+                trial = trim(a, axis, side, y[side, axis])
+                if abs(trial.Volume() / vb - 1) < 0.0001 and len(trial.Faces()) == len(
+                    b.Faces()
+                ):
+                    return dict(
+                        mode="fitted",
+                        construction="trim",
+                        axis=axis,
+                        side=side,
+                        start=float(x[side, axis]),
+                        stop=float(y[side, axis]),
+                    )
+            except Exception:
+                pass
+    ratio = (y[1] - y[0]) / h
+    offset = y[0] - x[0] * ratio
+    if np.max(abs(ratio - 1)) < 0.2 and abs(va * ratio.prod() / vb - 1) < 0.08:
+        from scipy.spatial import cKDTree
+
+        p, q = features(a), features(b)
+        distances = cKDTree(q).query(p * ratio + offset)[0]
+        original = cKDTree(q).query(p)[0]
+        if np.percentile(distances, 90) < 0.36 * np.percentile(
+            original, 90
+        ) and np.mean(distances) < np.mean(original):
+            return dict(
+                mode="fitted",
+                construction="stretch",
+                ratio=ratio.tolist(),
+                offset=offset.tolist(),
+                p90=float(np.percentile(distances, 90)),
+            )
+    return None
+
+
+def learn(a, b):
+    ops = []
+    pairs = correspond(a, b)
+    if len(a) == len(b) and pairs != list(range(len(a))) and len(a) <= 128:
+        # A repeated array may rotate past a neighbour. Respect a consistent
+        # input order unless the whole alternate assignment is stationary.
+        if not all(
+            j is not None and register(body, b[j])["mode"] == "stationary"
+            for body, j in zip(a, pairs)
+        ):
+            if all(
+                register(src, dst)["mode"] != "unresolved" for src, dst in zip(a, b)
+            ):
+                pairs = list(range(len(a)))
+    for body, j in zip(a, pairs):
+        op = dict(mode="unresolved", shift=[0] * 3, rotation=[0] * 3, scale=1.0)
+        if j is not None:
+            op = register(body, b[j])
+            if op["mode"] == "unresolved" and len(a) <= 64:
+                try:
+                    op = deformation(body, b[j]) or op
+                except Exception as e:
+                    op["reason"] = str(e)[:100]
+        op["targetIndex"] = j
+        ops.append(op)
+    return ops
+
+
+def edit_body(body, op, t):
+    if op.get("construction") == "trim":
+        return (
+            trim(body, op["axis"], op["side"], op["start"] * (1 - t) + op["stop"] * t)
+            if t
+            else body
+        )
+    if op.get("construction") == "stretch":
+        return (
+            stretch(
+                body, 1 + t * (np.array(op["ratio"]) - 1), t * np.array(op["offset"])
+            )
+            if t
+            else body
+        )
+    return interpolate(body, op, t)
+
+
 def motion(path, plan):
     import cadquery as cq
 
@@ -423,24 +727,93 @@ def motion(path, plan):
     a = bodies("Start")
     t = float(plan.get("fraction", 0.5))
     check(0 <= t <= 1, "Use a fraction from zero to one")
+    if plan["format"] == "xel-multi-1":
+        endpoints = [bodies(k) for k in ("End", "Other")]
+        check(
+            all(len(b) == len(a) for b in endpoints),
+            "Combined edits need stable membership",
+        )
+        controls = [learn(a, b) for b in endpoints]
+        plan = dict(
+            format="xel-multi-drive-1", controls=controls, fractions=plan["fractions"]
+        )
+    if plan["format"] == "xel-multi-drive-1":
+        fields, fractions = plan["controls"], list(map(float, plan["fractions"]))
+        check(
+            len(fields) == len(fractions) == 2 and all(0 <= v <= 1 for v in fractions),
+            "Two fractions required",
+        )
+        check(all(len(x) == len(a) for x in fields), "Body count changed")
+        combined = []
+        for i, pair in enumerate(zip(*fields)):
+            active = [
+                (o, v)
+                for o, v in zip(pair, fractions)
+                if o["mode"] != "stationary" and v
+            ]
+            check(
+                not any(o["mode"] == "unresolved" for o, v in active),
+                "Unresolved component in coupled edit",
+            )
+            if len(active) > 1:
+                check(
+                    all(
+                        not o.get("construction")
+                        and not any(o["rotation"])
+                        and abs(o["scale"] - 1) < 1e-8
+                        for o, v in active
+                    ),
+                    "Shared non-linear dependency needs a combined endpoint",
+                )
+                shift = sum(np.array(o["shift"]) * v for o, v in active)
+                op = dict(
+                    mode="fitted",
+                    shift=shift.tolist(),
+                    scale=1,
+                    rotation=[0] * 3,
+                    weight=1,
+                )
+            else:
+                op = (
+                    dict(active[0][0], weight=active[0][1])
+                    if active
+                    else dict(
+                        mode="stationary",
+                        shift=[0] * 3,
+                        scale=1,
+                        rotation=[0] * 3,
+                        weight=0,
+                    )
+                )
+            combined.append(dict(op, targetIndex=i))
+        plan.update(bodies=combined, endpointBodies=len(a))
     if plan["format"] == "xel-pair-1":
         b = bodies("End")
         plan = dict(
             format="xel-drive-1",
             fraction=t,
             endpointBodies=len(b),
-            bodies=(
-                [register(x, y) for x, y in zip(a, b)]
-                if len(a) == len(b)
-                else [
-                    dict(mode="unresolved", shift=[0] * 3, rotation=[0] * 3, scale=1.0)
-                    for x in a
-                ]
-            ),
+            bodies=learn(a, b),
         )
     ops = plan["bodies"]
     check(len(a) == len(ops), "Body count changed")
-    result = cq.Compound.makeCompound([interpolate(x, y, t) for x, y in zip(a, ops)])
+    moved = []
+    for body, op in zip(a, ops):
+        try:
+            moved.append(edit_body(body, op, op["weight"] if "controls" in plan else t))
+        except Exception as exc:
+            if "construction" not in op:
+                raise
+            op.clear()
+            op.update(
+                mode="unresolved",
+                reason=str(exc)[:120],
+                rotation=[0.0] * 3,
+                shift=[0.0] * 3,
+                scale=1.0,
+            )
+            moved.append(body)
+    result = cq.Compound.makeCompound(moved)
     result.exportStep("Predicted.step")
     # Use the same tessellator and tolerances for the baseline and prediction.
     from OCP.BRepTools import BRepTools
@@ -481,9 +854,16 @@ def motion(path, plan):
     Path("Motion.json").write_text(json.dumps(plan, indent=2, allow_nan=False))
     return dict(
         mode="STEP interpolation",
+        fractions=plan.get("fractions"),
         meshing=dict(deflectionMM=tol, angularRadians=angle, triangles=counts),
         fraction=t,
         solids=len(a),
+        changedShape=[o["construction"] for o in ops if o.get("construction")],
+        unmatchedTargets=max(
+            0,
+            plan["endpointBodies"]
+            - len({o["targetIndex"] for o in ops if o.get("targetIndex") is not None}),
+        ),
         fitted=sum(o["mode"] == "fitted" for o in ops),
         unresolved=sum(o["mode"] == "unresolved" for o in ops),
         endpointBodies=plan["endpointBodies"],
@@ -507,19 +887,52 @@ def audit(path):
 def main(pc, path):
     path = Path(path)
     check(path.stat().st_size <= 256 * 1024 * 1024, "Use a smaller reference")
-    if path.suffix.lower() == ".js":
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    if os.environ.get("XEL_RECOGNITION"):
+        sys.path.insert(1, os.environ["XEL_RECOGNITION"])
+    import recognition
+
+    if path.suffix.lower() in (".step", ".stp"):
+        result = recognition.step_features(path)
+    elif path.suffix.lower() == ".js":
         result = replay(pc, path)
     elif path.suffix.lower() == ".stl":
         p = load(path)
         plan = sections(p, 288)
+        analysis = spectrum(plan)
+        recognition.write("Patterns.json", analysis)
+        plan["harmonics"] = [
+            dict(
+                count=p["count"],
+                gain=0,
+                phaseRad=p["phaseRad"],
+                amplitudeMM=p["amplitudeMM"],
+            )
+            for p in analysis["patterns"]
+            if p["stable"]
+        ]
         Path("Sections.json").write_text(json.dumps(plan, separators=(",", ":")))
         mesh = generate(plan, "Recovered.stl")
         result = compare(p, mesh, plan)
         result["mode"] = "STL only"
+        result["patterns"] = analysis
     elif path.suffix.lower() == ".json":
         plan = json.loads(path.read_text())
-        if plan["format"] in ("xel-pair-1", "xel-drive-1"):
+        if plan["format"] in (
+            "xel-pair-1",
+            "xel-drive-1",
+            "xel-multi-1",
+            "xel-multi-drive-1",
+        ):
             result = motion(path, plan)
+        elif plan["format"] == "xel-recover-1":
+            result = recognition.recover(
+                path.with_name("Input.stl"), sys.modules[__name__], plan
+            )
+        elif plan["format"] == "xel-features-1":
+            result = recognition.step_features(
+                path.with_name("Start.step"), path.with_name("End.step")
+            )
         elif plan["format"] == "xel-audit-1":
             result = audit(path)
         else:

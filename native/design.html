@@ -720,6 +720,13 @@
       <div id="tools">
         <div id="designTools">
           <aside>
+            <div id="recoverPanel" hidden style="padding-bottom:12px">
+              <strong>Reverse engineering</strong>
+              <small>Measures the saved source at its original size. Changes stay separate.</small>
+              <button id="recognise">Inspect geometry</button>
+              <div id="recognitionResult" aria-live="polite"></div>
+              <button id="keepRecovered" hidden>Open STEP as new design</button>
+            </div>
             <div id="cadPanel" hidden>
               <strong id="cadSummary"></strong>
               <small id="cadVolume"></small>
