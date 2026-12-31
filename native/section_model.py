@@ -759,7 +759,12 @@ def motion(path, plan):
                 check(
                     all(
                         not o.get("construction")
-                        and not any(o["rotation"])
+                        # Rigid registration of STEP data may return a tiny rotation
+                        # even for a translation. Bound its effect in model space.
+                        and np.linalg.norm(o["rotation"]) < 1e-9
+                        and (np.linalg.norm(o["rotation"]) + abs(o["scale"] - 1))
+                        * max(1.0, np.abs(extent(a[i])).max())
+                        < 1e-6
                         and abs(o["scale"] - 1) < 1e-8
                         for o, v in active
                     ),

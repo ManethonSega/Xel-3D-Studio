@@ -133,9 +133,39 @@ def test(key):
                     )
                 )
                 (root / "Scores.json").write_text(
-                    json.dumps(dict(firstBuild=FROZEN, trials=results), indent=2)
+                    json.dumps(
+                        dict(
+                            firstBuild=FROZEN,
+                            build=os.getenv("GITHUB_SHA", "development"),
+                            retest=True,
+                            trials=results,
+                        ),
+                        indent=2,
+                    )
                 )
                 print("Assessment", key, x, y, passed, score["p95mm"], flush=True)
+            assert all(t["passed"] for t in results), results
+            if key == "Carriage":
+                # Numerical noise should be tolerated, finite rotation still rejected.
+                recipe = json.loads((stage / "Motion.json").read_text())
+                idx = next(
+                    i
+                    for i, op in enumerate(recipe["controls"][1])
+                    if op["mode"] == "fitted"
+                )
+                recipe["controls"][1][idx]["rotation"] = [0.0, 0.0, 0.1]
+                invalid = root / "Check.json"
+                invalid.write_text(json.dumps(recipe))
+                err = subprocess.run(
+                    [server.cmd, "reconstruct", str(invalid), str(root / "Invalid")],
+                    capture_output=True,
+                    timeout=100,
+                )
+                assert (
+                    err.returncode != 0
+                    and b"Shared non-linear dependency" in err.stderr
+                )
+                assert not (root / "Invalid" / "Predicted.step").exists()
             features = root / "Feature.json"
             features.write_text(json.dumps(dict(format="xel-features-1")))
             evidence = run(server, features, root / "Features")
