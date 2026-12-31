@@ -15,7 +15,7 @@ import (
 	"time"
 )
 
-//go:embed reconstruct.py artfit.py print_project.py direction.py surfaces.py outside.py atelier.py atelier_worker.py fidelity.py fins.py creative.py artwork.py assembly.py spatial.py camdrive.py bevel.py architect.py motion.py synthesis.py cad.py connectors.py mechanics.py vise.py manufacture.py car.py dfam.py transmission.py gears.py linkage.py iris.py
+//go:embed intent.py reconstruct.py artfit.py print_project.py direction.py surfaces.py outside.py atelier.py atelier_worker.py fidelity.py fins.py creative.py artwork.py assembly.py spatial.py camdrive.py bevel.py architect.py motion.py synthesis.py cad.py connectors.py mechanics.py vise.py manufacture.py car.py dfam.py transmission.py gears.py linkage.py iris.py
 var assemblyFiles embed.FS
 
 func assemblySchema() M {
@@ -47,10 +47,10 @@ func assemblySchema() M {
 			"nozzle": num, "layer": num, "modulus": num, "limit": num, "strain": num,
 			"shear": num, "pull": num, "torque": num, "coupon": M{"type": "boolean"},
 			"sites": M{"type": "array", "minItems": 1, "maxItems": 8, "items": site}}},
-		"action":       M{"type": "string", "enum": []string{"build", "correct", "test", "prepare", "status", "open", "review", "study", "judge"}},
-		"kind":         M{"type": "string", "enum": []string{"vise", "custom", "car", "transmission", "iris", "invent", "form"}},
-		"judgment":     M{"type": "string", "maxLength": 8192, "description": "Render-bound scores and explained feature checks for judge."},
-		"outside":      M{"type": "string", "maxLength": 32768, "description": "Exterior study JSON. For automatic surface reconstruction include direction.design.reconstruct with editable forms and optional locks. Supply only to action study before designing mechanics."},
+		"action":         M{"type": "string", "enum": []string{"build", "correct", "test", "prepare", "status", "open", "review", "study", "judge", "taste"}},
+		"kind":           M{"type": "string", "enum": []string{"vise", "custom", "car", "transmission", "iris", "invent", "form"}},
+		"preferenceNote": M{"type": "string", "maxLength": 500, "description": "Only in taste. Omit to inspect, set after opt-in, empty to forget."}, "judgment": M{"type": "string", "maxLength": 8192, "description": "Render-bound scores and explained feature checks for judge."},
+		"outside":      M{"type": "string", "maxLength": 32768, "description": "Exterior study JSON. Set direction.design.brief to interpret language with bounded controls, optional feature locks, freedom and Invent, Reinterpret or Replicate mode. For automatic surface reconstruction include direction.design.reconstruct with editable forms and optional locks. Supply only to action study before designing mechanics."},
 		"envelope":     M{"type": "string", "description": "Locked exterior asset from study. Supply with decision."},
 		"decision":     M{"type": "string", "maxLength": 360, "description": "Explain chosen exterior and intended mechanical layout."},
 		"studioRender": M{"type": "boolean", "description": "Local Blender studio image of checked geometry. Required for petal or field features. Downloads verified portable Blender on first use."},
@@ -82,6 +82,38 @@ var pendingAssembly *assemblyTask
 
 func assemblyCall(args M) (M, error) {
 	action := arg(args, "action")
+	if action == "taste" {
+		r, e := designRoot()
+		if e != nil {
+			return nil, e
+		}
+		defer r.Close()
+		const file = "design-preferences.txt"
+		if v, set := args["preferenceNote"]; set {
+			note, ok := v.(string)
+			if !ok || len(args) != 2 || len(note) > 500 {
+				return nil, invalid
+			}
+			if strings.TrimSpace(note) == "" {
+				e = r.Remove(file)
+			} else {
+				e = liveWrite(r, file, []byte(note))
+			}
+			if e != nil && !errors.Is(e, os.ErrNotExist) {
+				return nil, e
+			}
+		} else if len(args) != 1 {
+			return nil, invalid
+		}
+		raw, e := readBounded(r, file)
+		if e != nil && !errors.Is(e, os.ErrNotExist) {
+			return nil, e
+		}
+		return cadResult(M{"enabled": len(raw) > 0, "preferenceNote": string(raw)}), nil
+	}
+	if args["preferenceNote"] != nil {
+		return nil, invalid
+	}
 	if action == "judge" {
 		return judgeDesign(args)
 	}
@@ -279,6 +311,18 @@ func assembleVariant(args M, trial *variant) (M, error) {
 	if spec["envelope"] != nil {
 		for _, k := range []string{"envelope", "decision", "reference"} {
 			if v, ok := args[k]; ok && v != spec[k] {
+				if k == "envelope" && action == "correct" && project != "" {
+					raw, err := readAsset(r, arg(args, k))
+					var study struct {
+						Parent    string
+						Direction struct {
+							Design struct{ Brief struct{ Mode string } }
+						}
+					}
+					if err == nil && json.Unmarshal(raw, &study) == nil && study.Parent == arg(spec, k) && study.Direction.Design.Brief.Mode != "" {
+						continue
+					}
+				}
 				return nil, errors.New("Exterior is locked. Start a new study to change it")
 			}
 		}
@@ -306,7 +350,7 @@ func assembleVariant(args M, trial *variant) (M, error) {
 	defer os.RemoveAll(dir)
 	if spec["envelope"] != nil || spec["decision"] != nil {
 		b, err := readAsset(r, arg(spec, "envelope"))
-		if err != nil || len(b) > 65536 || len(arg(spec, "decision")) < 10 || len(arg(spec, "decision")) > 360 {
+		if err != nil || len(b) > 262144 || len(arg(spec, "decision")) < 10 || len(arg(spec, "decision")) > 360 {
 			return nil, invalid
 		}
 		if err = os.WriteFile(filepath.Join(dir, "Envelope.json"), b, 0600); err != nil {
@@ -322,14 +366,17 @@ func assembleVariant(args M, trial *variant) (M, error) {
 			}
 		}
 		var plan struct {
-			Direction *struct{ Views []struct{ Asset string } }
+			Direction *struct {
+				Views  []struct{ Asset string }
+				Design struct{ Brief struct{ Mode string } }
+			}
 			Selection struct{ Choices string }
 		}
 		if json.Unmarshal(data, &plan) != nil {
 			return nil, invalid
 		}
 		if plan.Direction != nil {
-			if len(plan.Direction.Views) > 4 || len(plan.Direction.Views) == 0 {
+			if len(plan.Direction.Views) > 4 || (len(plan.Direction.Views) == 0 && plan.Direction.Design.Brief.Mode != "Invent") {
 				return nil, invalid
 			}
 			transfer := func(id, name string) error {
@@ -882,7 +929,10 @@ func judgeDesign(args M) (M, error) {
 	weights := map[string]int{"silhouette": 15, "proportions": 15, "continuity": 20, "identity": 20, "negativeSpace": 10, "detail": 10, "material": 5, "coherence": 5}
 	threshold := 850
 	var measured map[string]float64
-	if arg(dir, "overlay") != "" {
+	evaluation, _ := dir["evaluation"].(M)
+	brief, _ := evaluation["brief"].(M)
+	free := arg(brief, "mode") == "Reinterpret" || arg(brief, "mode") == "Invent"
+	if arg(dir, "overlay") != "" && !free {
 		threshold = 900
 		weights["continuity"] = 15
 		weights["identity"] = 15
@@ -931,11 +981,16 @@ func judgeDesign(args M) (M, error) {
 		ok = ok && clear
 	}
 	var views []M
-	if unpack(dir["views"], &views) != nil || len(views) == 0 {
+	if unpack(dir["views"], &views) != nil || (len(views) == 0 && arg(brief, "mode") != "Invent") {
 		return nil, invalid
 	}
-	for _, v := range views {
-		ok = ok && v["passed"] == true
+	if free {
+		ok = ok && evaluation["targetsMet"] == true
+		evaluation["review"] = "recorded"
+	} else {
+		for _, v := range views {
+			ok = ok && v["passed"] == true
+		}
 	}
 	for i, c := range vote.Checks {
 		if c.Match == nil || len(strings.TrimSpace(c.Why)) < 10 || len(c.Why) > 240 {

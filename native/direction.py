@@ -376,12 +376,20 @@ def explore(plan, make):
 
 def assess(plan, mesh, colors):
     spec = plan["direction"]
+    import intent
+    b=spec.get("design",{}).get("brief",{})
+    extra={}
+    if b and b["mode"]!="Replicate":
+        extra["evaluation"]=intent.report(plan,mesh)
+    if b.get("mode")=="Invent":
+        import shutil
+        shutil.copyfile("Fit.png","Visual.png")
+        return dict(**extra,views=[],visual=digest("Visual.png"),cues=spec["cues"],selection=plan["selection"],loadRequired=spec.get("loadRequired",False),state="Review" if extra["evaluation"]["targetsMet"] else "Rebuild")
     views = compare(spec, mesh, colors, True)
-    extra = {}
     if "design" in spec:
         import artfit
 
-        extra = dict(overlay=digest("Overlay.png"), quality=artfit.quality(views))
+        extra.update(overlay=digest("Overlay.png"), quality=artfit.quality(views))
     return dict(
         **extra,
         views=views,
@@ -389,5 +397,5 @@ def assess(plan, mesh, colors):
         visual=digest("Visual.png"),
         cues=spec["cues"],
         selection=plan["selection"],
-        state="Review" if all(v["passed"] for v in views) else "Rebuild",
+        state="Review" if (extra["evaluation"]["targetsMet"] if "evaluation" in extra else all(v["passed"] for v in views)) else "Rebuild",
     )

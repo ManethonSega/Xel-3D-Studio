@@ -228,6 +228,41 @@ export async function openStudio(m, parts, split, mode, api) {
   if (!play) await loadImages(m.mechanism?.artwork);
   const host = {
     previews,
+    async taste(preferenceNote) {
+      return (await call('assembly', { action:'taste', ...(preferenceNote===undefined?{}:{preferenceNote}) })).structuredContent.preferenceNote;
+    },
+    async restudy(edit) {
+      check(m.revision===m.base && !split && !m.pins?.length, 'Open the latest unmarked revision first');
+      const parent=m.mechanism.outside.envelope;
+      const plan=JSON.parse(new TextDecoder().decode(await read(parent)));
+      const d=plan.direction.design;
+      plan.forms=plan.sourceForms || plan.forms;
+      for(const field of ['sourceForms','selection','concept','study']) delete plan[field];
+      delete d.brief.resolved;
+      delete d.brief.pick;
+      Object.assign(d.brief,edit);
+      plan.parent=parent;
+      for(const variable of d.variables){
+        const fixed=edit.pins[variable.name];
+        if(fixed===undefined)continue;
+        for(const [name,path] of variable.targets){
+          const form=plan.forms.find(f=>f.name===name);
+          let target=form.shape;
+          for(const k of path.slice(0,-1))target=target[k];
+          target[path.at(-1)]=fixed;
+        }
+      }
+      async function run(args) {
+        let q=(await call('assembly',args)).structuredContent;
+        while(q.ready===false)q=(await call('assembly',{action:'status',job:q.job})).structuredContent;
+        check(q.passed,q.reason || 'No fit. The previous revision is unchanged.');
+        return q;
+      }
+      const study=await run({action:'study',outside:JSON.stringify(plan),...(plan.reference?{reference:plan.reference}:{})});
+      const next=await run({action:'correct',...head(),envelope:study.envelope});
+      check(next.saved,'The revision could not be saved');
+      await host.improved(next);
+    },
     async previous() {
       const prior = (await call('assembly', { action:'review', project:m.project, base:m.revision-1 })).structuredContent.artwork;
       await loadImages(prior);

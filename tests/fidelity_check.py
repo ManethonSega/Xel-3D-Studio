@@ -1,6 +1,6 @@
 """Run 28 black box client. Only ordinary JSON and images go to the plugin."""
 
-import json, zipfile
+import json, zipfile, sys
 from playwright.sync_api import expect
 from assembly_check import invoke, asset, setup, OUT
 import direction_check as prior
@@ -50,6 +50,10 @@ def submit(s, plan, ref, cues, refs, variables, parts):
             ),
         ),
     )
+    if "--intent" in sys.argv:
+        import intent_check
+
+        intent_check.configure(plan, *intent_check.trial())
     args = dict(action="study", outside=json.dumps(plan), studioRender=True)
     if ref:
         args["reference"] = ref
@@ -57,6 +61,9 @@ def submit(s, plan, ref, cues, refs, variables, parts):
     assert r.get("envelope"), str(r)[:500]
     cards = r["selection"]["cards"]
     print("CANDIDATES", len(cards), r["selection"]["shortlist"], flush=True)
+    if "--intent" in sys.argv and not sys.argv[sys.argv.index("--intent") + 2] == "A":
+        assert 8 <= len(cards) <= 14 and 1 <= len(r["selection"]["shortlist"]) <= 3
+        return r["envelope"]
     assert len(cards) == 18 and len(r["selection"]["shortlist"]) == 3
     return r["envelope"]
 
@@ -189,7 +196,13 @@ def start(s):
     m = first["structuredContent"]
     b = m["mechanism"]
     d = b["outside"]["direction"]
-    assert not b["accepted"] and len(d["iterations"]) >= 3
+    assert not b["accepted"] and d["iterations"]
+    if "--intent" not in sys.argv:
+        assert len(d["iterations"]) >= 3
+    if "--intent" in sys.argv:
+        import intent_check
+
+        return intent_check.record(s, first, *intent_check.trial())
     study = d["reconstruction"]
     print("RECONSTRUCTION", json.dumps(study), flush=True)
     assert len(study["attempts"]) == 3 and study["selected"] == d["fitted"]["index"]

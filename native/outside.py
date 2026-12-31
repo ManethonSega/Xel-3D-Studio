@@ -407,6 +407,7 @@ def fit(spec, auto, build):
             out.write("Visual.png")
             if "overlay" in r["outside"]["direction"]:
                 out.write("Overlay.png")
+            if "fitted" in r["outside"]["direction"]:
                 out.write("Fitted.json")
             out.write("Choices.png")
             for path in sorted(original.glob("target*.png")):

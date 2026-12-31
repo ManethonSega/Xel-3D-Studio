@@ -20,7 +20,7 @@ def exercise(page, ui, initial, server, saved):
         about = view.locator("[data-about]")
         about.click()
         expect(dialog).to_be_visible()
-        expect(dialog).to_contain_text("Mechanical Design · v0.34.0")
+        expect(dialog).to_contain_text("Mechanical Design · v0.35.0")
         dialog.locator("summary").click()
         text = dialog.locator("pre")
         expect(text).to_contain_text("Copyright 2026 The Open3DBuilds contributors")

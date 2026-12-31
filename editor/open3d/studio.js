@@ -1094,6 +1094,17 @@ export function studio(document, data, host) {
     pushSpeed = () => Math.min(0.35, Math.sqrt(span * 0.0008));
   const exterior = r.mechanism?.outside;
   const visual = exterior?.direction;
+  const evaluation=visual?.evaluation, brief=evaluation?.brief;
+  function intentCard(){
+    if(!brief)return '';
+    return `<section class="xelReview" id="designBrief"><div class="reviewBadge">${esc(brief.mode)} · ${esc(brief.freedom || 'medium')} freedom</div>
+      <h3>Design brief</h3><p>${esc(brief.request)}</p>
+      ${['keep','explore','assumptions','avoid'].filter(k=>brief[k]?.length).map(k=>`<p><b>${k[0].toUpperCase()+k.slice(1)}</b><br>${esc(brief[k].join(' · '))}</p>`).join('')}
+      <p>Assembled #${visual.fitted.index} · ${esc(visual.fitted.construction)}</p>
+      ${evaluation.controls.map(c=>`<p><b>${esc(c.control)}</b> · ${Number(c.actual.toFixed(3))} ${esc(c.unit)}${c.pinned?' · Locked':c.met===null?'':' · '+(c.met?'Met':'Revise')+' (goal '+c.target+')'}</p>`).join('')}
+      <div class="artTools">${btn('editIntent','','Edit brief')}${btn('taste','','Preferences')}</div>
+      <p>${visual.selection.shortlist.length} candidate(s) tested · ${evaluation.targetsMet?'Control targets met':'Control targets missed'}. Visual review ${visual.critique?'recorded':'pending'}.</p></section>`;
+  }
   const still = r.mechanism?.render;
   const art = r.mechanism?.artwork;
   const chosen = art?.concepts[art.chosen-1];
@@ -1251,8 +1262,9 @@ export function studio(document, data, host) {
         ${visual.cues.map((s,i)=>`<p><b>${esc(s)}</b><br>${rating?esc((rating.checks[i].match?'Met · ':'Revise · ')+rating.checks[i].why):'Pending'}</p>`).join('')}
         ${visual.views.flatMap((v,i)=>(v.landmarks||[]).map(r=>`<p>View ${i+1} · ${esc(r.name)} · ${r.actual.length!==r.expected.length?'Different edge count':(r.error*100).toFixed(1)+'% edge shift'} · ${r.passed?'Met':'Revise'}</p>`)).join('')}
         ${visual.views.flatMap((v,i)=>v.regions.map(r=>`<p>View ${i+1} · ${esc(r.name)} · ${Math.round(100*r.error)}% mismatch</p>`)).join('')}
-        </details><p>Selected ${selection.index} of ${selection.cards.length} · ${selection.manual?'By request':'By outline'}</p></div>`)+body;
+        </details><p>Selected ${selection.index} of ${selection.cards.length} · ${selection.manual?'By request':brief?'By design brief':'By outline'}</p></div>`)+body;
     }
+    if (tab==='design' && brief) body=intentCard()+body;
     if (tab === 'try') {
       const choices = [
         ...(coupled ? [['coupled','Motion']] : []),
@@ -1982,11 +1994,43 @@ export function studio(document, data, host) {
         redraw();
         break;
       }
+      case 'taste':
+        perform(async()=>{
+          const note=await host.taste();
+          dialog('Design preferences',`<p>Optional style notes for future projects on this PC. Current instructions always take priority.</p>
+            <textarea id="tasteNote" maxlength="400" style="width:100%;min-height:110px" aria-label="Local style notes">${esc(note)}</textarea>
+            <div class="artTools">${btn('saveTaste','','Remember on this PC')}${btn('resetTaste','','Forget')}</div>`);
+        });return;
+      case 'saveTaste':
+      case 'resetTaste':
+        perform(async()=>{
+          const value=await host.taste(key==='resetTaste'?'':$('tasteNote').value.trim());
+          $('dialog').close();toast(value?'Preferences saved locally':'Local preferences cleared');
+        });return;
+      case 'editIntent':
+        dialog('Edit design brief',`<p>${esc(brief.request)}</p><p>Change dimensions here. For a different description or mode, ask ChatGPT to revise the brief.</p>
+          <label>Freedom <select id="freedom">${['low','medium','high'].map(f=>`<option ${f===(brief.freedom||'medium')?'selected':''}>${f}</option>`).join('')}</select></label>
+          ${evaluation.controls.map((c,i)=>`<p><label>${esc(c.control)} (${esc(c.unit)}) <input type="number" step="any" id="goal${i}" value="${c.target}" min="${visual.design.variables[i].range[0]}" max="${visual.design.variables[i].range[1]}"></label> <label><input id="pin${i}" type="checkbox" ${c.pinned?'checked':''}> Lock at ${+c.actual.toFixed(4)}</label></p>`).join('')}
+          <p>Rebuild reruns fit checks and keeps the previous revision.</p>${btn('applyIntent','','Rebuild as revision')}`);
+        return;
+      case 'applyIntent': {
+        const edit={goals:[],pins:Object.create(null),freedom:$('freedom').value};
+        for(const [i,c] of evaluation.controls.entries()){
+          const input=$('goal'+i);
+          if($('pin'+i).checked)edit.pins[c.control]=c.actual;
+          else if(!input.value || !input.reportValidity())return;
+          else if(c.phrase || +input.value!==c.target)edit.goals.push({control:c.control,phrase:c.phrase||'Manual dimension',direction:'target',value:+input.value,unit:c.unit});
+        }
+        $('dialog').close();toast('Rebuilding and checking fit…',6000);perform(()=>host.restudy(edit));return;
+      }
       case 'matchViews':
+        if(!visual.views.length){dialog('Study and assembly',`<div class="reviewSheet"><img src="${host.previews.get(visual.visual)}" alt="Fitted geometry"><p>Checked against the written brief. No reference image supplied.</p></div>`);return;}
         dialog('Compare views',`<div class="reviewSheet"><img src="${host.previews.get(visual.visual)}" alt="View comparison"><p>Teal shows overlap, orange shows missing areas and blue shows extra material. Percentages beside numbered regions measure mismatched pixels.</p></div>`);
         break;
+      case 'selectIntent':
+        $('dialog').close();perform(()=>host.restudy({pins:brief.pins||{},pick:Number(id)}));return;
       case 'viewConcepts':
-        dialog('Exterior alternatives',`<div class="reviewSheet"><img alt="Compared designs" src="${host.previews.get(visual.selection.choices)}"><p>Green marks the exterior study. ${visual.overlay?'Amber marks other finalists. Assembled choice '+visual.fitted.index+'.':''} Rank reflects silhouette and regional error. Ask in chat to fit another option as a new study.</p>${visual.selection.cards.map((v,i)=>v.error?warn((i+1)+' · '+v.error):'').join('')}</div>`);
+        dialog('Exterior alternatives',`<div class="reviewSheet"><img alt="Compared designs" src="${host.previews.get(visual.selection.choices)}"><p>Green marks the exterior study. ${visual.overlay?'Amber marks other finalists. Assembled choice '+visual.fitted.index+'.':''} ${brief?'Compare neutral geometry. Select a finalist to check it as a new revision.':'Rank reflects silhouette and regional error.'} Ask in chat to fit another option as a new study.</p>${brief?visual.selection.shortlist.map(c=>btn('selectIntent:'+c.index,'','Fit #'+c.index)).join(''):''}${visual.selection.cards.map((v,i)=>v.error?warn((i+1)+' · '+v.error):'').join('')}</div>`);
         break;
       case 'outsideImage':
         dialog('Exterior fit',`<div class="reviewSheet"><img src="${host.previews.get(exterior.image)}" alt="Aligned exterior comparison"><p>${esc(exterior.intent)}</p><p>Each pair uses the same scale and position. Minimum overlap ${Math.round(exterior.minimum*100)}% per view. Fit checks apply to the saved pose.</p></div>`);

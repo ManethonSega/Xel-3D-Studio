@@ -253,6 +253,13 @@ def assign(plan, values=None):
 def search(plan, make):
     import reconstruct
 
+    import intent
+    design=plan["direction"]["design"]
+    if "brief" in design:
+        origin=intent.compile_brief(plan)
+        if design["brief"]["mode"]!="Replicate":
+            return intent.search(plan,make,origin)
+        require(not design["brief"].get("pins"),"For replication use fixed forms and reconstruction locks")
     reconstruct.validate(plan)
     spec = plan["direction"]
     d = spec["design"]
@@ -411,7 +418,9 @@ def fit_all(plan, spec, auto, build, make, set_active, options):
     import os, shutil
 
     root = Path.cwd()
+    import intent
     finalists = plan["selection"]["shortlist"]
+    creative=plan["direction"]["design"].get("brief",{}).get("mode") in ("Reinterpret","Invent")
     log = []
     best = None
     import reconstruct
@@ -451,7 +460,7 @@ def fit_all(plan, spec, auto, build, make, set_active, options):
             try:
                 trial = dict(
                     plan,
-                    forms=revision["forms"] if revision else assign(plan, c["values"]),
+                    forms=revision["forms"] if revision else (intent.forms(plan,c) if creative else assign(plan, c["values"])),
                 )
                 if revision:
                     row.update(method=revision["method"], parent=revision["parent"])
@@ -472,10 +481,13 @@ def fit_all(plan, spec, auto, build, make, set_active, options):
                 )
                 v = report["outside"]["direction"]["views"]
                 row.update(
-                    rank=rank(v),
+                    rank=rank(v) if v else 0,
                     passed=all(w["passed"] for w in v),
                     overlap=[w["overlap"] for w in v],
                 )
+                if creative:
+                    result=report["outside"]["direction"]["evaluation"]
+                    row.update(rank=intent.score(plan,c["values"],v),passed=result["targetsMet"],construction=c["construction"])
                 row["complexity"] = reconstruct.complexity(active)
                 # Resolve visual ties within half a per mille in favour of fewer
                 # CAD faces and control points. Keep the unadjusted score visible.

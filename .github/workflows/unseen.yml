@@ -1,4 +1,4 @@
-name: Xel independent prediction tests
+name: Xel prediction regression tests
 on:
   push:
     paths: ["tests/blind29.py", ".github/workflows/unseen.yml"]
