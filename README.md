@@ -58,6 +58,10 @@ The first five trials reuse the original artwork and the separate elevation sket
 
 Assembly changed the preferred candidate in six of eight trials. Each original brief varied two controls. That lets Xel adjust a grip or an arch, but it cannot relocate a gear train when the brief only permits changes to rim radii. To change the layout, ask ChatGPT to revise the brief and compare the new build with the same drawings. The percentages measure silhouette overlap in each view. They are separate from the artistic review score.
 
+Compared with [Run 26](https://github.com/ManethonSega/Xel-3D-Studio/blob/41ca56ea63ed38b7f4f22b69bcf0c30490dc71d9/README.md), the lamp gained 6.5 percentage points in the primary view but lost 2.0 in the second. The car stayed at 75.5%. The jar, driver and clock gained 0.8, 0.9 and 1.1 points. These are raw overlap differences. The primary targets increased for all five designs.
+
+In a separate Linux experiment, ChatGPT proposed changes to the lamp's width, tilt, lateral position, level and height. Four of 30 candidates extended outside the reference. The fitted result measured 93.9% and 54.7%. It still missed both targets. The Windows table above retains the original two-control test.
+
 The Windows driver test rejected one grip because its mesh volume differed from the solid. Xel retained the reason and evaluated other candidates. The driver measured 86.9% on Windows and 88.0% in local development. This table uses the Windows measurements.
 
 **Artistic acceptance remains open.** The five original designs still miss the requested visual standard. A successful export or an accurate outline can hide a missing feature. The new sketches can advance to review without proving that the printed mechanisms work.
@@ -96,7 +100,7 @@ For the older six-fin lamp example see [Run 23](CHANGELOG.md#run-23). Those cont
 
 Independent Linux checks reopened 74 STEP files, matched the 66 assembly solids to the individual parts and read all eight print projects with lib3mf. OrcaSlicer retained 14 build plates across the eight projects. The Windows motion tests sampled 121 positions each for the stand and flower.
 
-The 51 Windows jobs test the packaged executable and Microsoft Edge in a simulated ChatGPT host. The eight product tests check that missing requirements stay visible. A signed-in ChatGPT Desktop session and physical prints remain unverified.
+All 51 Windows jobs passed. The suite exercised the packaged executable and Microsoft Edge in a simulated ChatGPT host. The eight product tests check that missing requirements stay visible. A signed-in ChatGPT Desktop session and physical prints remain unverified.
 
 Independent checks reopened 74 STEP files, confirmed 66 assembly solids, and verified eight all-plate 3MF projects. OrcaSlicer on Linux retained all 14 plate assignments in the round trip. This checks packaging. Inspect the layers and supports for your printer.
 
