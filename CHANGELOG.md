@@ -1,6 +1,6 @@
 # Xel 3D Studio changelog
 
-[Current guide](README.md) · [Earlier Windows runs](#verification) · [Earlier user guide](#start-or-continue-a-design) · [Roadmap](#product-roadmap)
+[Studio overview](README.md) · [Current guide](docs/Guide.md) · [Design trials](docs/Trials.md) · [Earlier Windows runs](#verification) · [Earlier user guide](#start-or-continue-a-design) · [Roadmap](#product-roadmap)
 
 ## 0.36.0
 
@@ -17,7 +17,7 @@
 
 ### Run 30
 
-[User guide](README.md#run-30-results) · [Trial results](docs/Run30-results.md) · [Frozen protocol](docs/Run30-protocol.md)
+[User guide](docs/Trials.md#run-30-results) · [Trial results](docs/Run30-results.md) · [Frozen protocol](docs/Run30-protocol.md)
 
 * Use Replicate, Reinterpret or Invent. ChatGPT connects a written brief to dimensions and proposed constructions. The local worker evaluates candidate shapes, then checks the fitted result and reports the measured controls.
 * Edit a target, pin its current value, choose a finalist or adjust creative freedom in one workspace. Earlier revisions remain available. Style preferences are optional and stored on the current PC.
@@ -28,7 +28,7 @@
 
 ### Run 29
 
-[Results and limitations](README.md#run-29-results) · [Windows suite](https://github.com/ManethonSega/Xel-3D-Studio/actions/runs/52932658044) · [Blind retest](https://github.com/ManethonSega/Xel-3D-Studio/actions/runs/52932657999)
+[Results and limitations](docs/Trials.md#run-29-results) · [Windows suite](https://github.com/ManethonSega/Xel-3D-Studio/actions/runs/52932658044) · [Blind retest](https://github.com/ManethonSega/Xel-3D-Studio/actions/runs/52932657999)
 
 * Inspect original STEP features or compare independent solid fits for a closed STL in **Design**. Rebuild a tested size, reopen the result and save it as a new project. Keep the original file.
 * The local startup check covers Quiddity, mesh2cad, trimesh, Rtree and SurfaceCraft. No additional inference service or paid API is required.
@@ -40,7 +40,7 @@
 
 ### Run 28
 
-[Results, source links and screenshots](README.md#run-28-results) · [Windows run](https://github.com/ManethonSega/Xel-3D-Studio/actions/runs/52919883818) · [Tested code](https://github.com/ManethonSega/Xel-3D-Studio/commit/cf21b3b316ca23908e2f892cdbf4443357ceaf89)
+[Results, source links and screenshots](docs/Trials.md#run-28-results) · [Windows run](https://github.com/ManethonSega/Xel-3D-Studio/actions/runs/52919883818) · [Tested code](https://github.com/ManethonSega/Xel-3D-Studio/commit/cf21b3b316ca23908e2f892cdbf4443357ceaf89)
 
 * Added bounded exterior reconstruction after the original three assembly trials. The selected forms, view errors, active constraints, actual assembly checks and prior scores guide the next construction.
 * Added explicit protected regions, bore preservation for compatible revolved walls, a fallback for rejected surface changes and a history of attempts and outcomes.
@@ -163,7 +163,7 @@ The seven returning trials use existing functional briefs. The new cable guide t
 
 **0.30.0 · Surface design and visual review**
 
-[Windows jobs](https://github.com/ManethonSega/Xel-3D-Studio/actions/runs/52774751505) · [Code under test](https://github.com/ManethonSega/Xel-3D-Studio/commit/4038b38f030580a5270fff6b9cfa808f7f842825) · [Input briefs and assertions](tests/direction_check.py) · [Results and screenshots](README.md#eight-windows-trials)
+[Windows jobs](https://github.com/ManethonSega/Xel-3D-Studio/actions/runs/52774751505) · [Code under test](https://github.com/ManethonSega/Xel-3D-Studio/commit/4038b38f030580a5270fff6b9cfa808f7f842825) · [Input briefs and assertions](tests/direction_check.py) · [Results and screenshots](https://github.com/ManethonSega/Xel-3D-Studio/blob/eacb48db88cf210186d0ec46362ebcbb0e31b847/README.md#eight-windows-trials)
 
 ### What the twenty requirements cover
 
@@ -227,7 +227,7 @@ The original seven cases reuse existing functional briefs, including the vise an
 
 **0.29.0 · Outside-in product design**
 
-[Windows run](https://github.com/ManethonSega/Xel-3D-Studio/actions/runs/52758926263) · [Tested code](https://github.com/ManethonSega/Xel-3D-Studio/commit/8e824fc2df1bbd702054f51e58b1815e56315258) · [Seven examples](README.md#seven-windows-trials)
+[Windows run](https://github.com/ManethonSega/Xel-3D-Studio/actions/runs/52758926263) · [Tested code](https://github.com/ManethonSega/Xel-3D-Studio/commit/8e824fc2df1bbd702054f51e58b1815e56315258) · [Seven examples](https://github.com/ManethonSega/Xel-3D-Studio/blob/192767d5a309edd963c19dc175888910fd41741e/README.md#seven-windows-trials)
 
 1. Call assembly with action `study`, a JSON string in `outside` and an optional reference asset. Use `studioRender` for field and petal tools. Xel builds 1 to 18 independent shapes before any mechanism. Chat receives an oblique view, three projections and a content-addressed envelope. No project revision is created yet.
 2. Declare six bounds in mm, up to 12 empty boxes, a minimum overlap for each projection and optional fixed solids. Attach a solid to one named part with `new` or `add`. Unbound shapes are guides. A cut may remove material subject to the specified retention fraction. The default is 25%. A volume check alone cannot protect surface detail.
@@ -1598,7 +1598,7 @@ These layouts are controlled examples. The plugin records the material and load 
 
 ## Product roadmap
 
-**Next planned work** · [Run 29, editable geometric reconstruction](README.md#run-29-plan) · [25 requirements](README.md#requirements) · [20 acceptance tests](README.md#acceptance-tests)
+**Historical roadmap** · [Run 29 results](docs/Trials.md#run-29-results) · [25 requirements](docs/Trials.md#requirements) · [20 acceptance tests](docs/Trials.md#acceptance-tests)
 
 Xel 3D Studio is one interactive plugin for **ChatGPT Desktop on Windows**. The roadmap covers design, mechanical testing and preparation for fabrication. The editor can split a finished part. It can now arrange those sections across multiple plates.
 
