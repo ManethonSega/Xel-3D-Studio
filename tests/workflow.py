@@ -5,6 +5,7 @@ import base64
 import hashlib
 import json
 from pathlib import Path
+import struct
 import subprocess
 import tempfile
 import zipfile
@@ -13,6 +14,36 @@ from xml.etree import ElementTree as ET
 ROOT = Path(__file__).resolve().parents[1]
 OUT = ROOT / "build"
 FILES = ["assets/xel.svg", "assets/xel-dark.svg", "occt.wasm.gz","sections.wasm.gz","EDITOR-LICENSES.txt","plugin.json", "mcp.json", "workspace.html", "xel.exe", "xel", "install.py", "surface", "plate.step.in", "GO-LICENSE.txt", "skills/xel-plate/SKILL.md","skills/xel-creative/SKILL.md"]
+
+FILES += ["assets/xel.png", "assets/xel-dark.png",
+          "skills/xel-plate/agents/openai.yaml", "skills/xel-creative/agents/openai.yaml"]
+FILES += sorted(p.relative_to(ROOT / "xel-3d-studio").as_posix()
+                for p in (ROOT / "xel-3d-studio/assets/screenshots").glob("*.png"))
+
+
+def check_listing(archive, manifest):
+    info = manifest["extensions"]["com.openai"]["interface"]
+    assert info["websiteURL"] == manifest["homepage"] == manifest["repository"]
+    assert info["supportURL"] == info["websiteURL"] + "/issues"
+    assert info["category"] == "Creativity"
+    assert 0 < len(info["shortDescription"]) <= 30
+    assert len(manifest["description"]) < len(info["longDescription"]) <= 4000
+
+    def png(path):
+        assert path.startswith("./assets/") and ".." not in path
+        data = archive.read(path[2:])
+        assert data[:8] == bytes.fromhex("89504e470d0a1a0a") and data[12:16] == b"IHDR"
+        return struct.unpack(">II", data[16:24])
+
+    for suffix in ("", "Dark"):
+        logo = info["logo"+suffix]
+        assert info["composerIcon"+suffix] == logo
+        assert png(logo) == (512, 512)
+    assert info["logo"] != info["logoDark"]
+    assert len(set(info["screenshots"])) == len(info["screenshots"]) == 5
+    for shot in info["screenshots"]:
+        width, height = png(shot)
+        assert width >= 1000 and height >= 700
 
 
 def package():
@@ -39,11 +70,10 @@ def package():
         assert z.read("xel")[:4] == b"\x7fELF" and z.read("xel.exe")[:2] == b"MZ"
         assert z.getinfo("xel").external_attr >> 16 & 0o111
         manifest = json.loads(z.read("plugin.json"))
-        branding = manifest["extensions"]["com.openai"]["interface"]
+        check_listing(z, manifest)
         icons = []
-        for suffix in ("", "Dark"):
-            assert branding["logo"+suffix] == branding["composerIcon"+suffix]
-            icon = ET.fromstring(z.read(branding["logo"+suffix].removeprefix("./")))
+        for source in ("assets/xel.svg", "assets/xel-dark.svg"):
+            icon = ET.fromstring(z.read(source))
             assert icon.get("width") == icon.get("height") == "128"
             assert icon.get("viewBox") == "-13 42 1152 1152"
             assert [node.get("fill") for node in icon.findall("{*}ellipse")] == ["#FFFFFF", "#F9801B"]

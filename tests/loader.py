@@ -19,7 +19,7 @@ def inspect_install(codex, cwd, env):
         "name":"xel-lab", "interface":{"displayName":"Xel local checks"},
         "plugins":[{"name":NAME, "source":{"source":"local","path":"./plugin"},
                     "policy":{"installation":"AVAILABLE","authentication":"ON_INSTALL"},
-                    "category":"Productivity"}]}),encoding="utf-8")
+                    "category":"Creativity"}]}),encoding="utf-8")
     def cli(*args):
         subprocess.run([codex,"plugin",*args],cwd=cwd,env=env,check=True,timeout=45)
     cli("marketplace","add",str(cwd/"market"))
@@ -39,7 +39,19 @@ def inspect_install(codex, cwd, env):
         rpc(1,"initialize",{"clientInfo":{"name":"xel_test","title":"Xel","version":"1.0.0"},
                             "capabilities":{"experimentalApi":True}})
         server.stdin.write('{"method":"initialized"}\n')
-        rpc(2,"plugin/read",{"pluginName":NAME,"marketplacePath":str(manifest)})
+        details=rpc(2,"plugin/read",{"pluginName":NAME,"marketplacePath":str(manifest)})["plugin"]
+        info=details["summary"]["interface"]
+        source=json.loads((cwd/"market/plugin/plugin.json").read_text(encoding="utf-8"))
+        listing=source["extensions"]["com.openai"]["interface"]
+        assert info["websiteUrl"] == listing["websiteURL"]
+        assert info["longDescription"] == listing["longDescription"]
+        for field in ("logo","logoDark","composerIcon"):
+            assert Path(info[field]).is_file(),field
+        assert [Path(path).name for path in info["screenshots"]] == [
+            Path(path).name for path in listing["screenshots"]]
+        assert all(Path(path).is_file() for path in info["screenshots"])
+        assert len(details["skills"])==2 and all(s["interface"]["displayName"] for s in details["skills"])
+        print("PASS desktop listing, light and dark icons, five screenshots and two skills")
         inventory=rpc(3,"mcpServerStatus/list",{})["data"]
         return next((row for row in inventory if row["name"]==NAME),None)
     finally:

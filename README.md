@@ -1,11 +1,12 @@
 ![Xel 3D Studio. CAD, motion and 3D printing. A camera holder with a 73 mm outside width.](docs/studio.svg)
 
 <p align="center">
-  <strong>0.38.0</strong> &nbsp; · &nbsp; Windows x64 &nbsp; · &nbsp; Linux x86-64 &nbsp; · &nbsp; STEP / STL / 3MF
+  <strong>Plugin 0.38.1</strong> &nbsp; · &nbsp; Engine 0.38.0 &nbsp; · &nbsp; Windows x64 &nbsp; · &nbsp; Linux x86-64 &nbsp; · &nbsp; STEP / STL / 3MF
 </p>
 <p align="center">
   <a href="#choose-how-to-open-xel">Get Xel</a> &nbsp; · &nbsp;
   <a href="#first-project">First project</a> &nbsp; · &nbsp;
+  <a href="docs/Gallery.md">Plugin gallery</a> &nbsp; · &nbsp;
   <a href="docs/Guide.md">Illustrated guide</a> &nbsp; · &nbsp;
   <a href="docs/Tools.md">Build and tools</a> &nbsp; · &nbsp;
   <a href="docs/Run33.md">Desktop setup</a> &nbsp; · &nbsp;

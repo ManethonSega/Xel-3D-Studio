@@ -2,6 +2,10 @@
 
 [Studio overview](README.md) · [Current guide](docs/Guide.md) · [Design trials](docs/Trials.md) · [Earlier Windows runs](#verification) · [Earlier user guide](#start-or-continue-a-design) · [Roadmap](#product-roadmap)
 
+## 0.38.1
+
+The ChatGPT listing now includes the approved chameleon in light and dark PNG formats, [five workspace screenshots](docs/Gallery.md), examples, website and support links, and descriptive names for both skills. The native engine remains at 0.38.0. The original Run 33 downloads predate the listing update.
+
 ## 0.38.0
 
 [Run 33](docs/Run33.md) packages native Windows and Linux x64 servers for the same local ChatGPT Desktop plugin. It adds Linux automatic setup, targeted repair, a native Save As dialog and folder opening. All 19 tool registrations, local projects, standalone browsers and the optional Run 32 web connection remain available.
