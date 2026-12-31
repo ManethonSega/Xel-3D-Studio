@@ -46,6 +46,34 @@ def test(s,name):
         assert z.read('Geometry.png')==asset(s,g['image'])
         (OUT/f'Run31-{name}.png').write_bytes(z.read('Geometry.png'))
     print(name,g['checks'],g['solids'],g['step'])
+    # Negative controls are outside the trial count. They exercise the same live server.
+    import copy
+    assert len(g['samples'])==3 and g['review']=='pending'
+    def reject_study(p,expected):
+        row=invoke(s,action='study',outside=json.dumps(p))['structuredContent']
+        assert not row.get('passed') and expected in row.get('reason',''),str(row)[:380]
+        print('REJECT',row['reason'],flush=True)
+    t=copy.deepcopy(plan)
+    t['sculpt']['evidence']=''
+    reject_study(t,'evidence')
+    t=copy.deepcopy(plan)
+    t['sculpt']['edits'][0]['set']={'color':'#125868'}
+    reject_study(t,'Unsupported surface property')
+    def blocked(envelope,expected):
+        row=invoke(s,action='correct',kind='form',title='Negative control',studioRender=True,art=json.dumps(art),envelope=envelope,decision=r['protect'])['structuredContent']
+        assert not row.get('saved') and not row.get('passed') and expected in str(row),str(row)[:520]
+        print('REJECT',row.get('reason'),flush=True)
+    if art.get('revolutes'):
+        # Place a stop clear of the starting pose but inside the swept region.
+        features.append(dict(block('Stop','circle(2).extrude(10).translate((0,24,0))')['shape'],part='Dial',op='add'))
+        blocked(a['envelope'],'Interference at pose')
+    for probe in plan['sculpt']['probes']:
+        if probe['mode']=='wall':
+            probe['min']=35
+            bad=invoke(s,action='study',outside=json.dumps(plan))['structuredContent']
+            assert bad.get('passed')
+            blocked(bad['envelope'],'Failed fitted wall probe')
+    assert asset(s,m['asset'])[:15].startswith(b'ISO-10303-21')
 if __name__=='__main__':
     s=Server()
     try:test(s,sys.argv[1])
