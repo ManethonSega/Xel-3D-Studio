@@ -39,14 +39,42 @@ func engineHome() (string, error) {
 func paths(home string) engines {
 	return engines{filepath.Join(home, "py", "python.exe"), filepath.Join(home, "parcad-cli-x86_64-pc-windows-msvc", "parcad.exe")}
 }
-func installed() (engines, error) {
-	if runtime.GOOS != "windows" { // development harness only
-		py, e := exec.LookPath("python")
-		pc := os.Getenv("XEL_TEST_PARCAD")
-		if e == nil && filepath.IsAbs(pc) {
-			return engines{py, pc}, nil
+
+// Keep Linux engines separate from both documents and the program directory.
+// Absolute overrides also support an administrator-managed installation.
+func linuxPath(name, relative string) string {
+	for _, key := range []string{"XEL_" + name, "XEL_TEST_" + name} {
+		if p := os.Getenv(key); filepath.IsAbs(p) {
+			return p
 		}
-		return engines{}, errors.New("Windows x64 required")
+	}
+	root := os.Getenv("XEL_ENGINE_DIR")
+	if !filepath.IsAbs(root) {
+		home, e := os.UserHomeDir()
+		if e != nil {
+			return ""
+		}
+		root = filepath.Join(home, ".local", "share", "xel-3d-studio", "engines-32")
+	}
+	return filepath.Join(root, relative)
+}
+
+func installed() (engines, error) {
+	if runtime.GOOS != "windows" {
+		py := linuxPath("PYTHON", "py/bin/python")
+		if os.Getenv("XEL_TEST_PARCAD") != "" && os.Getenv("XEL_PYTHON") == "" {
+			py, _ = exec.LookPath("python")
+		}
+		pc := linuxPath("PARCAD", "parcad/parcad")
+		for _, p := range []string{py, pc} {
+			if !filepath.IsAbs(p) {
+				return engines{}, invalid
+			}
+			if _, err := exec.LookPath(p); err != nil {
+				return engines{}, errors.New("Run python3.12 install.py from the Linux package to install the CAD engines")
+			}
+		}
+		return engines{py, pc}, nil
 	}
 	home, e := engineHome()
 	if e != nil {
@@ -162,7 +190,7 @@ func extract(path, dir string) error {
 
 func provision() error {
 	if runtime.GOOS != "windows" {
-		return errors.New("Configure the development test engines")
+		return errors.New("Run python3.12 install.py in the Linux package")
 	}
 	home, e := engineHome()
 	if e != nil {
@@ -527,11 +555,7 @@ func setupCall(args M) (M, error) {
 
 func slicerPath(check ...*checkRun) (string, error) {
 	if runtime.GOOS != "windows" {
-		path := os.Getenv("XEL_TEST_SLICER")
-		if filepath.IsAbs(path) {
-			return path, nil
-		}
-		return "", errors.New("Set XEL_TEST_SLICER for development")
+		return exec.LookPath(linuxPath("SLICER", "squashfs-root/AppRun"))
 	}
 	a := archive{URL: "https://github.com/prusa3d/PrusaSlicer/releases/download/version_2.8.1/PrusaSlicer-2.8.1%2Bwin64-202409181359.zip", Size: 83934503, SHA256: "c75b640aaf5e1fab0b2d06425b538ea6e9631a6e7c76dc8c481bf410f13d6983"}
 	return portableEngine(a, "Slicing", "PrusaSlicer-2.8.1+win64-202409181359", "prusa-slicer-console.exe", check...)
@@ -539,6 +563,9 @@ func slicerPath(check ...*checkRun) (string, error) {
 
 func blenderPath(check ...*checkRun) (string, error) {
 	if runtime.GOOS != "windows" {
+		if path, err := exec.LookPath(linuxPath("BLENDER", "blender-4.5.18-linux-x64/blender")); err == nil {
+			return path, nil
+		}
 		return exec.LookPath("blender")
 	}
 	a := archive{URL: "https://download.blender.org/release/Blender4.5/blender-4.5.18-windows-x64.zip", Size: 398359975, SHA256: "a30713554b8fe83e92114d7792a75cbc5204333b6edd886852c82195572a6c34"}
@@ -633,7 +660,7 @@ var surfaceArchive = archive{
 
 func recognitionPaths() (string, string, error) {
 	if runtime.GOOS != "windows" {
-		return os.Getenv("XEL_TEST_RECOGNITION"), os.Getenv("XEL_TEST_SURFACE"), nil
+		return linuxPath("RECOGNITION", "recognition"), linuxPath("SURFACE", "surface"), nil
 	}
 	h, e := engineHome()
 	if e != nil {

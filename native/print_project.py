@@ -15,7 +15,7 @@ INDEX = "Metadata/xel.json"
 FILE = "Plates/Xel.3mf"
 PRE = '<model unit="millimeter" xml:lang="en-US" xmlns="http://schemas.microsoft.com/3dmanufacturing/core/2015/02">'
 SUF = "</build></model>"
-TAG = '<metadata name="Application">OrcaSlicer-2.5.5+Xel.0.36.1</metadata><metadata name="Designer">Xel 3D Studio</metadata><metadata name="BambuStudio:3mfVersion">1</metadata>'
+TAG = '<metadata name="Application">OrcaSlicer-2.5.5+Xel.0.37.0</metadata><metadata name="Designer">Xel 3D Studio</metadata><metadata name="BambuStudio:3mfVersion">1</metadata>'
 
 
 def sha(data):

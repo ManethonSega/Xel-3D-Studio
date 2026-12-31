@@ -71,7 +71,7 @@ func runCAD(eng engines, action string, c *cadData, source []byte) (M, []byte, e
 	cmd := exec.CommandContext(ctx, eng.python, "-I", "worker.py", eng.parcad)
 	cmd.Dir = dir
 	cmd.Stdin = bytes.NewReader(payload)
-	for _, key := range []string{"PATH", "SystemRoot", "WINDIR", "TEMP", "TMP", "USERPROFILE", "LOCALAPPDATA", "APPDATA", "HOME", "LANG", "LD_LIBRARY_PATH"} {
+	for _, key := range []string{"PATH", "SystemRoot", "WINDIR", "TEMP", "TMP", "USERPROFILE", "LOCALAPPDATA", "APPDATA", "HOME", "LANG", "LD_LIBRARY_PATH", "XEL_ENGINE_DIR", "XEL_PARCAD", "XEL_PYTHON"} {
 		if v := os.Getenv(key); v != "" {
 			cmd.Env = append(cmd.Env, key+"="+v)
 		}
@@ -325,7 +325,7 @@ func reconstructLocal(input, destination string) error {
 	defer cancel()
 	cmd := exec.CommandContext(ctx, eng.python, "-I", "-B", program, eng.parcad, src)
 	cmd.Dir = dest
-	for _, key := range []string{"PATH", "SystemRoot", "WINDIR", "TEMP", "TMP", "USERPROFILE", "LOCALAPPDATA", "APPDATA", "HOME", "LANG", "LD_LIBRARY_PATH"} {
+	for _, key := range []string{"PATH", "SystemRoot", "WINDIR", "TEMP", "TMP", "USERPROFILE", "LOCALAPPDATA", "APPDATA", "HOME", "LANG", "LD_LIBRARY_PATH", "XEL_ENGINE_DIR", "XEL_PARCAD", "XEL_PYTHON"} {
 		if v := os.Getenv(key); v != "" {
 			cmd.Env = append(cmd.Env, key+"="+v)
 		}

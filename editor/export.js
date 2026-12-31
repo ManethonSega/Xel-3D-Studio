@@ -12,6 +12,12 @@ dialog.setAttribute('aria-describedby','saveDetail');
 dialog.innerHTML=html;
 document.body.append(dialog);
 const el=id=>document.getElementById('save'+id);
+const browser=window.xelBrowser;
+const receiver=window.xelStandalone?'browser':'ChatGPT';
+if(browser){
+  el('Host').className='primary';
+  if(window.xelStandalone)el('Host').textContent='Download';
+}
 const mime={png:'image/png',step:'model/step',stl:'model/stl',json:'application/json','3mf':'model/3mf',zip:'application/zip'};
 const kind={manufacturing:'Manufacturing ZIP',checked:'Checked STEP',whole:'Full model STL',plates:'Build plates',manifest:'Plate manifest',view:'Snapshot',analysis:'Structural report',changes:'Design changes'};
 const clean=s=>s.normalize('NFKD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-zA-Z0-9]+/g,'-').replace(/^-+|-+$/g,'');
@@ -46,7 +52,7 @@ export async function download(m,name,source,ext){
     el('Detail').textContent=detail;
     el('Alert').textContent='';
     for(const id of ['Local','Host','Close','Retry','Folder']){
-      el(id).hidden=!buttons.includes(id)||(id==='Host'&&!caps.downloadFile);
+      el(id).hidden=!buttons.includes(id)||(browser&&id==='Local')||(id==='Host'&&!caps.downloadFile);
     }
     el('Close').textContent=state==='ready'?'Cancel':'Close';
     el('Bar').hidden=['failed','cancelled','host'].includes(state);
@@ -87,8 +93,9 @@ export async function download(m,name,source,ext){
     hash=Array.from(digest,b=>b.toString(16).padStart(2,'0')).join('');
     if(name==='manufacturing' && hash!==m.mechanism.archiveHash){hash=null;throw Error('The saved assembly package is damaged.')}
     progress('File prepared',bytes.length,bytes.length);
-    display('ready','Save your file','Choose Save As to select a folder and verify the saved file on this PC.',['Local','Host','Close']);
-    el('Local').focus();
+    if(browser)check(caps.downloadFile,'This host has downloads disabled. Open the project in Xel standalone to export.');
+    display('ready','Save your file',browser?'Download the file through your '+receiver+'.':'Choose Save As to select a folder and verify the saved file on this PC.',['Local','Host','Close']);
+    el(browser?'Host':'Local').focus();
   }
   async function local(){
     display('transfer','Saving locally','Transferring the prepared file to Xel on this PC.',[]);
@@ -140,12 +147,12 @@ export async function download(m,name,source,ext){
     el('Folder').focus();
   }
   async function host(){
-    display('sending','ChatGPT download','Confirm the download in ChatGPT. Windows Save As is available if you need a verified path.',[]);
-    progress('Waiting for ChatGPT');
+    display('sending',browser?'Download':'ChatGPT download',browser?'Check your downloads for this file.':'Confirm the download in ChatGPT. Windows Save As is available if you need a verified path.',[]);
+    progress('Waiting for '+receiver);
     await rpc('ui/download-file',{contents:[{type:'resource',resource:{uri:'file:///'+file,mimeType:mime[ext],blob:encode(bytes)}}]});
-    summary=ext.toUpperCase()+' download accepted by ChatGPT · location unconfirmed';
-    progress('Sent to ChatGPT',bytes.length,bytes.length);
-    display('host','Download requested','ChatGPT did not confirm a folder or file on disk. Search Downloads for the filename above, or use Save As for a verified copy.',['Local','Close']);
+    summary=ext.toUpperCase()+' download accepted by '+receiver+' · location unconfirmed';
+    progress('Sent to '+receiver,bytes.length,bytes.length);
+    display('host','Download requested',browser?'Check Downloads for the filename above.':'ChatGPT did not confirm a folder or file on disk. Search Downloads for the filename above, or use Save As for a verified copy.',['Local','Close']);
     el('Close').focus();
   }
   el('Retry').onclick=async()=>{

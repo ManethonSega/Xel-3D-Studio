@@ -292,7 +292,7 @@ export function make3mf(rows, items, engine, p) {
     ),
     '3D/3dmodel.model': strToU8(
       xml +
-        '<model xmlns:BambuStudio="http://schemas.bambulab.com/package/2021" unit="millimeter" xml:lang="en-US" xmlns="http://schemas.microsoft.com/3dmanufacturing/core/2015/02"><metadata name="Application">OrcaSlicer-2.5.5+Xel.0.36.1</metadata><metadata name="Designer">Xel 3D Studio</metadata><metadata name="BambuStudio:3mfVersion">1</metadata><resources>' +
+        '<model xmlns:BambuStudio="http://schemas.bambulab.com/package/2021" unit="millimeter" xml:lang="en-US" xmlns="http://schemas.microsoft.com/3dmanufacturing/core/2015/02"><metadata name="Application">OrcaSlicer-2.5.5+Xel.0.37.0</metadata><metadata name="Designer">Xel 3D Studio</metadata><metadata name="BambuStudio:3mfVersion">1</metadata><resources>' +
         objects.join('') +
         '</resources><build>' +
         build.join('') +

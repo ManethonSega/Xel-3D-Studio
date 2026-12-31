@@ -21,9 +21,9 @@ import (
 
 type M = map[string]any
 
-const uri = "ui://xel-3d-studio/workspace-v191.html"
+const uri = "ui://xel-3d-studio/workspace-v192.html"
 const mime = "text/html;profile=mcp-app"
-const version = "0.36.1"
+const version = "0.37.0"
 
 var template, view string
 var size = []int{80, 50, 6}
@@ -92,7 +92,7 @@ func tools() []M {
 	}
 	app := M{"ui": M{"visibility": []string{"app"}}}
 	display := M{"ui": M{"resourceUri": uri}, "openai/outputTemplate": uri, "openai/widgetAccessible": true, "openai/ui": M{"entrypoints": []M{{"type": "global"}, {"type": "thread"}}}}
-	setup := tool("cad_setup", "Check all Xel engines", "Verify and repair the full Windows runtime, readers, analysis, PrusaSlicer, Blender, SurfaceCraft, Quiddity and mesh2cad. First use downloads about 899 MB. Poll until ready before designing. No design data sent.", M{"poll": M{"type": "boolean"}, "retry": M{"type": "boolean"}}, []string{}, M{}, false)
+	setup := tool("cad_setup", "Check all Xel engines", "Verify and repair the local runtime, readers, analysis, PrusaSlicer, Blender, SurfaceCraft, Quiddity and mesh2cad. Windows first use downloads about 899 MB. On Linux run the bundled installer first. Poll until ready before designing. No design data sent.", M{"poll": M{"type": "boolean"}, "retry": M{"type": "boolean"}}, []string{}, M{}, false)
 	setup["annotations"].(M)["openWorldHint"] = true
 	return []M{
 		setup,
@@ -493,9 +493,12 @@ func run() error {
 	if len(os.Args) == 3 && os.Args[1] == "--worker" {
 		return work(os.Args[2])
 	}
-	if len(os.Args) == 1 {
+	if len(os.Args) == 1 || os.Args[1] == "web" || os.Args[1] == "mcp-http" {
 		view = strings.Replace(view, "<!--designer-->", editorHTML, 1)
 		view = strings.Replace(view, "</body>", "<script>"+editorJS+"</script></body>", 1)
+		if len(os.Args) > 1 {
+			return serveHTTP(os.Args[1:])
+		}
 		serve()
 		return nil
 	}

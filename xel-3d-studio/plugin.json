@@ -1,7 +1,7 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "xel-3d-studio",
-  "version": "0.36.1",
+  "version": "0.37.0",
   "description": "Design and test planetary drives, winches, mechanical irises and printable assemblies in ChatGPT on Windows. Export STEP, STL and 3MF. No AI API key needed.",
   "repository": "https://github.com/ManethonSega/Xel-3D-Studio",
   "extensions": {
