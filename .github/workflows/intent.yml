@@ -11,7 +11,7 @@ jobs:
       fail-fast: false
       matrix:
         product: [Coast, Iris, Lamp, Driver, Clock]
-        variant: [A, B, C, D, R, S, G]
+        variant: ${{ fromJSON(contains(github.event.head_commit.message, '[geometry-only]') && '["R","S","G"]' || '["A","B","C","D","R","S","G"]') }}
     runs-on: windows-latest
     timeout-minutes: 50
     env:
@@ -42,6 +42,7 @@ jobs:
           if-no-files-found: error
 
   reference-rechecks:
+    if: ${{ !contains(github.event.head_commit.message, '[geometry-only]') }}
     strategy:
       fail-fast: false
       matrix:

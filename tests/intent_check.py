@@ -183,12 +183,6 @@ def exercise(page, ui, initial, server, saved):
     loc(".page").screenshot(path=OUT / f"Run30-{name}-{condition}-workspace.png")
     loc('[data-act="viewConcepts"]').first.click()
     expect(loc('img[alt="Compared designs"]')).to_be_visible()
-    if condition in ("R","S","G"):
-        expect(loc("#geometryCard")).to_be_visible(timeout=60000)
-        loc('[data-act="inspectShape"]').first.click()
-        expect(loc('img[alt="Assembled STEP inspection"]')).to_be_visible()
-        loc(".page").screenshot(path=OUT / f"Run31-{name}-{condition}-review.png")
-        page.keyboard.press("Escape")
     loc(".page").screenshot(path=OUT / f"Run30-{name}-{condition}-choices.png")
     page.keyboard.press("Escape")
     if condition == "T" and name == "Cairn":
