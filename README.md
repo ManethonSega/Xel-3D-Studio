@@ -5,24 +5,24 @@
 
 # Xel 3D Studio
 
-**0.34.0 · ChatGPT Desktop for Windows x64**
+**0.35.0 · ChatGPT Desktop for Windows x64**
 
 Describe a product and show Xel what it should look like. Compare alternative shapes, fit the moving parts and see where the resulting CAD diverges from your drawing.
 
-[Try a design](#try-a-design) · [Run 29 results](#run-29-results) · [Run 28 results](#run-28-results) · [Release history](CHANGELOG.md)
+[Try a design](#try-a-design) · [Run 30 results](#run-30-results) · [Run 29 results](#run-29-results) · [Run 28 results](#run-28-results) · [Release history](CHANGELOG.md)
 
-![The Windows workspace showing the ring-driven flower and visual review](docs/screenshots/Run28-Flower-studio.png)
+![Windows design brief with the pen rest, its protected opening and a measured waist](docs/screenshots/Run30-Reed-T-workspace.webp)
 
 ## Try a design
 
-1. Select Xel 3D Studio in ChatGPT Desktop and check **About** for version 0.34.0. On first use let the local engine check finish. There is no mandatory extra AI subscription, API key, Xel server or separate CAD installation. ChatGPT usage limits still apply.
+1. Select Xel 3D Studio in ChatGPT Desktop and check **About** for version 0.35.0. On first use let the local engine check finish. There is no mandatory extra AI subscription, API key, Xel server or separate CAD installation. ChatGPT usage limits still apply.
 2. For multi-view fitting, provide two to four consistent views, dimensions, material and printer volume. Tell Xel which features matter most. For example, try this request.
 
    > Design a lamp with two curling leaves around a 40 × 12 mm removable LED puck. Keep a clear opening between the tips. Fit the best three surface studies before selecting the base. Compare the finished parts with my drawings and point out anything that still looks wrong.
 
 3. In **Design**, open **Visual review** and **Alternatives**. Green marks the first choice before fitting. Amber marks the other finalists. The assembled choice can differ. Ask for a different construction if it better serves the product.
 4. Open **Overlay** to switch views and blend the artwork with the assembled CAD. Turn on **Show differences** for the heatmap. Purple marks unmatched details, including possible lighting effects. Open **Compare views** for individual measurements. Teal shows shared areas, orange marks missing material and blue marks excess. Rectangles identify regions to inspect. **Exterior fit** separately checks the dimensions and aligned projections. Compare the **Studio render** with the artwork for details that silhouettes miss.
-5. Ask ChatGPT to critique the render and record the result. A new measured study requires 90/100 plus all mandatory checks. **Review** means a critique is pending. **Rebuild** identifies a missed requirement. An accepted appearance does not establish physical strength or printability.
+5. Ask ChatGPT to critique the render and record the result. Measured replication needs 90/100 plus all mandatory checks. Creative review uses 85/100 plus required targets and cue checks. **Review** means a critique is pending. **Rebuild** identifies a missed requirement. An accepted appearance does not establish physical strength or printability.
 6. In **Test**, inspect applicable travel, fit and load checks. In **Export**, choose **All plates 3MF** for the print project. Use **Manufacturing ZIP** and **Save As** to keep the parts, references, selected study, comparison and report together.
 
 ## Local engine check
@@ -40,6 +40,48 @@ Give ChatGPT one known dimension, the views you trust and the features that must
 In the [controlled sleeve test](tests/param_check.py), Xel changed the bulge from 1 to 5 mm while preserving the 60 mm height and 11 mm rim radius. The assembled outline reached 98.9% overlap with both landmarks in tolerance. One rejected change exceeded its dimensional bounds. [See the alternatives](docs/screenshots/Direction-Formula-Choices.png). This simple drawing supplies scale and orientation. A single photograph cannot establish hidden depth, wall thickness or mechanical fit.
 
 ![Sleeve reference, CAD and measured edge positions](docs/screenshots/Direction-Formula-Fit.png)
+
+## Run 30 results
+
+The same picture can inspire several designs. Tell ChatGPT which dimensions are fixed, which surfaces it may change, and how you want the change to look. Try **“Keep the aperture exactly as it is. Make the shoulders softer and wider. Show me where the section changed.”**
+
+| Mode | What Xel checks |
+| --- | --- |
+| Replicate | Rebuild against supplied views and dimensions. Each original target still counts. |
+| Reinterpret | Preserve protected interfaces and search for the requested form. Show photo overlap separately. |
+| Invent | Develop an editable shape from a written request and dimensional constraints. No picture required. |
+
+ChatGPT interprets the request and proposes construction methods, section controls, bounds and tests. Xel builds the geometry locally. A word like “light” needs an interpretation such as a slimmer edge, a smaller cross-section or lower mass. A **Keep** note needs a corresponding pin, gauge or mechanical test to enforce it. Unmeasured features remain review questions.
+
+In **Design brief** use **Edit brief** to change a target, adjust freedom or lock a dimension. Ask in chat to change the mode or describe a new feature. Compare the neutral studies, fit a finalist or rebuild as a new revision. Preferences are off by default. **Preferences** lets you store, edit or remove a local style note. An explicit current request takes priority.
+
+[Edit and pin a dimension](docs/screenshots/Run30-pin.webp) · [Compare actual studies](docs/screenshots/Run30-Cairn-T-choices.webp) · [Measurement protocol](docs/Run30-protocol.md) · [Trial evidence](docs/Run30-results.md)
+
+### What changed in the actual solids
+
+**All five pairs changed in the requested direction. Two of five directed designs won the masked visual review.** The visual target was four wins. The extra words helped control dimensions more reliably than appearance in this pilot. Use the creative modes deliberately and keep exact replacements in Replicate.
+
+| Inspect the assembled CAD | Directed brief | Opposite brief | Directed vs neutral |
+| --- | ---: | ---: | --- |
+| [Coast 130, canopy span](docs/screenshots/Run30-Coast-review.webp) | 50.25 mm | 82.38 mm | Directed won |
+| [Ember, leaf thickness](docs/screenshots/Run30-Lamp-review.webp) | 2.36 mm | 5.58 mm | Tie |
+| [Prism, jar shoulder width](docs/screenshots/Run30-Iris-review.webp) | 147.47 mm | 135.71 mm | Tie |
+| [Driver, grip relief](docs/screenshots/Run30-Driver-review.webp) | 4.72 mm | 0.78 mm | Neutral won |
+| [Clock, dial rim](docs/screenshots/Run30-Clock-review.webp) | 3.00 mm | 5.75 mm | Directed won |
+
+The values come from specific exported STEP sections. The two comparisons answer different questions. Opposite prompts test direction. A second review compares the directed version to the same design with no styling instruction. GPT supplied the interpretations and reviewed neutral views with the labels hidden. It had seen preliminary alternatives. User preference remains open. **All five original exact-copy trials still require a rebuild.**
+
+### A design improved after review
+
+| First ring | Revised ring |
+| --- | --- |
+| ![Ruled sections formed a sharp ridge](docs/screenshots/Run30-Tide-T-studio.webp) | ![Smooth loft with the same bore](docs/screenshots/Run30-Tide-revised.webp) |
+
+The first Tide ring passed its size checks. Its wave looked like a ridge. After a critique, a continuous loft softened the waist and preserved a 38 mm passage. A conflicting height change was rejected. The three text-only designs each produced three fitted alternatives. ChatGPT supplied dimensions and functional cuts after the engine freeze. None required a reference image or a product-specific engine change.
+
+**Verification.** 38 primary Windows trials across 23 briefs. [The main suite](https://github.com/ManethonSega/Xel-3D-Studio/actions/runs/52962210273) recorded 54 passes and seven test-script failures. [The corrected batch](https://github.com/ManethonSega/Xel-3D-Studio/actions/runs/52962994080) passed all 28 jobs, including those seven. See the [new briefs](https://github.com/ManethonSega/Xel-3D-Studio/actions/runs/52962721162) and [revision tests](https://github.com/ManethonSega/Xel-3D-Studio/actions/runs/52964628224). The Windows runs used the packaged plugin and a simulated host in Edge. Independent Linux checks reopened 257 STEP files and 26 combined print projects holding 50 plates from the 26 assembly trials. The other 12 geometry benchmarks were checked separately.
+
+The signed-in ChatGPT Desktop session on the user's own PC and physical prints were not tested. See the [full trial ledger, assembly limitations and 15 requirements](docs/Run30-results.md) before treating a design as ready to print.
 
 ## Run 29 results
 

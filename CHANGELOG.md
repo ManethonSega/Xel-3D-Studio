@@ -2,6 +2,17 @@
 
 [Current guide](README.md) · [Earlier Windows runs](#verification) · [Earlier user guide](#start-or-continue-a-design) · [Roadmap](#product-roadmap)
 
+## 0.35.0
+
+### Run 30
+
+[User guide](README.md#run-30-results) · [Trial results](docs/Run30-results.md) · [Frozen protocol](docs/Run30-protocol.md)
+
+* Use Replicate, Reinterpret or Invent. ChatGPT connects a written brief to dimensions and proposed constructions. The local worker evaluates candidate shapes, then checks the fitted result and reports the measured controls.
+* Edit a target, pin its current value, choose a finalist or adjust creative freedom in one workspace. Earlier revisions remain available. Style preferences are optional and stored on the current PC.
+* Keep image overlap, written targets, engineering and visual approval separate. Creative mode is opt-in. The pilot did not reach four masked visual wins.
+* The Windows executable SHA-256 is `e88d520ff804e88b33b5aab86aa80a40664f212ddc13a764bec996158423f41a`. No new AI key, subscription, viewer or separate compute service is required.
+
 ## 0.34.0
 
 ### Run 29
