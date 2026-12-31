@@ -324,6 +324,14 @@ func reconstructLocal(input, destination string) error {
 			cmd.Env = append(cmd.Env, key+"="+v)
 		}
 	}
+	host, e := os.Executable()
+	if e != nil {
+		return e
+	}
+	cmd.Env = append(cmd.Env, "XEL_GEOMETRY_HOST="+host)
+	if os.Getenv("XEL_TEST_PARCAD") != "" {
+		cmd.Env = append(cmd.Env, "XEL_TEST_PARCAD="+eng.parcad)
+	}
 	cmd.Env = append(cmd.Env, "OPENBLAS_NUM_THREADS=1", "OMP_NUM_THREADS=1", "VTK_SMP_MAX_THREADS=3")
 	cmd.Stdout = os.Stdout
 	cmd.Stderr = os.Stderr

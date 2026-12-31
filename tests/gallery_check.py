@@ -108,6 +108,7 @@ def main(key):
                 and metrics["solids"] >= 1
                 and param in metrics["parameters"]
             )
+            assert metrics["pairClearance"] == "deferred"
             for name in ("views.png", "Reference.step", "Measurements.json"):
                 shutil.copyfile(original / name, folder / name)
             # New process, anonymous STL, no path to the script or expected values.
@@ -178,7 +179,7 @@ def main(key):
             audit = pair / "Audit.json"
             audit.write_text(json.dumps(dict(format="xel-audit-1")))
             for src, dst in [
-                (original / "part.stl", "Start"),
+                (prediction / "Initial.stl", "Start"),
                 (held / "part.stl", "Target"),
                 (prediction / "Predicted.stl", "Predicted"),
             ]:

@@ -12,6 +12,7 @@ import (
 	"fmt"
 	"math"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"regexp"
 	"strconv"
@@ -530,7 +531,56 @@ func run() error {
 	info["step"], _ = filepath.Abs(base + ".step")
 	return json.NewEncoder(os.Stdout).Encode(info)
 }
+
+// Geometry export only. Request ParCAD's deferred pair mode, which omits
+// quadratic clearance work. Leave the graph, build ID and reply files intact.
+func geometryWorker() error {
+	eng, err := installed()
+	if err != nil {
+		return err
+	}
+	exe := filepath.Join(filepath.Dir(eng.parcad), "parcad-occt-worker"+filepath.Ext(eng.parcad))
+	cmd := exec.Command(exe)
+	cmd.Stderr = os.Stderr
+	pipe, err := cmd.StdinPipe()
+	if err != nil {
+		return err
+	}
+	if err = cmd.Start(); err != nil {
+		return err
+	}
+	defer func() { pipe.Close(); cmd.Process.Kill(); cmd.Wait() }()
+	scan := bufio.NewScanner(os.Stdin)
+	scan.Buffer(make([]byte, 64<<10), 128<<20)
+	encode := json.NewEncoder(pipe)
+	for scan.Scan() {
+		var frame map[string]json.RawMessage
+		var req map[string]json.RawMessage
+		if err = json.Unmarshal(scan.Bytes(), &frame); err != nil {
+			return err
+		}
+		if err = json.Unmarshal(frame["request"], &req); err != nil || req == nil {
+			return invalid
+		}
+		req["pairs"] = json.RawMessage(`"held"`)
+		if frame["request"], err = json.Marshal(req); err != nil {
+			return err
+		}
+		if err = encode.Encode(frame); err != nil {
+			return err
+		}
+	}
+	return scan.Err()
+}
+
 func main() {
+	if len(os.Args) == 1 && os.Getenv("XEL_REPLAY_GEOMETRY") == "1" {
+		if err := geometryWorker(); err != nil {
+			fmt.Fprintln(os.Stderr, err)
+			os.Exit(1)
+		}
+		return
+	}
 	if e := run(); e != nil {
 		fmt.Fprintln(os.Stderr, e)
 		os.Exit(1)

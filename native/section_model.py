@@ -1,7 +1,7 @@
 """Cross-section model. Geometry inference receives only sampled STL triangles."""
 
 from pathlib import Path
-import math, json, re, subprocess, sys
+import math, json, re, subprocess, sys, os
 import numpy as np
 import cv2 as cv
 from PIL import Image, ImageFont, ImageDraw
@@ -279,9 +279,19 @@ def replay(pc, path):
         "--deflection",
         "0.1",
     ]
+    env = dict(os.environ, PARCAD_OCCT_TIMEOUT="500")
+    host = env.get("XEL_GEOMETRY_HOST")
+    geometry = (
+        dict(env, PARCAD_OCCT_WORKER=host, XEL_REPLAY_GEOMETRY="1") if host else env
+    )
     with open("parcad.log", "wb") as w:
         subprocess.run(
-            args, stdout=w, stderr=subprocess.STDOUT, check=True, timeout=1400
+            args,
+            env=geometry,
+            stdout=w,
+            stderr=subprocess.STDOUT,
+            check=True,
+            timeout=1400,
         )
     check(
         Path("part.stl").is_file() and Path("Reference.step").stat().st_size > 100,
@@ -290,6 +300,7 @@ def replay(pc, path):
     probe = subprocess.run(
         [pc, "--probe-step", "Reference.step"],
         capture_output=True,
+        env=env,
         check=True,
         timeout=540,
     )
@@ -306,6 +317,7 @@ def replay(pc, path):
         stepVolume=sum(s["volume_mm3"] for s in solids),
         parameters=params,
         mode="source replay",
+        pairClearance="deferred" if host else "see ParCAD log",
     )
 
 
@@ -430,16 +442,21 @@ def motion(path, plan):
     check(len(a) == len(ops), "Body count changed")
     result = cq.Compound.makeCompound([interpolate(x, y, t) for x, y in zip(a, ops)])
     result.exportStep("Predicted.step")
-    check(
-        result.exportStl(
-            "Predicted.stl",
-            tolerance=0.035,
-            angularTolerance=0.12,
-            relative=False,
-            parallel=False,
-        ),
-        "STL prediction failed",
-    )
+    # Use the same tessellator and tolerances for the baseline and prediction.
+    for shape, output in (
+        (cq.Compound.makeCompound(a), "Initial.stl"),
+        (result, "Predicted.stl"),
+    ):
+        check(
+            shape.exportStl(
+                output,
+                tolerance=0.035,
+                angularTolerance=0.12,
+                relative=False,
+                parallel=False,
+            ),
+            "STL prediction failed",
+        )
     Path("Motion.json").write_text(json.dumps(plan, indent=2, allow_nan=False))
     return dict(
         mode="STEP interpolation",
