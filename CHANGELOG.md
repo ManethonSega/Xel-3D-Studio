@@ -2,6 +2,18 @@
 
 [Current guide](README.md) · [Earlier Windows runs](#verification) · [Earlier user guide](#start-or-continue-a-design) · [Roadmap](#product-roadmap)
 
+## 0.34.0
+
+### Run 29
+
+[Results and limitations](README.md#run-29-results) · [Windows suite](https://github.com/ManethonSega/Xel-3D-Studio/actions/runs/52932658044) · [Blind retest](https://github.com/ManethonSega/Xel-3D-Studio/actions/runs/52932657999)
+
+* Inspect original STEP features or compare independent solid fits for a closed STL in **Design**. Rebuild a tested size, reopen the result and save it as a new project. Keep the original file.
+* The local startup check covers Quiddity, mesh2cad, trimesh, Rtree and SurfaceCraft. No additional inference service or paid API is required.
+* Analyse section harmonics, compare lofts with a guided fit and record construction complexity. Try changed dimensions with two separate configuration endpoints. Reject ambiguous shared transforms.
+* The first carriage test stopped on numerical rotation noise. The solver now bounds both the angular and displacement errors and refuses meaningful rotation in additive motion.
+* The 20 tests distinguish reference artwork, geometry recovery and withheld edits. Software validation does not establish physical fit. Keep B-spline, tessellation and missing-feature limits in mind before printing.
+
 ## 0.33.0
 
 ### Run 28
