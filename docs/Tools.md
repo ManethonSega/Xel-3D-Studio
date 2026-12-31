@@ -2,11 +2,15 @@
 
 [Overview](../README.md) · [Illustrated guide](Guide.md) · [Run 31 evidence](Run31-results.md) · [Historical trials](Trials.md)
 
+## Browser packages
+
+The [Run 32 guide](Run32.md) covers local browser launchers, Linux engine setup, storage and private ChatGPT connections. Use [the browser workflow](https://github.com/ManethonSega/Xel-3D-Studio/actions/workflows/run32.yml) for Windows and Linux packages.
+
 ## Windows package
 
-The target is **ChatGPT Desktop on Windows x64**. The private plugin is distributed separately. This repository provides source and a Windows test build. A package alone cannot grant account access.
+The original private plugin targets **ChatGPT Desktop on Windows x64**. The private plugin is distributed separately. This repository provides source and a Windows test build. A package alone cannot grant account access.
 
-Version **0.36.1** introduces the chameleon icon. For the latest package, open [Windows plugin and project recovery](https://github.com/ManethonSega/Xel-3D-Studio/actions/workflows/run0.yml) and select a successful main build with the **Xel-3D-Studio-0.36.1** artifact. You can also [build from source](#build-from-source).
+Version **0.37.0** keeps the chameleon and adds browser support. For the latest package, open [Windows plugin and project recovery](https://github.com/ManethonSega/Xel-3D-Studio/actions/workflows/run0.yml) and select a successful main build with the **Xel-3D-Studio-0.37.0** artifact. You can also [build from source](#build-from-source).
 
 ### Previous Windows build
 
@@ -22,16 +26,17 @@ Check it before extracting with `Get-FileHash .\Xel-3D-Studio-0.36.0.zip -Algori
 
 ### Build from source
 
-Use a Windows x64 checkout with Python 3.12, **Go 1.26.4** and Node.js with npm on PATH. The [build script](../native/build.py) enforces the Go version and runs npm ci against the [editor lockfile](../editor/package-lock.json). Use a clean test profile for packaged tests. From the repository root, run each command after the previous one succeeds.
+Use a Windows x64 or Linux x86-64 checkout with Python 3.12, **Go 1.26.4** and Node.js with npm on PATH. The [build script](../native/build.py) enforces the Go version and runs npm ci against the [editor lockfile](../editor/package-lock.json). Use a clean test profile for packaged tests. From the repository root, run each command after the previous one succeeds.
 
 ```powershell
 python native/build.py
 python tests/workflow.py
+python packaging/package.py
 ```
 
 The first command bundles the editor, mesh readers, notices and native executable. The second packages and exercises the server over standard input and output. Find the resulting plugin archive at `build/xel-3d-studio.zip`. Keep its files together. The [server configuration](../xel-3d-studio/mcp.json) expects `xel.exe` in the plugin root.
 
-For further checks use the dependencies and commands in [the Windows workflow](../.github/workflows/run0.yml). [Discovery](../tests/loader.py) uses a temporary local marketplace. [Editor tests](../tests/view.py) exercise a simulated host in Edge. Linux test helpers do not constitute a Linux desktop release.
+For further checks use the dependencies and commands in [the Windows workflow](../.github/workflows/run0.yml). [Discovery](../tests/loader.py) uses a temporary local marketplace. [Editor tests](../tests/view.py) exercise a simulated host in Edge. The third command creates the standalone archive for the build host, either `build/Xel-Windows-x64.zip` or `build/Xel-Linux-x64.tar.gz`. Linux packages name the native binary `xel` and use a matching stdio manifest.
 
 ## Tool map
 
@@ -57,7 +62,7 @@ The [server registry](../native/main.go) defines 19 MCP tools. Only `open_studio
 | `workspace_event` | App only. Connect, receive, acknowledge, request preview frames and close the workspace connection. |
 | `design_asset` | App only. Transfer model, reference and plan data between the local server and panel. |
 | `plate_file` | App only. Return the full, left or right calibration STEP. |
-| `export_file` | App only. Begin, transfer chunks, save, query status, open the destination folder or abandon a file transfer. |
+| `export_file` | Windows Desktop app only. Browser hosts use the download control. Begin, transfer chunks, save, query status, open the destination folder or abandon a file transfer. |
 
 [Design schema](../native/design.go) · [CAD](../native/cad.go) · [Assembly](../native/assembly.go) · [Load cases](../native/structure.go) · [Improvements](../native/improve.go) · [Geometry edits](Run31.md)
 

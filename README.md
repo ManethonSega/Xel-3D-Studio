@@ -1,29 +1,41 @@
 ![Xel 3D Studio. CAD, motion and 3D printing. A camera holder with a 73 mm outside width.](docs/studio.svg)
 
 <p align="center">
-  <strong>0.36.1</strong> &nbsp; · &nbsp; ChatGPT Desktop for Windows x64 &nbsp; · &nbsp; STEP / STL / 3MF
+  <strong>0.37.0</strong> &nbsp; · &nbsp; Windows x64 &nbsp; · &nbsp; Linux x86-64 &nbsp; · &nbsp; STEP / STL / 3MF
 </p>
 <p align="center">
+  <a href="#choose-how-to-open-xel">Get Xel</a> &nbsp; · &nbsp;
   <a href="#first-project">First project</a> &nbsp; · &nbsp;
   <a href="docs/Guide.md">Illustrated guide</a> &nbsp; · &nbsp;
   <a href="docs/Tools.md">Build and tools</a> &nbsp; · &nbsp;
-  <a href="docs/Run31-results.md">Test results</a> &nbsp; · &nbsp;
+  <a href="docs/Run32.md">Browser setup</a> &nbsp; · &nbsp;
   <a href="CHANGELOG.md">Changelog</a>
 </p>
 
-**Xel 3D Studio** turns a design brief into editable parts and assemblies. Describe the fit in chat, inspect the geometry in the workspace, then arrange the parts on your printer’s build plates. The CAD, simulation and slicing tools run on your PC.
+**Xel 3D Studio** builds and checks printable parts and moving assemblies. Use the editor directly or describe a design in ChatGPT. Inspect the geometry, revise dimensions and lay out the parts on your printer’s build plates. CAD, simulation and slicing run on your computer.
 
-![The Index driver in Xel. A fluted handle is shown beside the views and sections used to inspect it.](docs/screenshots/Run31-Driver-workspace.png)
+![A bracket reopened from STEP in Xel on Linux, with the six measured checks and editable dimensions.](docs/screenshots/Run32-Linux.png)
 
-*Index grip, Windows test workspace.* [See what changed inside the grip](docs/screenshots/Run31-driver-review.webp) or [follow the editing walkthrough](docs/Run31.md).
+*Run 32 in Chromium on Linux. Changing the pin radius to 3.3 mm gives the bracket a 6.6 mm horizontal bore.* [Open the illustrated guide](docs/Guide.md) · [See the assembly workspace](docs/screenshots/Run31-Driver-workspace.png)
+
+## Choose how to open Xel
+
+| Mode | Start here | What you need |
+| --- | --- | --- |
+| **Windows browser** | Extract the Windows package and open **Start Xel.cmd**. [Instructions](docs/Run32.md#windows) | Windows x64 and a browser |
+| **Linux browser** | Run `python3.12 install.py` once, then `./xel web`. [Instructions](docs/Run32.md#linux) | Ubuntu 24.04 x86-64 or compatible Linux |
+| **ChatGPT web** | Run the [private connection launcher](docs/Run32.md#connect-chatgpt-web) on either host. Choose the matching tunnel in ChatGPT. | Custom MCP access, a private tunnel and a tunnel runtime credential |
+| **ChatGPT Desktop** | Select the private **Xel 3D Studio** plugin. [Desktop package](docs/Tools.md#windows-package) | Windows x64 and access to the plugin |
+
+[**Download the browser packages from GitHub Actions**](https://github.com/ManethonSega/Xel-3D-Studio/actions/workflows/run32.yml) · [Build from source](docs/Tools.md#build-from-source) · [Back up your projects](docs/Run32.md#storage-and-recovery)
+
+Standalone works without a ChatGPT account after local setup. It has no built-in language model. ChatGPT web uses a separate connection to the same local tools. Installing the Windows Desktop plugin alone does not set up that connection.
 
 ## First project
 
-**Access.** This is the public source repository for a private plugin. If you have access, select **Xel 3D Studio** in ChatGPT Desktop and open **About**. For the Windows build, see [package and source instructions](docs/Tools.md#windows-package). Downloading the repository does not enable the plugin in your account.
+**In the editor**, open **Calibration**. Change the hole diameter to **12 mm**, rebuild, export STEP and reopen the downloaded file. Check for **File matches this build**. [Full walkthrough](docs/Run32.md#start-without-chatgpt)
 
-**Setup.** Allow about **899 MB** of downloads on a clean Windows PC, plus space for extraction. Wait for the engine checks to finish. ChatGPT handles new requests and visual critiques under your existing usage limits. Xel needs no separate AI key or CAD subscription.
-
-Try the camera holder in the drawing above. The dimensions are examples in millimetres.
+**In ChatGPT**, start with a design brief. Try the camera holder in the drawing above. The dimensions are examples in millimetres.
 
 > Make a holder for a 64 × 38 × 48 mm camera. Use 4 mm walls and base, 0.5 mm clearance on each side and 6 mm holes. Set the pivot 25 mm above the inside floor. Show me the space between the ears before I export.
 
@@ -50,9 +62,11 @@ Try the camera holder in the drawing above. The dimensions are examples in milli
 
 ## What has been tested
 
+[Run 32](docs/Run32.md#integration-and-tests) covers the two browser packages, MCP discovery, CAD correction, saved model loading and STEP round trips. Check [the latest two-platform run](https://github.com/ManethonSega/Xel-3D-Studio/actions/runs/53015646842) for job outcomes and artifacts. Live account access and the ChatGPT web widget still need verification on a connected host.
+
 **0.36.0** adds editable profiles, linked dimensions and section comparisons against a reopened STEP assembly. The Windows suite passed **56 scripted trials across 26 briefs**. **None of the five artwork reconstructions met all original visual criteria.** A passing trial can mean the software correctly flagged a mismatch.
 
-The tests used a simulated host in Edge. Signed-in Desktop behaviour, independent visual approval and physical prints remain unverified. Check critical clearances and loads on a prototype.
+The earlier Windows trials used a simulated host in Edge. Signed-in Desktop behaviour, independent visual approval and physical prints remain unverified. Check critical clearances and loads on a prototype.
 
 [56 trial records](docs/Run31-trials.csv) · [Known limits](docs/Run31-results.md) · [Earlier comparisons](docs/Trials.md) · [Windows checks](https://github.com/ManethonSega/Xel-3D-Studio/actions)
 

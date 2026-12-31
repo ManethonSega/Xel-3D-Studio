@@ -4,7 +4,7 @@
 
 [Projects](#projects-and-setup) · [Parts](#parts-and-imports) · [Shape](#shape-and-reference-review) · [Motion](#assemblies-and-motion) · [Loads](#loads-and-improvements) · [Printing](#print-preparation) · [Export](#files-and-reprints)
 
-Use chat for the design intent and constraints. Use the workspace to inspect, measure, save and export. Examples below use millimetres. Screenshots come from Windows test workspaces across several versions. Older controls may appear in a different place.
+Start in [standalone or ChatGPT web](Run32.md) on Windows or Linux, or use the Windows Desktop plugin. In ChatGPT, describe the design intent and constraints. Use the workspace to inspect, measure, save and export. Examples below use millimetres. Screenshots come from Windows test workspaces across several versions. Older controls may appear in a different place.
 
 ## Projects and setup
 
@@ -12,12 +12,12 @@ Use chat for the design intent and constraints. Use the workspace to inspect, me
 | :---: | :---: |
 | ![Local project cards and search](screenshots/Workspace-gallery.png) | ![Engine status dialog](screenshots/Run29-engines.png) |
 
-1. Select the plugin in a local Windows chat. Open **Projects** to start a new design, import a file, search by name or ID, sort by name or recency, or resume a design on this PC.
-2. Select the engine status or open **About**. Xel checks mesh readers, CAD, vision, analysis, PrusaSlicer, Blender, Quiddity, mesh2cad and SurfaceCraft. For an interrupted installation, restore the connection, close busy jobs and use **Check again** or **Retry repair**. Allow about 899 MB of downloads on a clean installation, plus extraction space.
+1. Launch Xel and leave the host running. Open **Projects** to start a new design, import a file, search by name or ID, sort by name or recency, or resume a design on this PC.
+2. Select the engine status or open **About**. Xel checks mesh readers, CAD, vision, analysis, PrusaSlicer, Blender, Quiddity, mesh2cad and SurfaceCraft. For an interrupted installation, restore the connection, close busy jobs and use **Check again** or **Retry repair**. Allow about 899 MB of downloads on a clean Windows installation, plus extraction space. On Linux, rerun [the installer](Run32.md#linux) to repair missing engines.
 3. Watch [live build progress](screenshots/Live-chassis.png). Pause, resume or cancel the current run. Large stages may show text only. **Replay** steps through saved construction snapshots, which can include temporary cutting tools.
 4. Save useful versions. **Preview** leaves the saved revision untouched. **Refresh** picks up a change made in chat. Under **Compare and restore**, compare dimensions and use **Restore as new** to keep both versions. If another session saved first, reopen its version and reconcile the change.
 
-**Backup.** Close active jobs and copy the entire `%LOCALAPPDATA%\Xel 3D Studio\Projects` folder, including assets, studies and plate checkpoints. References may include photos. The separate `Engines` cache can be provisioned again. If a revision fails validation, opening the latest can fall back to an earlier intact copy. [Storage and recovery details](../CHANGELOG.md#storage-and-recovery)
+**Backup.** Close active jobs and copy the entire [project directory for your operating system](Run32.md#storage-and-recovery), including assets, studies and plate checkpoints. References may include photos. The separate `Engines` cache can be provisioned again. If a revision fails validation, opening the latest can fall back to an earlier intact copy. [Storage and recovery details](../CHANGELOG.md#storage-and-recovery)
 
 ## Parts and imports
 
@@ -159,7 +159,7 @@ Under **Export**, set the quantity, add compatible saved designs and choose **Ar
 | **Manufacturing ZIP** | Assembly and part files, `Plates/Xel.3mf` and the report, plus applicable instructions, references, comparison sheets and renders. Modeled fins stay in the print project. STEP and individual STLs stay clean. |
 | **Reprint** | Only the selected instance. For a replacement from an older revision, use **Open for reprint** and confirm the mating geometry still matches. |
 
-Choose **Save As** on Windows. Wait for write and read-back verification before choosing **Open folder**. Retry a cancelled or failed export. Saving the project and writing a file are separate actions. Older archives keep their original layout until rebuilt.
+In a browser, choose **Download** or **Download via ChatGPT**, then confirm the file in Downloads. In Windows Desktop choose **Save As**. Wait for write and read-back verification before choosing **Open folder**. Retry a cancelled or failed export. Saving the project and writing a file are separate actions. Older archives keep their original layout until rebuilt.
 
 | [Review six plates](screenshots/Export-six.png) | [Choose a file](screenshots/Export-ready.png) | [Verify the write](screenshots/Export-verified.png) |
 | :---: | :---: | :---: |

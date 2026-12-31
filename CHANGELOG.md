@@ -2,6 +2,10 @@
 
 [Studio overview](README.md) · [Current guide](docs/Guide.md) · [Design trials](docs/Trials.md) · [Earlier Windows runs](#verification) · [Earlier user guide](#start-or-continue-a-design) · [Roadmap](#product-roadmap)
 
+## 0.37.0
+
+[Run 32](docs/Run32.md) adds standalone browser hosts for Windows and Linux, a Linux engine installer, private Streamable HTTP MCP and a launcher for OpenAI Secure MCP Tunnel. The 19 existing tool registrations and Windows stdio plugin remain. Browser exports use host downloads. The geometry readers now use fixed JavaScript bindings for browsers that restrict runtime code generation.
+
 ## 0.36.1
 
 The chameleon now appears in the plugin picker, composer, workspace, Studio, Replay, About and GitHub banner. The [light](xel-3d-studio/assets/xel.svg) and [dark](xel-3d-studio/assets/xel-dark.svg) icons share the same outline. Earlier test captures retain their original branding.
