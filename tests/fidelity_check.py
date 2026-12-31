@@ -137,7 +137,7 @@ def start(s):
         import calibration_check
 
         calibration_check.check(s)
-        import os, subprocess, sys
+        import os, subprocess
         from pathlib import Path
 
         exe = (
