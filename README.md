@@ -5,29 +5,29 @@
 
 # Xel 3D Studio
 
-**0.31.0 · ChatGPT Desktop for Windows x64**
+**0.32.0 · ChatGPT Desktop for Windows x64**
 
 Describe a product and show Xel what it should look like. Compare alternative shapes, fit the moving parts and see where the resulting CAD diverges from your drawing.
 
-![The Windows workspace showing the lamp, its drawing and the visual review](docs/screenshots/Direction-Lamp-view.png)
+![The Windows workspace showing the ring-driven flower and visual review](docs/screenshots/Fidelity-Flower-studio.png)
 
 ## Try a design
 
-1. Select Xel 3D Studio in ChatGPT Desktop and check **About** for version 0.31.0. On first use let the local engine check finish. There is no mandatory extra AI subscription, API key, Xel server or separate CAD installation. ChatGPT usage limits still apply.
-2. Provide a sketch or two consistent views, dimensions, material and printer volume. Tell Xel which features matter most. For example, try this request.
+1. Select Xel 3D Studio in ChatGPT Desktop and check **About** for version 0.32.0. On first use let the local engine check finish. There is no mandatory extra AI subscription, API key, Xel server or separate CAD installation. ChatGPT usage limits still apply.
+2. For multi-view fitting, provide two to four consistent views, dimensions, material and printer volume. Tell Xel which features matter most. For example, try this request.
 
-   > Design a lamp with two curling leaves around a 40 × 12 mm removable LED puck. Keep a clear opening between the tips. Show three different constructions before fitting the base. Compare the finished parts with my drawings and point out anything that still looks wrong.
+   > Design a lamp with two curling leaves around a 40 × 12 mm removable LED puck. Keep a clear opening between the tips. Fit the best three surface studies before selecting the base. Compare the finished parts with my drawings and point out anything that still looks wrong.
 
-3. In **Design**, open **Visual review** and **Alternatives**. The green border identifies the selected study. Ask for a different construction if it better serves the product.
-4. Open **Compare views**. Teal shows shared areas, orange marks missing material and blue marks excess. Rectangles identify regions to inspect. **Exterior fit** separately checks the dimensions and aligned projections. Compare the **Studio render** with the artwork for details that silhouettes miss.
-5. Ask ChatGPT to critique the render and record the result. **Review** means a critique is pending. **Rebuild** identifies a missed requirement. An accepted appearance does not establish physical strength or printability.
+3. In **Design**, open **Visual review** and **Alternatives**. Green marks the first choice before fitting. Amber marks the other finalists. The assembled choice can differ. Ask for a different construction if it better serves the product.
+4. Open **Overlay** to switch views and blend the artwork with the assembled CAD. Turn on **Show differences** for the heatmap. Purple marks unmatched details, including possible lighting effects. Open **Compare views** for individual measurements. Teal shows shared areas, orange marks missing material and blue marks excess. Rectangles identify regions to inspect. **Exterior fit** separately checks the dimensions and aligned projections. Compare the **Studio render** with the artwork for details that silhouettes miss.
+5. Ask ChatGPT to critique the render and record the result. A new measured study requires 90/100 plus all mandatory checks. **Review** means a critique is pending. **Rebuild** identifies a missed requirement. An accepted appearance does not establish physical strength or printability.
 6. In **Test**, inspect applicable travel, fit and load checks. In **Export**, choose **All plates 3MF** for the print project. Use **Manufacturing ZIP** and **Save As** to keep the parts, references, selected study, comparison and report together.
 
 ## Local engine check
 
-Open **Projects** and select the engine status, or open **About** from the workspace. Xel checks its workspace readers, CAD and analysis environment, PrusaSlicer and Blender in the background. **Check again** repeats the check. If a repair fails, read the reported cause, restore the connection or close busy jobs, then select **Retry repair**.
+Open **Projects** and select the engine status, or open **About** from the workspace. Xel checks its workspace readers, CAD, vision and analysis environment, PrusaSlicer and Blender in the background. **Check again** repeats the check. If a repair fails, read the reported cause, restore the connection or close busy jobs, then select **Retry repair**.
 
-A clean Windows setup downloads about 775 MB, including the [47 pinned runtime packages](native/engines.json) and [two portable applications](native/engines.go). Allow additional disk space for extraction. Older installations without integrity records may need a fresh setup. Xel verifies downloaded archives, checks the installed files against a local inventory and runs startup probes. The executable carries backup copies of the mesh readers. The check covers Xel dependencies. It does not install printers, drivers, optional desktop applications or AI services.
+A clean Windows setup downloads about 829 MB, including the [53 pinned runtime packages](native/engines.json) and [two portable applications](native/engines.go). Allow additional disk space for extraction. Older installations without integrity records may need a fresh setup. Xel verifies downloaded archives, checks the installed files against a local inventory and runs startup probes. The executable carries backup copies of the mesh readers. The check covers Xel dependencies. It does not install printers, drivers, optional desktop applications or AI services.
 
 ![Local engine checks in the Windows test workspace](docs/screenshots/Workspace-engines.png)
 
@@ -39,32 +39,34 @@ In the [controlled sleeve test](tests/param_check.py), Xel changed the bulge fro
 
 ![Sleeve reference, CAD and measured edge positions](docs/screenshots/Direction-Formula-Fit.png)
 
-## Eight Windows trials
+## Run 27 results
 
-Open a product for its Windows workspace, the first percentage for the comparison sheet, or the choice for the alternatives. Each view shows **measured overlap / required overlap**. A local region can fail even when the overall percentage passes.
+Each brief uses the same local fitting process. ChatGPT defines dimensions and visible features. Xel builds 12 initial candidates, refines three and attempts to assemble three finalists. It compares the resulting CAD with the same references. You can inspect the selected dimensions in **Fitted.json** inside the manufacturing ZIP.
 
-| Product (parts) | Primary view | Second view | Choice | Before critique |
-| --- | --- | --- | --- | --- |
-| [Ember lamp (2)](docs/screenshots/Direction-Lamp-view.png) | [87.5% / 90%](docs/screenshots/Direction-Lamp-visual.png) | 55.8% / 55% | [1 of 3](docs/screenshots/Direction-Lamp-choices.png) | Rebuild |
-| [Coast 130 (24)](docs/screenshots/Direction-Coast-view.png) | [75.5% / 88%](docs/screenshots/Direction-Coast-visual.png) | 60.2% / 55% | [2 of 3](docs/screenshots/Direction-Coast-choices.png) | Rebuild |
-| [Prism iris jar (13)](docs/screenshots/Direction-Iris-view.png) | [90.0% / 92%](docs/screenshots/Direction-Iris-visual.png) | 90.7% / 55% | [1 of 3](docs/screenshots/Direction-Iris-choices.png) | Rebuild |
-| [Ratchet driver (6)](docs/screenshots/Direction-Driver-view.png) | [86.0% / 88%](docs/screenshots/Direction-Driver-visual.png) | 89.2% / 55% | [3 of 3](docs/screenshots/Direction-Driver-choices.png) | Rebuild |
-| [Open clock (9)](docs/screenshots/Direction-Clock-view.png) | [51.3% / 85%](docs/screenshots/Direction-Clock-visual.png) | 30.4% / 55% | [1 of 3](docs/screenshots/Direction-Clock-choices.png) | Rebuild |
-| [Self-centering vise (9)](docs/screenshots/Direction-Vise-view.png) | [88.2% / 70%](docs/screenshots/Direction-Vise-visual.png) | 98.8% / 80% | [1 of 3](docs/screenshots/Direction-Vise-choices.png) | Review |
-| [Planetary winch (14)](docs/screenshots/Direction-Winch-view.png) | [63.2% / 60%](docs/screenshots/Direction-Winch-visual.png) | 99.4% / 85% | [1 of 3](docs/screenshots/Direction-Winch-choices.png) | Review |
-| [Cable guide (1)](docs/screenshots/Direction-Guide-view.png) | [91.8% / 85%](docs/screenshots/Direction-Guide-visual.png) | 92.4% / 80% | [1 of 3](docs/screenshots/Direction-Guide-choices.png) | Review |
+The first five trials reuse the original artwork and the separate elevation sketches. The last three use two new simple drawings each. These drawings test the mechanism and shape workflow, with less detail than the original artwork. Select a product to see its Windows workspace. Select the first percentage for the original comparison or the state for the heatmap. Candidate numbers show how the choice changed after assembly.
 
-**Five designs need another revision.** All five original artworks missed their primary targets. The fluted driver passed the exterior study, then fell short once its mechanism was fitted. The iris jar illustrates the limitation of outline matching. The shell follows the reference closely but the cover hides the iris. The vise, winch and cable guide cleared simpler diagram checks and entered review. None received automatic visual approval.
+| Product | Primary overlap / target | Second view / target | Study → fitted | State | Review |
+| --- | --- | --- | --- | --- | --- |
+| [Ember lamp](docs/screenshots/Fidelity-Lamp-studio.png) | [94.0% / 95%](docs/screenshots/Fidelity-Lamp-Visual.png) | 53.8% / 55% | 18 → 9 | [Rebuild](docs/screenshots/Fidelity-Lamp-heatmap.png) | The two curls read clearly. The central veins and the side opening need work. |
+| [Coast 130](docs/screenshots/Fidelity-Coast-studio.png) | [75.5% / 93%](docs/screenshots/Fidelity-Coast-Visual.png) | 59.8% / 55% | 8 → 8 | [Rebuild](docs/screenshots/Fidelity-Coast-heatmap.png) | The access path must stay open. The canopy and chassis still look heavier than the drawing. |
+| [Prism jar](docs/screenshots/Fidelity-Iris-studio.png) | [90.8% / 95%](docs/screenshots/Fidelity-Iris-Visual.png) | 91.2% / 55% | 16 → 14 | [Rebuild](docs/screenshots/Fidelity-Iris-heatmap.png) | The vessel has facets. The upper drive still conceals the blades. |
+| [Ratchet driver](docs/screenshots/Fidelity-Driver-studio.png) | [86.9% / 95%](docs/screenshots/Fidelity-Driver-Visual.png) | 89.7% / 55% | 16 → 14 | [Rebuild](docs/screenshots/Fidelity-Driver-heatmap.png) | The collar and shaft are visible. The selector and sculpted facets remain understated. |
+| [Open clock](docs/screenshots/Fidelity-Clock-studio.png) | [52.4% / 90%](docs/screenshots/Fidelity-Clock-Visual.png) | 30.6% / 55% | 13 → 6 | [Rebuild](docs/screenshots/Fidelity-Clock-heatmap.png) | The central gear train fills too much of the open dial. |
+| [Cartridge sharpener](docs/screenshots/Fidelity-Sharpener-studio.png) | [96.3% / 85%](docs/screenshots/Fidelity-Sharpener-Visual.png) | 95.8% / 85% | 13 → 13 | [Review](docs/screenshots/Fidelity-Sharpener-heatmap.png) | Shavings cavity and removable fit gauge. A metal cutter is still required. |
+| [Folding headphone stand](docs/screenshots/Fidelity-Stand-studio.png) | [88.8% / 85%](docs/screenshots/Fidelity-Stand-Visual.png) | 99.5% / 85% | 14 → 13 | [Review](docs/screenshots/Fidelity-Stand-heatmap.png) | The arm folds 89°. Retention and loaded stability need a physical test. |
+| [Ring-driven flower](docs/screenshots/Fidelity-Flower-studio.png) | [86.5% / 85%](docs/screenshots/Fidelity-Flower-Visual.png) | 99.5% / 85% | 15 → 10 | [Review](docs/screenshots/Fidelity-Flower-heatmap.png) | A 17° ring movement turns all five petals by 51.08°. Test friction and pin retention before use. |
 
-![The iris comparison shows the raised lid and hidden blades despite a close outline](docs/screenshots/Direction-Iris-visual.png)
+Assembly changed the preferred candidate in six of eight trials. Each original brief varied two controls. That lets Xel adjust a grip or an arch, but it cannot relocate a gear train when the brief only permits changes to rim radii. To change the layout, ask ChatGPT to revise the brief and compare the new build with the same drawings. The percentages measure silhouette overlap in each view. They are separate from the artistic review score.
 
-**Separate lamp experiment.** I used the same reference files and adjusted the scale and tilt of the projected sections. Xel selected one of six variants. The main view rose from 87.5% to 94.3% and all three landmarks passed. The second view fell from 55.8% to 52.9%. It is a coarse polygon sketch, so a better second drawing would help resolve the disagreement. The [actual render](docs/screenshots/Lamp-render.png) still lacks the fine leaf veins. Xel kept **Rebuild**. This additional experiment used the Linux development harness.
+The Windows driver test rejected one grip because its mesh volume differed from the solid. Xel retained the reason and evaluated other candidates. The driver measured 86.9% on Windows and 88.0% in local development. This table uses the Windows measurements.
 
-![Two views of the rebuilt lamp with three measured scan lines](docs/screenshots/Lamp-landmarks.png)
+**Artistic acceptance remains open.** The five original designs still miss the requested visual standard. A successful export or an accurate outline can hide a missing feature. The new sketches can advance to review without proving that the printed mechanisms work.
 
-The seven returning trials use existing functional briefs. The new cable guide tests a curved passage with variable wall thickness. Product dimensions and alternatives live in [test inputs](tests/direction_check.py). The [comparison engine](native/direction.py) and [surface tools](native/surfaces.py) receive the geometry and criteria without choosing a product by name. ChatGPT proposes constructions and critiques the result. Xel builds, ranks, fits and checks them locally.
+![The Windows overlay compares an actual assembly with the reference](docs/screenshots/Fidelity-Lamp-heatmap.png)
 
-[All twenty capabilities, scoring method and critique of each design](CHANGELOG.md#run-26) · [Earlier exterior studies](CHANGELOG.md#run-25)
+A [four-view calibration check](tests/calibration_check.py) starts from a known rectangular object with deliberately incorrect dimensions. Xel applies the supplied correction, searches 24 proposals and six refinements, assembles three, and tests both the camera and scoring. The clock test submits a deliberately excessive rating to verify rejection. These are software controls. No test score stands in for a person's design approval.
+
+[All 24 capabilities and limits](CHANGELOG.md#run-27) · [Five original test briefs](tests/fidelity_check.py) · [Three new client briefs](tests/new_briefs.py) · [Camera and surface controls](tests/fit_units.py)
 
 ## Organic surfaces and rendering
 
@@ -90,10 +92,12 @@ For the older six-fin lamp example see [Run 23](CHANGELOG.md#run-23). Those cont
 
 ## Verification and further reading
 
-[Windows checks](https://github.com/ManethonSega/Xel-3D-Studio/actions/runs/52793020520) · [Tested code](https://github.com/ManethonSega/Xel-3D-Studio/commit/fc9b4a06c2204a20c8f3cf87b96748779d3a31a2) · [Release history](CHANGELOG.md)
+[Windows checks](https://github.com/ManethonSega/Xel-3D-Studio/actions/runs/52863617214) · [Tested code](https://github.com/ManethonSega/Xel-3D-Studio/commit/41ca56ea63ed38b7f4f22b69bcf0c30490dc71d9) · [Release history](CHANGELOG.md)
 
-Independent readers reopened 86 STEP files and eight production 3MF projects from the Windows run. OrcaSlicer 2.5.5 on Linux retained all 16 plates and their part assignments after export and reimport. A separate 24-plate job also retained its assignments. The five-plate iris trial sliced all five plates with a test profile. **Plate 4 has a floating-region warning on Body.** Check orientation and support before printing.
+Independent Linux checks reopened 74 STEP files, matched the 66 assembly solids to the individual parts and read all eight print projects with lib3mf. OrcaSlicer retained 14 build plates across the eight projects. The Windows motion tests sampled 121 positions each for the stand and flower.
 
-All 43 Windows jobs passed. The Windows suite exercises the packaged executable and Microsoft Edge in a simulated ChatGPT host. The eight product tests check that failed visual requirements are reported. They do not imply that every design passed visual review. Signed-in ChatGPT Desktop and physical prints remain unverified.
+The 51 Windows jobs test the packaged executable and Microsoft Edge in a simulated ChatGPT host. The eight product tests check that missing requirements stay visible. A signed-in ChatGPT Desktop session and physical prints remain unverified.
+
+Independent checks reopened 74 STEP files, confirmed 66 assembly solids, and verified eight all-plate 3MF projects. OrcaSlicer on Linux retained all 14 plate assignments in the round trip. This checks packaging. Inspect the layers and supports for your printer.
 
 Xel adapts [Open3DBuilds](https://github.com/limin112/Open3DBuilds/tree/1086cc4c4dc6f7a3936d0eb2235c5d1f3f8c191e). Copyright 2026 The Open3DBuilds contributors. See the [Apache 2.0 license](editor/open3d/LICENSE), [NOTICE](editor/open3d/NOTICE), [third-party credits](editor/open3d/THIRD_PARTY_NOTICES.md), [Go license](xel-3d-studio/GO-LICENSE.txt) and [engine details](CHANGELOG.md#integration-strategy). The packaged notices are available under **About**.

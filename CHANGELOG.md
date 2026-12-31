@@ -2,6 +2,73 @@
 
 [Current guide](README.md) · [Earlier Windows runs](#verification) · [Earlier user guide](#start-or-continue-a-design) · [Roadmap](#product-roadmap)
 
+## 0.32.0
+
+### Run 27
+
+[Engine](native/artfit.py) · [Surface construction](native/surfaces.py) · [Windows client](tests/fidelity_check.py) · [New briefs](tests/new_briefs.py) · [Calibration](tests/calibration_check.py)
+
+ChatGPT describes features and proposes dimensions in the current conversation. Xel builds, renders, measures and packages them locally. OpenCV and scikit-image join the pinned Windows environment. The existing SciPy sampler covers this bounded search without another optimization framework. The product names and example controls belong to test clients. The fitting engine takes the same JSON for new designs.
+
+| Item | Implementation and boundary |
+| --- | --- |
+| 1. Decompose artwork | GPT labels regions, parts and defining cues. Local processing separates foreground, openings and internal edges on plain backgrounds. |
+| 2. Calibrate cameras | Solve perspective pose with known focal length and at least six noncoplanar XYZ to pixel correspondences. Reject excessive reprojection error. Orthographic inputs use the supplied direction and roll. |
+| 3. Multiple views | Evaluate two to four fixed projections of the same assembly. The calibration control uses front, side, top and perspective. The product trials use two supplied projections. |
+| 4. Landmarks | Detect corners and contour bends. Test named scan lines separately. Detected points are candidates for review, without automatic semantic labels. |
+| 5. Describe form | Record aspect, mirror agreement, contour turning, dominant repetition and internal edge count. Outline curvature cannot establish surface smoothness in 3D. |
+| 6. Dimensioned brief | Record scale, bounds, mounted geometry, parameter sources and numeric ranges. Exact given and measured dimensions stay fixed. |
+| 7. Curves | Sample cubic Bézier chains and clamped cubic B-splines before building a periodic section loft. |
+| 8. Continuity | Check tangent and second derivative agreement for Bézier C2 joins and request smooth OCCT interpolation. Imported face joins still require inspection. |
+| 9. Control cage | Apply tensor product cubic offsets in the moving section frame. |
+| 10. Variable shells | Inner and outer lofts share a spine and cage. Reject pinches and invalid hollow solids. Nominal radial thickness can differ from normal thickness. |
+| 11. Surface detail | Apply positive relief or negative engraving with a signed profile. |
+| 12. Curved patterns | Adjust repetition, phase, width and turns along the loft. Check available samples. |
+| 13. Interfaces | Existing fit envelopes, protected cuts, solid and empty gauges, clearance and motion checks apply to rebuilt parts. |
+| 14. Components | A depth buffer identifies the frontmost part. Measure named part coverage of the reference foreground in marked rectangles. |
+| 15. Internal detail | Compare interior edges using distances in both directions. Report image structure separately. |
+| 16. Negative space | Compare enclosed openings and their overlap. Exterior notches also affect silhouette and scan lines. |
+| 17. Joint search | Vary two to twelve bounded controls together, including linked controls on multiple forms. |
+| 18. Refinement | The starting proposal and a deterministic Latin hypercube give 12 to 24 samples. Try two local changes around each of the best three. |
+| 19. Critique | ChatGPT can supply a reason and a corrected control vector in the next study. The four-view control tests this handoff. No local process calls an AI service. |
+| 20. Assembly | Fit the three strongest valid exterior proposals separately. Recompute the same image measures after construction, reject engineering failures and record the selected dimensions in Fitted.json. |
+| 21. Overlay | Choose the view and blend reference and fitted geometry with a slider. |
+| 22. Difference map | Orange shows missing area, blue shows excess and purple marks unmatched interior edges. Lighting can create edge differences. |
+| 23. Independent review | A revision-bound critique requires all cues, applicable checks and at least 90/100. No automatic artistic approval. |
+| 24. Generalization | After the engine commit, three new client briefs exercised a cartridge housing, folding pivot and linked radial followers. Each used ordinary study and assembly operations. These are engineering sketches with explicit constraints, not evidence that Xel invents every mechanism from text. |
+
+The score allocates 15 points each to silhouette, proportions, continuity and identity, 10 each to internal detail, negative space and artistic judgment, and 5 each to material and cross-view coherence. Measured values cap silhouette, proportions, detail, negative space and coherence. Mean color and projected curvature are diagnostics. GPT remains responsible for material and continuity judgment. The search rank orders candidates and has no authority to approve artwork. Historical studies without a design block retain the older evaluation rules.
+
+The three new briefs use simplified drawings. They do not prove detailed visual similarity. A supplied cutting insert, a physical folding lock, drive retention, wear, load capacity and physical printing are outside the demonstrated tests.
+
+
+### Earlier eight Windows trials
+
+Open a product for its Windows workspace, the first percentage for the comparison sheet, or the choice for the alternatives. Each view shows **measured overlap / required overlap**. A local region can fail even when the overall percentage passes.
+
+| Product (parts) | Primary view | Second view | Choice | Before critique |
+| --- | --- | --- | --- | --- |
+| [Ember lamp (2)](docs/screenshots/Direction-Lamp-view.png) | [87.5% / 90%](docs/screenshots/Direction-Lamp-visual.png) | 55.8% / 55% | [1 of 3](docs/screenshots/Direction-Lamp-choices.png) | Rebuild |
+| [Coast 130 (24)](docs/screenshots/Direction-Coast-view.png) | [75.5% / 88%](docs/screenshots/Direction-Coast-visual.png) | 60.2% / 55% | [2 of 3](docs/screenshots/Direction-Coast-choices.png) | Rebuild |
+| [Prism iris jar (13)](docs/screenshots/Direction-Iris-view.png) | [90.0% / 92%](docs/screenshots/Direction-Iris-visual.png) | 90.7% / 55% | [1 of 3](docs/screenshots/Direction-Iris-choices.png) | Rebuild |
+| [Ratchet driver (6)](docs/screenshots/Direction-Driver-view.png) | [86.0% / 88%](docs/screenshots/Direction-Driver-visual.png) | 89.2% / 55% | [3 of 3](docs/screenshots/Direction-Driver-choices.png) | Rebuild |
+| [Open clock (9)](docs/screenshots/Direction-Clock-view.png) | [51.3% / 85%](docs/screenshots/Direction-Clock-visual.png) | 30.4% / 55% | [1 of 3](docs/screenshots/Direction-Clock-choices.png) | Rebuild |
+| [Self-centering vise (9)](docs/screenshots/Direction-Vise-view.png) | [88.2% / 70%](docs/screenshots/Direction-Vise-visual.png) | 98.8% / 80% | [1 of 3](docs/screenshots/Direction-Vise-choices.png) | Review |
+| [Planetary winch (14)](docs/screenshots/Direction-Winch-view.png) | [63.2% / 60%](docs/screenshots/Direction-Winch-visual.png) | 99.4% / 85% | [1 of 3](docs/screenshots/Direction-Winch-choices.png) | Review |
+| [Cable guide (1)](docs/screenshots/Direction-Guide-view.png) | [91.8% / 85%](docs/screenshots/Direction-Guide-visual.png) | 92.4% / 80% | [1 of 3](docs/screenshots/Direction-Guide-choices.png) | Review |
+
+**Five designs need another revision.** All five original artworks missed their primary targets. The fluted driver passed the exterior study, then fell short once its mechanism was fitted. The iris jar illustrates the limitation of outline matching. The shell follows the reference closely but the cover hides the iris. The vise, winch and cable guide cleared simpler diagram checks and entered review. None received automatic visual approval.
+
+![The iris comparison shows the raised lid and hidden blades despite a close outline](docs/screenshots/Direction-Iris-visual.png)
+
+**Separate lamp experiment.** I used the same reference files and adjusted the scale and tilt of the projected sections. Xel selected one of six variants. The main view rose from 87.5% to 94.3% and all three landmarks passed. The second view fell from 55.8% to 52.9%. It is a coarse polygon sketch, so a better second drawing would help resolve the disagreement. The [actual render](docs/screenshots/Lamp-render.png) still lacks the fine leaf veins. Xel kept **Rebuild**. This additional experiment used the Linux development harness.
+
+![Two views of the rebuilt lamp with three measured scan lines](docs/screenshots/Lamp-landmarks.png)
+
+The seven returning trials use existing functional briefs. The new cable guide tests a curved passage with variable wall thickness. Product dimensions and alternatives live in [test inputs](tests/direction_check.py). The [comparison engine](native/direction.py) and [surface tools](native/surfaces.py) receive the geometry and criteria without choosing a product by name. ChatGPT proposes constructions and critiques the result. Xel builds, ranks, fits and checks them locally.
+
+[All twenty capabilities, scoring method and critique of each design](CHANGELOG.md#run-26) · [Earlier exterior studies](CHANGELOG.md#run-25)
+
 ## 0.31.0
 
 - **Startup.** Opening the workspace starts a shared background check. Headless callers use `cad_setup` until ready. Use `poll: true` to read status without waiting and `retry: true` to request a new check after completion. Windows serializes installations. Repair stages replacement files before swapping directories. A disposable Windows test removes a CAD module and verifies its contents after restart.
