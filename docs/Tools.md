@@ -6,11 +6,9 @@
 
 The [Run 32 guide](Run32.md) covers local browser launchers, Linux engine setup, storage and private ChatGPT connections. Use [the browser workflow](https://github.com/ManethonSega/Xel-3D-Studio/actions/workflows/run32.yml) for Windows and Linux packages.
 
-## Windows package
+## Desktop package
 
-The original private plugin targets **ChatGPT Desktop on Windows x64**. The private plugin is distributed separately. This repository provides source and a Windows test build. A package alone cannot grant account access.
-
-Version **0.37.0** keeps the chameleon and adds browser support. For the latest package, open [Windows plugin and project recovery](https://github.com/ManethonSega/Xel-3D-Studio/actions/workflows/run0.yml) and select a successful main build with the **Xel-3D-Studio-0.37.0** artifact. You can also [build from source](#build-from-source).
+[Run 33](Run33.md) uses one plugin archive for Windows x64 and Linux x86-64. Sign in to GitHub, open a successful [desktop and browser build](https://github.com/ManethonSega/Xel-3D-Studio/actions/workflows/run32.yml), and download either platform artifact. Both include `xel-3d-studio.zip` beside the standalone package. Private plugin access requires the correct ChatGPT account.
 
 ### Previous Windows build
 
@@ -34,7 +32,7 @@ python tests/workflow.py
 python packaging/package.py
 ```
 
-The first command bundles the editor, mesh readers, notices and native executable. The second packages and exercises the server over standard input and output. Find the resulting plugin archive at `build/xel-3d-studio.zip`. Keep its files together. The [server configuration](../xel-3d-studio/mcp.json) expects `xel.exe` in the plugin root.
+The first command bundles the editor, mesh readers, notices and both native executables. The second packages and exercises the server over standard input and output. Find the resulting plugin archive at `build/xel-3d-studio.zip`. Keep its files together. The [server configuration](../xel-3d-studio/mcp.json) uses `./xel` for the local stdio server. Keep both `xel.exe` and the executable Linux file `xel` in the plugin root.
 
 For further checks use the dependencies and commands in [the Windows workflow](../.github/workflows/run0.yml). [Discovery](../tests/loader.py) uses a temporary local marketplace. [Editor tests](../tests/view.py) exercise a simulated host in Edge. The third command creates the standalone archive for the build host, either `build/Xel-Windows-x64.zip` or `build/Xel-Linux-x64.tar.gz`. Linux packages name the native binary `xel` and use a matching stdio manifest.
 
@@ -62,13 +60,13 @@ The [server registry](../native/main.go) defines 19 MCP tools. Only `open_studio
 | `workspace_event` | App only. Connect, receive, acknowledge, request preview frames and close the workspace connection. |
 | `design_asset` | App only. Transfer model, reference and plan data between the local server and panel. |
 | `plate_file` | App only. Return the full, left or right calibration STEP. |
-| `export_file` | Windows Desktop app only. Browser hosts use the download control. Begin, transfer chunks, save, query status, open the destination folder or abandon a file transfer. |
+| `export_file` | Windows and Linux desktop apps. Browser hosts use the download control. Begin, transfer chunks, save, query status, open the destination folder or abandon a file transfer. |
 
 [Design schema](../native/design.go) · [CAD](../native/cad.go) · [Assembly](../native/assembly.go) · [Load cases](../native/structure.go) · [Improvements](../native/improve.go) · [Geometry edits](Run31.md)
 
 ## Local commands
 
-Run these from a writable test directory with the packaged executable available. Use a fresh destination for each reconstruction after engine setup. Only run scripts you trust.
+Run these from a writable test directory with the packaged executable available. In PowerShell, use `.\xel.exe` for the local program. On Linux, replace `xel.exe` with `./xel`. Use a fresh destination for each reconstruction after engine setup. Only run scripts you trust.
 
 | Command | Result |
 | --- | --- |

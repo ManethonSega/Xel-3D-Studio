@@ -2,7 +2,7 @@
 
 [Home](../README.md) · [Packages and test runs](https://github.com/ManethonSega/Xel-3D-Studio/actions/workflows/run32.yml) · [Illustrated guide](Guide.md) · [19 tools](Tools.md#tool-map)
 
-The native host runs the design engine and owns the files. A web browser can show the full editor on Windows x64 or Linux x86-64. The original Windows Desktop plugin continues to use standard input and output.
+The native host runs the design engine and owns the files. A web browser can show the full editor on Windows x64 or Linux x86-64. For [Run 33 desktop integration](Run33.md) on either platform, open a local ChatGPT Desktop thread. Skip the tunnel instructions.
 
 ![Linux browser showing a saved parametric bracket after reopening its STEP geometry.](screenshots/Run32-Linux.png)
 
@@ -10,7 +10,7 @@ The native host runs the design engine and owns the files. A web browser can sho
 
 ## Download
 
-Sign in to GitHub. Open [the verified 0.37.0 run](https://github.com/ManethonSega/Xel-3D-Studio/actions/runs/53015646842) or a newer successful [browser workflow](https://github.com/ManethonSega/Xel-3D-Studio/actions/workflows/run32.yml) and scroll to **Artifacts**. Extract the outer Actions ZIP, then extract the archive inside it. Keep all files together. These are unsigned builds from source. Check the source revision before running them.
+Sign in to GitHub. Open the latest successful [desktop and browser workflow](https://github.com/ManethonSega/Xel-3D-Studio/actions/workflows/run32.yml) and scroll to **Artifacts**. Extract the outer Actions ZIP, then extract the archive inside it. Keep all files together. These are unsigned builds from source. Check the source revision before running them.
 
 | Host | Artifact | Inside |
 | --- | --- | --- |
@@ -37,13 +37,12 @@ sudo apt-get update
 sudo apt-get install python3.12 python3.12-venv dpkg xdg-utils libglu1-mesa libgtk-3-0t64 libgl1 libxrender1 libxkbcommon0 libwebkit2gtk-4.1-0
 tar xzf Xel-Linux-x64.tar.gz
 cd Xel
-python3.12 install.py
 ./xel web
 ```
 
-Run the installer as your own user. Allow several GB of disk space. It creates a private Python environment, installs CAD, analysis and recognition libraries, verifies the downloaded native archives and extracts Blender, ParCAD, PrusaSlicer and SurfaceCraft. Only SurfaceCraft runs with the bundled private loader. System libraries remain unchanged. The installer uses PyPI for wheels and upstream releases for external tools. Python dependencies include transitive packages resolved at install time.
+Run 33 starts the installer automatically when the workspace opens. For older Run 32 packages, run `python3.12 install.py` as your own user before the first launch. Allow several GB of disk space. It creates a private Python environment, installs CAD, analysis and recognition libraries, verifies the downloaded native archives and extracts Blender, ParCAD, PrusaSlicer and SurfaceCraft. Only SurfaceCraft runs with the bundled private loader. System libraries remain unchanged. The installer uses PyPI for wheels and upstream releases for external tools. Python dependencies include transitive packages resolved at install time.
 
-Start subsequent sessions with `./xel web`. Check **About** for six ready groups. To repair missing engines, close Xel, rerun `python3.12 install.py`, reopen Xel and check again. A repair downloads packages. The installer uses `~/.local/share/xel-3d-studio/engines-32`. To relocate it, set an absolute `XEL_ENGINE_DIR` before both installation and launch. Administrators can override individual paths with `XEL_PYTHON`, `XEL_PARCAD`, `XEL_SLICER`, `XEL_BLENDER`, `XEL_RECOGNITION` (library directory) and `XEL_SURFACE`.
+Start subsequent sessions with `./xel web`. Check **About** for six ready groups. Use **Retry repair** on Run 33. To run the installer manually, close Xel, rerun `python3.12 install.py`, reopen Xel and check again. A repair downloads packages. The installer uses `~/.local/share/xel-3d-studio/engines-32`. To relocate it, set an absolute `XEL_ENGINE_DIR` before both installation and launch. Administrators can override individual paths with `XEL_PYTHON`, `XEL_PARCAD`, `XEL_SLICER`, `XEL_BLENDER`, `XEL_RECOGNITION` (library directory) and `XEL_SURFACE`.
 
 ## Start without ChatGPT
 
@@ -64,7 +63,7 @@ This route requires a compatible ChatGPT account with permission to add a custom
 5. In [ChatGPT Plugins](https://chatgpt.com/plugins), choose **Add custom MCP server**. Name it **Xel 3D Studio Web**, choose **Tunnel**, and select the same private tunnel. The launcher authenticates the local hop. Use the no-OAuth option only on your private tunnel if workspace policy permits. If you need per-user OAuth, do not share this listener. Follow [OpenAI's connection guide](https://developers.openai.com/plugins/deploy/connect-chatgpt).
 6. In a new browser chat select the connection and ask **Open Xel 3D Studio, check the engines and create a calibration plate with a 12 mm hole.** Confirm the workspace opens, adjust the hole and download the result. A successful local diagnostic alone cannot confirm account access or widget rendering. After an update refresh the tool list in ChatGPT.
 
-A ChatGPT call can send prompts, selected geometry, previews, tool results and project information through the connection. For entirely local work after installation use standalone. ChatGPT downloads depend on host permissions. If unavailable, open the saved project with **Projects** in standalone on the same host. The Windows Desktop app keeps its verified **Save As** dialog. Browser downloads use the browser's destination and do not attest to a filesystem path.
+A ChatGPT call can send prompts, selected geometry, previews, tool results and project information through the connection. For entirely local work after installation use standalone. ChatGPT downloads depend on host permissions. If unavailable, open the saved project with **Projects** in standalone on the same host. In Run 33, ChatGPT Desktop offers **Save As** on Windows and Linux. Browser downloads use the browser's destination and do not attest to a filesystem path.
 
 ## Storage and recovery
 

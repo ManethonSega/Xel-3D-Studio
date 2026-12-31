@@ -2,6 +2,10 @@
 
 [Studio overview](README.md) · [Current guide](docs/Guide.md) · [Design trials](docs/Trials.md) · [Earlier Windows runs](#verification) · [Earlier user guide](#start-or-continue-a-design) · [Roadmap](#product-roadmap)
 
+## 0.38.0
+
+[Run 33](docs/Run33.md) packages native Windows and Linux x64 servers for the same local ChatGPT Desktop plugin. It adds Linux automatic setup, targeted repair, a native Save As dialog and folder opening. All 19 tool registrations, local projects, standalone browsers and the optional Run 32 web connection remain available.
+
 ## 0.37.0
 
 [Run 32](docs/Run32.md) adds standalone browser hosts for Windows and Linux, a Linux engine installer, private Streamable HTTP MCP and a launcher for OpenAI Secure MCP Tunnel. The 19 existing tool registrations and Windows stdio plugin remain. Browser exports use host downloads. The geometry readers now use fixed JavaScript bindings for browsers that restrict runtime code generation.
