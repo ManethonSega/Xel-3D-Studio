@@ -23,21 +23,19 @@ def native_dialog(server, target):
     wid=x("search","--sync","--onlyvisible","--name","^Xel 3D Studio - Save As$").splitlines()[0]
     x("windowfocus","--sync",wid)
     time.sleep(.4)
-    if target:
-        x("key","ctrl+a","ctrl+k")
-        x("type","--delay","3",str(target))
-        x("key","Return")
-    else:
-        x("key","Escape")
+    # The temporary home is the picker's starting folder. Accept the actual
+    # suggested name without depending on keyboard layout or editor bindings.
+    x("key","Return" if target else "Escape")
 
 def dialogs():
     with tempfile.TemporaryDirectory(prefix="Xel dialog ") as directory:
-        root=Path(directory)
+        root=Path(directory).resolve()
         os.environ["LOCALAPPDATA"]=directory
         system_path=os.environ["PATH"]
         if os.name!="nt":
             # Use a real Tk picker on a disposable X display, even on GTK desktops.
             (root/"python3").symlink_to(sys.executable)
+            os.environ["HOME"]=directory
             os.environ["PATH"]=directory
         try:
             server=Server()
@@ -66,7 +64,9 @@ def dialogs():
                     time.sleep(.1)
                 assert reply["state"]==("saved" if path else "cancelled"),reply
                 if path:
-                    assert Path(reply["path"])==path and path.read_bytes()==data
+                    actual=Path(reply["path"])
+                    assert actual.name==path.name and actual.samefile(path),(actual,path)
+                    assert path.read_bytes()==data
             print("PASS native picker cancellation, save and exact STEP readback")
         finally:
             server.close()

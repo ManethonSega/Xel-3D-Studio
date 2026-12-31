@@ -33,6 +33,17 @@ PACKAGES = [
 def run(*args, **kw):
     subprocess.run(args, check=True, **kw)
 
+def fix_slicer_launcher(folder):
+    # The pinned 2.8.1 shell wrapper splits its own path on spaces via xargs.
+    # Patch only the extracted launcher, after checking the AppImage hash.
+    launcher = folder/"usr/bin/prusa-slicer"
+    old = b'DIR=$(readlink -f "$0" | xargs dirname)'
+    new = b'DIR=$(dirname -- "$(readlink -f -- "$0")")'
+    script = launcher.read_bytes()
+    if old in script:
+        launcher.write_bytes(script.replace(old, new, 1))
+
+
 def unpack(name, url, expected):
     print("Installing", name, flush=True)
     with tempfile.TemporaryDirectory(dir=ROOT) as folder:
@@ -50,6 +61,7 @@ def unpack(name, url, expected):
         if name == "squashfs-root":
             archive.chmod(0o700)
             run(archive, "--appimage-extract", cwd=stage, stdout=subprocess.DEVNULL)
+            fix_slicer_launcher(stage/name)
         elif name == "runtime":
             # The upstream SurfaceCraft CLI needs glibc >= 2.43. Only its wrapper uses this loader.
             run("dpkg-deb", "-x", archive, stage/name)
@@ -163,7 +175,8 @@ def install():
         ensure("py", CAD+[str(interpreter)], lambda: python_packages("py", interpreter))
         ensure("recognition", RECOGNITION, lambda: python_packages("recognition", interpreter))
         for package in PACKAGES:
-            ensure(package[0], package[2], lambda: unpack(*package))
+            pin = package[2] + ("-quoted" if package[0] == "squashfs-root" else "")
+            ensure(package[0], pin, lambda: unpack(*package))
         wrapper = Path(__file__).with_name("surface").read_bytes()
         dest = ROOT/"surface"
         if not dest.is_file() or not os.access(dest,os.X_OK) or dest.read_bytes()!=wrapper:
