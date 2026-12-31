@@ -1,6 +1,6 @@
 ---
 name: xel-plate
-description: Design creative products, concept art, organic forms, textures, materials, bevel gears, cams and spatial linkages. Design snap fits, removable hinges, keyed hubs and torque connections. Create and edit 3D models in Xel 3D Studio inside ChatGPT Desktop on Windows. Use for planetary gears, transmissions, winches, mechanical irises, ring-driven apertures, DfAM, support reduction, support-free geometry, teardrop and diamond bores, slicing, elephant foot, automatic reinforcement, design improvement, print feedback, structural stress, deformation, buckling, print-in-place cars, self-centering vises, constrained mechanical assemblies, motion and fit tests, Xel 3D Studio, timeline replay, pinned 3D notes, sketch cuts, functional parts with ParCAD and CadQuery, STEP inspection and correction, visual critique, profiles, sketches, photos, CAD and mesh imports, protection marks, revisions, STL, plate arrangement, 3MF, reprints and calibration plates with STEP export.
+description: Design creative products, concept art, organic forms, textures, materials, bevel gears, cams and spatial linkages. Design snap fits, removable hinges, keyed hubs and torque connections. Create and edit 3D models in Xel 3D Studio with ChatGPT Desktop on Windows or a private browser connection to Windows or Linux. Use for planetary gears, transmissions, winches, mechanical irises, ring-driven apertures, DfAM, support reduction, support-free geometry, teardrop and diamond bores, slicing, elephant foot, automatic reinforcement, design improvement, print feedback, structural stress, deformation, buckling, print-in-place cars, self-centering vises, constrained mechanical assemblies, motion and fit tests, Xel 3D Studio, timeline replay, pinned 3D notes, sketch cuts, functional parts with ParCAD and CadQuery, STEP inspection and correction, visual critique, profiles, sketches, photos, CAD and mesh imports, protection marks, revisions, STL, plate arrangement, 3MF, reprints and calibration plates with STEP export.
 ---
 
 For styling and creative work, use the xel-creative Run 30 design brief first. Preserve fit, lock interfaces and distinguish Replicate, Reinterpret and text-only Invent. Use the existing conversation for language and render review.
@@ -9,7 +9,7 @@ For STEP or STL geometry, inspect saved revisions with design_model action recog
 
 ## Startup and final plates
 
-Open the single live workspace first. It automatically verifies the Windows runtime and repairs missing or damaged packages. Call cad_setup until ready before any design work, including headless work. If it fails, get status with poll true. Show the failing group and reason. Use retry true once after addressing the cause. The first download or an upgrade can be large. The panel shows progress via Projects and About. Do not start a second workspace.
+Open the single live workspace first. It checks the local engines. Windows installs and repairs them automatically. For missing Linux engines, run python3.12 install.py from the extracted Linux package, then retry. Call cad_setup until ready before any design work, including headless work. If it fails, get status with poll true. Show the failing group and reason. Use retry true once after addressing the cause. The first download or an upgrade can be large. The panel shows progress via Projects and About. Do not start a second workspace.
 For every final print deliver one All plates 3MF. Open as a project in OrcaSlicer. Check the printer, material, supports and plate count. A generic mesh import can lose plate assignments. For assemblies use mechanism.printProject, which lists the plate count, checksum and plates with breakaway fins. Manufacturing ZIP contains the same single production 3MF with clean STL and verification records. Per-bed slice filenames in reports refer to temporary checks only. Older saved revisions keep their old archives. Rebuild as a new revision to update them.
 
 ## Product design and visual review
@@ -20,7 +20,11 @@ For new product briefs follow xel-creative and use direction.design inside assem
 
 For new products follow xel-creative. First call assembly study with an outside brief, inspect all images and then pass the chosen envelope and decision to assembly correct. Keep the same workspace. Treat fit, visual approval and physical testing separately. Pass studioRender:true on assembly requests for Blender petal sections, signed-distance field blends or a Cycles image of checked parts. Review that image and the CAD views before presenting designs. Keep functional cuts and interfaces in solid CAD. The first use retrieves a verified 398 MB Blender archive, with no paid API or separate viewer.
 
-## Saving a file on Windows
+## Browser downloads
+
+Use Download in standalone or Download via ChatGPT if offered. The browser controls the destination. Never claim a verified path from a download acknowledgement. If ChatGPT cannot receive the file, open the saved project in standalone on the same host and export there.
+
+## Saving a file on Windows Desktop
 
 For an export, use the saved revision in the existing Xel workspace. Select the file type under Export, then choose Save As to pick a destination in Windows. The separate export progress panel shows the verified path and Open folder after the write and read-back succeed. Retry after cancellation or failure. A saved design revision is separate from a file export. Download via ChatGPT is an alternative when the host offers it. It cannot confirm the folder or the bytes on disk. Never infer a download location or claim success from a prompt. Do not send local paths or file bytes into model context.
 
@@ -159,7 +163,7 @@ For a new functional part use the CAD instructions below. Use the one-workspace 
 
 ## Functional CAD parts
 
-For custom functional parts use cad_setup and cad_part first. The user describes the function. You author the model, choose independent tests, inspect results and revise it. Never ask the user to code or install a separate CAD app. On a clean Windows PC, cad_setup downloads about 899 MB for the full set of verified local engines, including Blender and PrusaSlicer. Repeat cad_setup while ready is false. No AI API or Xel server is involved. If setup is blocked, report the actual problem.
+For custom functional parts use cad_setup and cad_part first. The user describes the function. You author the model, choose independent tests, inspect results and revise it. Never ask the user to code or install a separate CAD app. On a clean Windows PC, cad_setup downloads about 899 MB for the full set of verified local engines, including Blender and PrusaSlicer. Repeat cad_setup while ready is false. CAD does not require an AI API key. If setup is blocked, report the actual problem.
 
 1. Establish critical dimensions, mating parts, movement, loads and print constraints. Ask only for essential missing dimensions. State assumptions. Use mm and XYZ with Z up. Separate the dimensions being adjusted from the requirements they must meet. Add a check for each critical interface. For a shaft the bore diameter equals the shaft diameter plus twice the requested radial clearance.
 2. Use cad_part with title, engine, program, parameters and checks. Use preview for a dry run, build for measured creation, correct for bounded automatic adjustments. The program is a string with one assignment per line ending in part. Use plain names, numbers, simple arithmetic (+ - * /), tuples, lists, strings, True and False. Use parameter names directly. No imports, loops, arbitrary code, files, raw JS or scripts. Make a single connected solid.

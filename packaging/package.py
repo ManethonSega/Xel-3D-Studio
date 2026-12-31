@@ -17,6 +17,7 @@ def bundle():
         folder = Path(d)/"Xel"
         with zipfile.ZipFile(package()) as z:
             z.extractall(folder)
+        shutil.copyfile(HERE/"connect.py",folder/"connect.py")
         if os.name == "nt":
             (folder/"Start Xel.cmd").write_bytes(b'@echo off\r\n"%~dp0xel.exe" web\r\nif errorlevel 1 pause\r\n')
             return Path(shutil.make_archive(str(OUT/"Xel-Windows-x64"),"zip",d,"Xel"))

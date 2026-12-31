@@ -83,6 +83,15 @@ def web(url):
             ui.locator("#plateMode").wait_for()
             assert "#" not in page.url
             page.reload()
+            if os.getenv("XEL_VERIFY_ENGINES"):
+                # The correction tests left real STEP revisions in this profile.
+                ui.locator("#cadSummary").wait_for()
+                assert "checks passed" in ui.locator("#cadSummary").inner_text()
+                assert "1 body" in ui.locator("#modelTag").inner_text()
+                page.screenshot(path=OUT/("Browser-Windows-CAD.png" if WIN else "Browser-Linux-CAD.png"))
+                print("PASS reopened saved STEP after reload under browser CSP")
+            else:
+                ui.get_by_text("No saved designs yet",exact=False).wait_for()
             ui.locator("#plateMode").click()
             ui.get_by_text("STEP ready",exact=False).first.wait_for()
             ui.locator("#dia").fill("12")
@@ -109,13 +118,16 @@ def web(url):
 
 with tempfile.TemporaryDirectory(prefix="Xel browser ") as d:
     ENV["LOCALAPPDATA"]=d
-    with tempfile.TemporaryDirectory() as work:
-        for mode,check in [("mcp-http",mcp),("web",web)]:
-            p=subprocess.Popen([EXE,mode,"--no-open"],cwd=work,env=ENV,stdout=subprocess.PIPE,text=True)
-            try:
-                link=p.stdout.readline().strip()
-                assert link.startswith("http://127.0.0.1:")
-                check(link)
-            finally:
+    for mode,check in [("mcp-http",mcp),("web",web)]:
+        p=subprocess.Popen([EXE,mode,"--no-open"],cwd=ROOT,env=ENV,stdout=subprocess.PIPE,text=True)
+        try:
+            link=p.stdout.readline().strip()
+            assert link.startswith("http://127.0.0.1:")
+            check(link)
+        finally:
+            # An engine probe can still hold the Windows profile when the tab closes.
+            if WIN and p.poll() is None:
+                subprocess.run(["taskkill","/PID",str(p.pid),"/T","/F"],check=True)
+            else:
                 p.terminate()
-                p.wait(timeout=20)
+            p.wait(timeout=20)

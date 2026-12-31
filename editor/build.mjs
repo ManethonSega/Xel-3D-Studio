@@ -1,8 +1,9 @@
+import { staticBindings } from './bindings.mjs';
 import { build } from 'esbuild';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { gzipSync } from 'node:zlib';
 const dir = 'node_modules/occt-import-js/dist/';
-const script = readFileSync(dir + 'occt-import-js.js', 'utf8').replaceAll('\r\n', '\n');
+const script = staticBindings(readFileSync(dir + 'occt-import-js.js', 'utf8').replaceAll('\r\n', '\n'));
 writeFileSync('../build/occt.wasm.gz', gzipSync(readFileSync(dir + 'occt-import-js.wasm'), { level: 9 }));
 writeFileSync(
   '../build/sections.wasm.gz',
@@ -40,6 +41,14 @@ for (const file of [
 writeFileSync('../build/EDITOR-LICENSES.txt', notices.join('\n\n').replaceAll('\r\n', '\n'));
 await build({
   loader: { '.svg': 'text', '.txt': 'text', '.html': 'text', '.css': 'text' },
+  plugins: [{
+    name: 'browser-wasm-bindings',
+    setup(builder) {
+      builder.onLoad({filter: /[\\/]manifold\.js$/}, ({path}) => ({
+        contents: staticBindings(readFileSync(path, 'utf8'), true), loader: 'js',
+      }));
+    },
+  }],
   entryPoints: ['index.js'],
   bundle: true,
   external: ['module'],

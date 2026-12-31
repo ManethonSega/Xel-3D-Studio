@@ -1,7 +1,7 @@
 name: Run 32 browser and private MCP
 on:
   push:
-    paths: ["native/**", "editor/**", "xel-3d-studio/**", "packaging/**", "tests/browser32.py", ".github/workflows/run32.yml"]
+    paths: ["native/**", "editor/**", "xel-3d-studio/**", "packaging/**", "tests/browser32.py", "tests/mcp32.py", ".github/workflows/run32.yml"]
   workflow_dispatch:
 permissions:
   contents: read
@@ -28,11 +28,12 @@ jobs:
       - run: python native/build.py
       - run: python tests/workflow.py
       - run: python packaging/package.py
-      - run: python -m pip install playwright
+      - run: python -m pip install playwright mcp==1.29.0
       - if: runner.os == 'Windows'
         run: Expand-Archive -Path build/Xel-Windows-x64.zip -DestinationPath build/dist
       - if: runner.os == 'Linux'
         run: mkdir build/dist && tar xzf build/Xel-Linux-x64.tar.gz -C build/dist
+      - run: python tests/mcp32.py
       - name: Local browser, STEP round trip and private MCP
         run: python -u tests/browser32.py
       - if: runner.os == 'Linux'
