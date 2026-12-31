@@ -1,7 +1,7 @@
 name: Xel prediction regression tests
 on:
   push:
-    paths: ["tests/blind29.py", ".github/workflows/unseen.yml"]
+    paths: ["native/**", "tests/blind29.py", ".github/workflows/unseen.yml"]
   workflow_dispatch:
 permissions:
   contents: read

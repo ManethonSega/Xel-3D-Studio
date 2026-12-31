@@ -1,7 +1,7 @@
 name: Windows plugin and project recovery
 on:
   push:
-    paths-ignore: ["tests/guard30.py", "tests/sections30.py", ".github/workflows/guards.yml", "docs/Run30*", ".github/workflows/intent.yml", "tests/fresh30.py", "tests/intent_check.py", "README.md", "CHANGELOG.md", "docs/screenshots/**", "tests/blind29.py", ".github/workflows/unseen.yml"]
+    paths-ignore: ["docs/Run31*", "tests/new31*", ".github/workflows/transfer31.yml", "tests/guard30.py", "tests/sections30.py", ".github/workflows/guards.yml", "docs/Run30*", ".github/workflows/intent.yml", "tests/fresh30.py", "tests/intent_check.py", "README.md", "CHANGELOG.md", "docs/screenshots/**", "tests/blind29.py", ".github/workflows/unseen.yml"]
   workflow_dispatch:
 permissions:
   contents: read
@@ -87,7 +87,7 @@ jobs:
           python tests/geometry.py
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: Xel-3D-Studio-0.35.0
+          name: Xel-3D-Studio-0.36.0
           path: build/xel-3d-studio.zip
 
   print-trials:

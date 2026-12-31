@@ -1265,6 +1265,14 @@ export function studio(document, data, host) {
         </details><p>Selected ${selection.index} of ${selection.cards.length} · ${selection.manual?'By request':brief?'By design brief':'By outline'}</p></div>`)+body;
     }
     if (tab==='design' && brief) body=intentCard()+body;
+    if(tab==='design' && visual?.geometry){
+      const g=visual.geometry,t=g.transaction;
+      body=`<section class="xelReview" id="geometryCard"><div class="reviewBadge">Geometry · ${g.solids} solids</div>
+      <h3>Shape review</h3><p>${esc(t.effect)}</p>
+      <button data-act="inspectShape" style="border:1px solid #b9cdca;border-radius:8px;overflow:hidden;padding:0;width:100%;background:#f4f8f7;color:#124c49"><img style="display:block;width:100%" alt="STEP views and changed sections" src="${host.previews.get(g.image)}">Inspect sections</button>
+      <p>${g.checks.length} checked probes · ${t.locks?.length||0} protected regions</p>
+      <details><summary>Feature changes</summary>${g.features.map(f=>`<p><b>${esc(f.name)}</b> · ${esc(f.part)}<br>${f.edited?(f.deltaMM3>0?'+':'')+f.deltaMM3+' mm³':'No local edit'}</p>`).join('')}</details></section>`+body;
+    }
     if (tab === 'try') {
       const choices = [
         ...(coupled ? [['coupled','Motion']] : []),
@@ -2007,6 +2015,11 @@ export function studio(document, data, host) {
           const value=await host.taste(key==='resetTaste'?'':$('tasteNote').value.trim());
           $('dialog').close();toast(value?'Preferences saved locally':'Local preferences cleared');
         });return;
+      case 'inspectShape': {
+        const g=visual.geometry,t=g.transaction;
+        dialog('Inspect geometry',`<div class="reviewSheet"><p>${esc(t.evidence)}</p><img src="${host.previews.get(g.image)}" alt="Assembled STEP inspection"><p>Orange shows the source exterior. Teal shows the local edit. The dark section includes assembly cuts.</p><p>Unverified · ${esc(t.uncertainty)}</p><details><summary>Local controls and protected volumes</summary><pre style="white-space:pre-wrap">${esc(JSON.stringify(t,null,2))}</pre></details></div>`);
+        return;
+      }
       case 'editIntent':
         dialog('Edit design brief',`<p>${esc(brief.request)}</p><p>Change dimensions here. For a different description or mode, ask ChatGPT to revise the brief.</p>
           <label>Freedom <select id="freedom">${['low','medium','high'].map(f=>`<option ${f===(brief.freedom||'medium')?'selected':''}>${f}</option>`).join('')}</select></label>

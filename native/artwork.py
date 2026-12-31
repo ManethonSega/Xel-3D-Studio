@@ -59,6 +59,9 @@ def thread(op, p):
 
 
 def form(op, p):
+    if op.get("type") == "profile31":
+        import sculpt
+        return sculpt.sketch(op)
     if op.get("type") == "resection":
         import reconstruct
         return reconstruct.build(op)

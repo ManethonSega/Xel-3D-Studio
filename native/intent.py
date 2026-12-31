@@ -177,6 +177,8 @@ def score(plan, values, views):
         if "phrase" in c
     ]
     fit = artfit.rank(views) if views else 0
+    if plan.get("sculpt") and views:
+        return round(fit,7)  # user goals are separate eligibility tests
     return round(0.9 * (1 - float(np.mean(errors))) + 0.1 * fit if errors else fit, 7)
 
 
@@ -320,7 +322,7 @@ def search(plan, make, origin):
             reverse=True,
         ):
             m = masks[c["index"]]
-            if any(r["methodId"] == c["methodId"] for r in result):
+            if not plan.get("sculpt") and any(r["methodId"] == c["methodId"] for r in result):
                 continue
             if any(
                 np.sum(m ^ masks[r["index"]]) < 0.015 * np.sum(m | masks[r["index"]])
@@ -343,7 +345,7 @@ def search(plan, make, origin):
             )
         )
         trial(x, max(0, i - 1) % len(choices), "brief" if i == 0 else "explore")
-    for lead in leaders():
+    for lead in ([] if plan.get("sculpt") else leaders()):
         for fraction in (0.65, 1.0):
             x = np.array(lead["values"])
             trial(

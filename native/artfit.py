@@ -263,11 +263,11 @@ def search(plan, make):
     reconstruct.validate(plan)
     spec = plan["direction"]
     d = spec["design"]
-    n = d.get("count", 12)
+    n = 8 if plan.get("sculpt") else d.get("count", 12)
     variables = d["variables"]
     require(
         type(n) == int
-        and 12 <= n <= 24
+        and (8 if plan.get("sculpt") else 12) <= n <= 24
         and 2 <= len(variables) <= 12
         and len(spec["views"]) >= 2
         and len(d["scale"].strip()) >= 5,
@@ -340,7 +340,7 @@ def search(plan, make):
     for x in low + samples * (high - low):
         trial(x, "explore")
     rng = np.random.default_rng(42)
-    for winner in leaders():
+    for winner in ([] if plan.get("sculpt") else leaders()):
         delta = (
             (high - low)
             * rng.uniform(0.035, 0.12, len(low))
@@ -432,6 +432,7 @@ def fit_all(plan, spec, auto, build, make, set_active, options):
     def try_fit(j, c, revision=None):
         nonlocal best
         for i, changes in enumerate(options):
+            if plan.get("sculpt") and len(log)>=9: return
             q = copy.deepcopy(spec)
             for k, v in changes.items():
                 require(

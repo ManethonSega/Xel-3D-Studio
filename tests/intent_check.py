@@ -35,6 +35,10 @@ directions = {
 
 
 def configure(plan, name, condition):
+    if condition in ("R","S","G"):
+        import refine31
+        configure(plan,name,"A" if condition=="R" else "C")
+        return refine31.prepare(plan,name,condition)
     spec = plan["direction"]
     d = spec["design"]
     c, o, sign = directions[name]
@@ -122,7 +126,7 @@ def start(s):
         from fresh30 import text_trial
 
         return text_trial(s, name)
-    assert condition in ("A", "B", "C", "D")
+    assert condition in ("A", "B", "C", "D","R","S","G")
     sys.argv.extend(["--fidelity", name])
     return old.start(s)
 
@@ -134,6 +138,9 @@ def record(s, result, name, condition):
     print("FIT RESULT", str(d["fitted"])[:500], flush=True)
     label = f"Run30-{name}-{condition}"
     src = OUT / f"Fidelity-{name}.zip"
+    if condition in ("R","S","G"):
+        import refine31
+        refine31.verify(s,m,name,condition)
     src.rename(OUT / (label + ".zip"))
     (OUT / (label + ".json")).write_text(
         json.dumps(
@@ -165,11 +172,23 @@ def exercise(page, ui, initial, server, saved):
     page.set_viewport_size(dict(width=1480, height=1020))
     loc = lambda selector: ui.locator("#studioHost " + selector)
     expect(loc("h1")).to_have_text(initial["structuredContent"]["title"], timeout=60000)
-    if condition != "A":
+    if condition not in ("A","R"):
         expect(loc("#designBrief")).to_be_visible(timeout=60000)
+    if condition in ("R","S","G"):
+        expect(loc("#geometryCard")).to_be_visible(timeout=60000)
+        loc('[data-act="inspectShape"]').first.click()
+        expect(loc('img[alt="Assembled STEP inspection"]')).to_be_visible()
+        loc(".page").screenshot(path=OUT / f"Run31-{name}-{condition}-review.png")
+        page.keyboard.press("Escape")
     loc(".page").screenshot(path=OUT / f"Run30-{name}-{condition}-workspace.png")
     loc('[data-act="viewConcepts"]').first.click()
     expect(loc('img[alt="Compared designs"]')).to_be_visible()
+    if condition in ("R","S","G"):
+        expect(loc("#geometryCard")).to_be_visible(timeout=60000)
+        loc('[data-act="inspectShape"]').first.click()
+        expect(loc('img[alt="Assembled STEP inspection"]')).to_be_visible()
+        loc(".page").screenshot(path=OUT / f"Run31-{name}-{condition}-review.png")
+        page.keyboard.press("Escape")
     loc(".page").screenshot(path=OUT / f"Run30-{name}-{condition}-choices.png")
     page.keyboard.press("Escape")
     if condition == "T" and name == "Cairn":

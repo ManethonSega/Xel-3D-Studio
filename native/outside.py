@@ -12,6 +12,7 @@ import zipfile
 import cadquery as cq
 import numpy as np
 from PIL import Image, ImageDraw, ImageFont
+import sculpt
 import artwork
 import direction
 import live
@@ -110,6 +111,10 @@ class Study:
             "Use 1 to 18 forms, up to 12 spaces and a minimum from 0.25 to 1",
         )
         require(ref == plan.get("reference"), "Exterior reference changed")
+        self.features=[]
+        self.before={}
+        self.checks=[]
+        task=plan.get("sculpt")
         self.tools = {}
         self.used = set()
         self.mesh = {}
@@ -124,11 +129,16 @@ class Study:
                 set(op).isdisjoint({"part", "op", "shift", "repeat", "useOutside"}),
                 "One independent tool per form",
             )
-            tag = json.dumps(op, sort_keys=True)
+            ops=[e for e in task["edits"] if e["name"]==name] if task else []
+            tag = json.dumps([op,ops], sort_keys=True)
             if cache is not None and tag in cache:
                 solid, triangles = cache[tag]
             else:
-                solid = artwork.form(op, op.get("dimensions", {}))
+                if ops:
+                    solid,prior=sculpt.edit(item,ops,task.get("locks",[]),cache is None)
+                    if prior is not None:self.before[name]=mesh_of(prior.copy())
+                else:
+                    solid = artwork.form(op, op.get("dimensions", {}))
                 triangles = mesh_of(solid.copy())
                 if (
                     cache is not None
@@ -140,6 +150,11 @@ class Study:
                 require(
                     item["op"] in ("new", "add"), "Use a solid before cutting a seat"
                 )
+                if cache is None:
+                    mapped=sculpt.mapped(item,solid)
+                    mapped["edited"]=bool(ops)
+                    if ops:mapped["deltaMM3"]=round(solid.Volume()-prior.Volume(),4)
+                    self.features.append(mapped)
                 self.tools[name] = (artwork.ident(item["part"]), item["op"], solid)
             solids.append(solid)
             self.mesh[name] = triangles
@@ -208,6 +223,8 @@ class Study:
         require(self.used == set(self.tools), "Missing exterior mounts")
         if "reconstruct" in self.plan.get("direction",{}).get("design",{}):
             self.fitted_mesh=mesh
+        if self.plan.get("sculpt"):
+            self.checks=sculpt.probes(self.plan["sculpt"],parts)
         margin = self.inside(dimensions(parts.values()))
         for i, area in enumerate(self.gaps):
             region = cq.Solid.makeBox(*(area[1] - area[0]), pnt=tuple(area[0]))
@@ -268,6 +285,8 @@ class Study:
 def study(spec):
     plan = json.loads(spec["outside"])
     plan["reference"] = spec.get("reference")
+    if "sculpt" in plan:
+        sculpt.validate(plan)
     if "direction" in plan:
         direction.explore(plan, Study)
     target = Study(plan, spec.get("reference"))
@@ -282,6 +301,7 @@ def study(spec):
         study=plan["study"],
         concept=plan["concept"],
         selection=plan.get("selection"),
+        features=target.features,
         intent=plan["intent"],
         bounds=plan["bounds"],
         reason="Review the exterior and its openings before fitting any internal parts.",
@@ -396,6 +416,8 @@ def fit(spec, auto, build):
     )
     if r["outside"].get("direction"):
         r["accepted"] = False
+    if plan.get("sculpt"):
+        r["outside"]["direction"]["geometry"]=sculpt.evidence(plan,active,r["stepHash"])
     r["spec"].update(envelope=key, decision=decision)
     with zipfile.ZipFile(work / "Print.zip") as src, zipfile.ZipFile(
         "Print.zip", "w", zipfile.ZIP_DEFLATED
@@ -405,6 +427,7 @@ def fit(spec, auto, build):
         if r["outside"].get("direction"):
             data["accepted"] = False
             out.write("Visual.png")
+            if plan.get("sculpt"):out.write("Geometry.png")
             if "overlay" in r["outside"]["direction"]:
                 out.write("Overlay.png")
             if "fitted" in r["outside"]["direction"]:

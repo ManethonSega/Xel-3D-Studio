@@ -1,7 +1,7 @@
 name: Xel product design trials on Windows
 on:
   push:
-    paths: ["native/**", "editor/**", "tests/intent_check.py", "tests/fidelity_check.py", ".github/workflows/intent.yml"]
+    paths: ["native/**", "editor/**", "tests/intent_check.py", "tests/briefs31.json", "tests/refine31.py", "tests/fidelity_check.py", ".github/workflows/intent.yml"]
   workflow_dispatch:
 permissions:
   contents: read
@@ -11,7 +11,7 @@ jobs:
       fail-fast: false
       matrix:
         product: [Coast, Iris, Lamp, Driver, Clock]
-        variant: [A, B, C, D]
+        variant: [A, B, C, D, R, S, G]
     runs-on: windows-latest
     timeout-minutes: 50
     env:
@@ -38,6 +38,7 @@ jobs:
           name: Xel-intent-${{ matrix.product }}-${{ matrix.variant }}
           path: |
             build/Run30-*
+            build/Run31-*
           if-no-files-found: error
 
   reference-rechecks:

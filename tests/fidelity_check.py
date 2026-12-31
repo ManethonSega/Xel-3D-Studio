@@ -61,10 +61,10 @@ def submit(s, plan, ref, cues, refs, variables, parts):
     assert r.get("envelope"), str(r)[:500]
     cards = r["selection"]["cards"]
     print("CANDIDATES", len(cards), r["selection"]["shortlist"], flush=True)
-    if "--intent" in sys.argv and not sys.argv[sys.argv.index("--intent") + 2] == "A":
+    if "--intent" in sys.argv and sys.argv[sys.argv.index("--intent") + 2] not in ("A","R"):
         assert 8 <= len(cards) <= 14 and 1 <= len(r["selection"]["shortlist"]) <= 3
         return r["envelope"]
-    assert len(cards) == 18 and len(r["selection"]["shortlist"]) == 3
+    assert len(cards) == (8 if plan.get("sculpt") else 18) and len(r["selection"]["shortlist"]) == 3
     return r["envelope"]
 
 

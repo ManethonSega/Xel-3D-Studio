@@ -15,7 +15,7 @@ import (
 	"time"
 )
 
-//go:embed intent.py reconstruct.py artfit.py print_project.py direction.py surfaces.py outside.py atelier.py atelier_worker.py fidelity.py fins.py creative.py artwork.py assembly.py spatial.py camdrive.py bevel.py architect.py motion.py synthesis.py cad.py connectors.py mechanics.py vise.py manufacture.py car.py dfam.py transmission.py gears.py linkage.py iris.py
+//go:embed sculpt.py intent.py reconstruct.py artfit.py print_project.py direction.py surfaces.py outside.py atelier.py atelier_worker.py fidelity.py fins.py creative.py artwork.py assembly.py spatial.py camdrive.py bevel.py architect.py motion.py synthesis.py cad.py connectors.py mechanics.py vise.py manufacture.py car.py dfam.py transmission.py gears.py linkage.py iris.py
 var assemblyFiles embed.FS
 
 func assemblySchema() M {
@@ -50,7 +50,7 @@ func assemblySchema() M {
 		"action":         M{"type": "string", "enum": []string{"build", "correct", "test", "prepare", "status", "open", "review", "study", "judge", "taste"}},
 		"kind":           M{"type": "string", "enum": []string{"vise", "custom", "car", "transmission", "iris", "invent", "form"}},
 		"preferenceNote": M{"type": "string", "maxLength": 500, "description": "Only in taste. Omit to inspect, set after opt-in, empty to forget."}, "judgment": M{"type": "string", "maxLength": 8192, "description": "Render-bound scores and explained feature checks for judge."},
-		"outside":      M{"type": "string", "maxLength": 32768, "description": "Exterior study JSON. Set direction.design.brief to interpret language with bounded controls, optional feature locks, freedom and Invent, Reinterpret or Replicate mode. For automatic surface reconstruction include direction.design.reconstruct with editable forms and optional locks. Supply only to action study before designing mechanics."},
+		"outside":      M{"type": "string", "maxLength": 32768, "description": "Exterior study JSON. Optional sculpt transaction edits named regions with local profiles, surface changes, Boolean tools and measured probes. Review geometry.image on the fitted STEP. Set direction.design.brief to interpret language with bounded controls, optional feature locks, freedom and Invent, Reinterpret or Replicate mode. For automatic surface reconstruction include direction.design.reconstruct with editable forms and optional locks. Supply only to action study before designing mechanics."},
 		"envelope":     M{"type": "string", "description": "Locked exterior asset from study. Supply with decision."},
 		"decision":     M{"type": "string", "maxLength": 360, "description": "Explain chosen exterior and intended mechanical layout."},
 		"studioRender": M{"type": "boolean", "description": "Local Blender studio image of checked geometry. Required for petal or field features. Downloads verified portable Blender on first use."},
@@ -714,6 +714,14 @@ func assembleVariant(args M, trial *variant) (M, error) {
 			return nil, invalid
 		}
 		if d, ok := fit["direction"].(M); ok {
+			if g, ok := d["geometry"].(M); ok {
+				if g["step"] != report["stepHash"] {
+					return nil, invalid
+				}
+				if err := saveFile("Geometry.png", arg(g, "image")); err != nil {
+					return nil, err
+				}
+			}
 			if id := arg(d, "overlay"); id != "" {
 				if err := saveFile("Overlay.png", id); err != nil {
 					return nil, err
@@ -823,7 +831,8 @@ func designImages(r *os.Root, result, report M) (M, error) {
 	if dir != nil {
 		sel, _ = dir["selection"].(M)
 	}
-	for _, id := range []string{arg(sel, "choices"), arg(dir, "visual"), arg(dir, "overlay"), arg(report, "concept"), arg(report, "study"), arg(fit, "image")} {
+	geometry, _ := dir["geometry"].(M)
+	for _, id := range []string{arg(geometry, "image"), arg(sel, "choices"), arg(dir, "visual"), arg(dir, "overlay"), arg(report, "concept"), arg(report, "study"), arg(fit, "image")} {
 		if id != "" {
 			b, e := readAsset(r, id)
 			if e != nil {
