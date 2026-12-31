@@ -172,3 +172,7 @@ def exercise(page, ui, initial, server, saved):
     expect(loc('img[alt="Compared designs"]')).to_be_visible()
     loc(".page").screenshot(path=OUT / f"Run30-{name}-{condition}-choices.png")
     page.keyboard.press("Escape")
+    if condition == "T" and name == "Cairn":
+        import fresh30
+
+        fresh30.exercise(page, ui, server, initial)
