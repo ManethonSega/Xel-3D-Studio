@@ -1,8 +1,12 @@
+"""Read the exported STEP only. Pass the original outer archive renamed Product-C.zip, etc.
+For the seam test, pass Run30-Tide-T.zip and Run30-Tide-revised.zip individually.
+"""
+
 from pathlib import Path
 import numpy as np
 from zipfile import ZipFile
 from io import BytesIO
-import json, tempfile
+import tempfile
 import cadquery as cq
 import sys
 
@@ -47,7 +51,48 @@ def measure(p, name):
             return np.percentile(radial[body[:, 0] < -50], 50) - 74
 
 
+def verify(p):
+    z = ZipFile(p)
+    if "Assembly.step" not in z.namelist():
+        z = ZipFile(
+            BytesIO(z.read(next(a for a in z.namelist() if a.endswith(".zip"))))
+        )
+    with tempfile.TemporaryDirectory() as t:
+        obj = cq.importers.importStep(z.extract("Assembly.step", t))
+        assert obj.solids().size() == 1 and obj.val().isValid()
+        b = obj.val().BoundingBox()
+        assert abs(b.zlen - 28) < 0.001
+        print(p, "height", b.zlen)
+        assert (
+            obj.intersect(cq.Workplane("XY").circle(19).extrude(28)).solids().size()
+            == 0
+        )
+        print("pass bore")
+        angles = np.arange(72) * np.pi / 36
+        directions = np.stack([np.cos(angles), np.sin(angles)])
+
+        def section(z):
+            pts = [
+                np.array([v.toTuple()[:2] for v in w.positions(np.arange(512) / 512)])
+                for w in obj.section(z).val().Wires()
+            ]
+            outer = max(pts, key=lambda v: np.ptp(v[:, 0]))
+            inner = min(pts, key=lambda v: np.ptp(v[:, 0]))
+            assert np.max(np.abs(np.linalg.norm(inner, axis=1) - 19.5)) < 0.002
+            return np.max(outer @ directions, axis=0)
+
+        step = 0.10
+        a, m, b = [section(14 + i * step) for i in [-1, 0, 1]]
+        change = np.abs(
+            np.degrees(np.arctan((m - a) / step) - np.arctan((b - m) / step))
+        )
+        print("angle change median max", np.median(change), change.max())
+
+
 if __name__ == "__main__":
     for p in sys.argv[1:]:
         name = Path(p).stem.replace("Run30-", "").split("-")[0]
-        print(Path(p).stem, measure(p, name), flush=True)
+        if name == "Tide":
+            verify(p)
+        else:
+            print(Path(p).stem, measure(p, name), flush=True)
