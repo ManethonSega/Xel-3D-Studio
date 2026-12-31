@@ -1,4 +1,4 @@
-"""Test the actual packaged Windows server from a path containing spaces."""
+"""Test the packaged native server from a path containing spaces."""
 import os
 import shutil
 import base64
@@ -12,7 +12,7 @@ from xml.etree import ElementTree as ET
 
 ROOT = Path(__file__).resolve().parents[1]
 OUT = ROOT / "build"
-FILES = ["assets/xel.svg", "assets/xel-dark.svg", "occt.wasm.gz","sections.wasm.gz","EDITOR-LICENSES.txt","plugin.json", "mcp.json", "workspace.html", "xel.exe", "plate.step.in", "GO-LICENSE.txt", "skills/xel-plate/SKILL.md","skills/xel-creative/SKILL.md"]
+FILES = ["assets/xel.svg", "assets/xel-dark.svg", "occt.wasm.gz","sections.wasm.gz","EDITOR-LICENSES.txt","plugin.json", "mcp.json", "workspace.html", "xel.exe", "xel", "install.py", "surface", "plate.step.in", "GO-LICENSE.txt", "skills/xel-plate/SKILL.md","skills/xel-creative/SKILL.md"]
 
 
 def package():
@@ -22,10 +22,22 @@ def package():
     staging=path.with_suffix("."+str(os.getpid())+".tmp")
     with zipfile.ZipFile(staging, "w", zipfile.ZIP_DEFLATED) as z:
         for name in FILES:
-            z.write((OUT if name in ("xel.exe","occt.wasm.gz","sections.wasm.gz","EDITOR-LICENSES.txt") else ROOT / "xel-3d-studio") / name, name)
+            if name in ("xel","xel.exe","occt.wasm.gz","sections.wasm.gz","EDITOR-LICENSES.txt"):
+                src = OUT / name
+            elif name in ("install.py","surface"):
+                src = ROOT / "packaging" / name
+            else:
+                src = ROOT / "xel-3d-studio" / name
+            # The Windows zip writer does not otherwise preserve POSIX execute bits.
+            info = zipfile.ZipInfo.from_file(src, name)
+            info.create_system = 3
+            info.external_attr = (0o100755 if name in ("xel", "xel.exe", "surface") else 0o100644) << 16
+            z.writestr(info, src.read_bytes(), compress_type=zipfile.ZIP_DEFLATED)
     os.replace(staging,path)
     with zipfile.ZipFile(path) as z:
         assert not z.testzip() and sorted(z.namelist()) == sorted(FILES)
+        assert z.read("xel")[:4] == b"\x7fELF" and z.read("xel.exe")[:2] == b"MZ"
+        assert z.getinfo("xel").external_attr >> 16 & 0o111
         manifest = json.loads(z.read("plugin.json"))
         branding = manifest["extensions"]["com.openai"]["interface"]
         icons = []
@@ -51,22 +63,26 @@ def package():
     return path
 
 
+def extract_plugin(root):
+    with zipfile.ZipFile(package()) as z:
+        z.extractall(root)
+        if os.name != "nt":
+            for entry in z.infolist():
+                if entry.external_attr >> 16 & 0o111:
+                    (root/entry.filename).chmod(0o755)
+
+
 class Server:
     def __init__(self):
         self.temp = tempfile.TemporaryDirectory(prefix="Xel test ")
         root = Path(self.temp.name)
-        with zipfile.ZipFile(package()) as z:
-            z.extractall(root)
+        extract_plugin(root)
         server = json.loads((root / "mcp.json").read_text())["mcpServers"]["xel-3d-studio"]
         args = [x.replace("${PLUGIN_ROOT}", str(root)) for x in server["args"]]
         # Portable commands must be bare names or contained ./ paths. The
         # plugin loader expands variables in args and cwd, never in command.
-        assert server["command"] == "./xel.exe"
-        self.cmd = str(root / server["command"])
-        assert Path(self.cmd) == root / "xel.exe" and not args
-        if os.name != "nt":
-            self.cmd = str(root / "xel-test")
-            shutil.copy2(OUT / "xel-test", self.cmd)
+        assert server["command"] == "./xel" and not args
+        self.cmd = str(root / ("xel.exe" if os.name=="nt" else "xel"))
         self.proc = subprocess.Popen([self.cmd, *args], cwd=root,
                                      stdin=subprocess.PIPE, stdout=subprocess.PIPE,
                                      encoding="utf-8")
@@ -113,7 +129,7 @@ def workflow(s):
     assert {e["type"] for e in entry["entrypoints"]}=={"thread","global"}
     discover = s.request("server/discover",{})
     assert discover["resultType"]=="complete" and "2026-07-28" in discover["supportedVersions"]
-    assert discover["_meta"]["io.modelcontextprotocol/serverInfo"]["version"]=="0.37.0"
+    assert discover["_meta"]["io.modelcontextprotocol/serverInfo"]["version"]=="0.38.0"
     view = s.request("resources/read", {"uri":uri})["contents"][0]
     assert view["mimeType"] == "text/html;profile=mcp-app" and "ui/initialize" in view["text"]
     s.call("show_plate", bad=True, diameter=41)

@@ -21,7 +21,7 @@ const exportChunk = 192 << 10
 
 var exportName = regexp.MustCompile("^[A-Za-z0-9][A-Za-z0-9_-]{0,110}[.](zip|step|stl|3mf|json|png)$")
 var pickExport = func(name string) (string, error) {
-	return "", errors.New("Windows Save As is unavailable in this session")
+	return "", errors.New("Native Save As is unavailable in this session")
 }
 var revealExport = func(path string) error { return errors.New("Open folder is unavailable in this session") }
 var saveCancelled = errors.New("Save cancelled")

@@ -6,7 +6,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
-import zipfile
+from workflow import extract_plugin
 
 OUT = Path(__file__).resolve().parents[1] / "build"
 NAME = "xel-3d-studio"
@@ -51,7 +51,7 @@ def inspect_install(codex, cwd, env):
             server.wait()
 
 
-def check(codex, broken):
+def check(codex):
     # Codex may still hold a file handle in its private test home on Windows.
     with tempfile.TemporaryDirectory(prefix="Xel loader ",ignore_cleanup_errors=True) as temp:
         cwd=Path(temp).resolve()
@@ -61,21 +61,13 @@ def check(codex, broken):
         env.update(HOME=str(home),USERPROFILE=str(home),CODEX_HOME=str(home/".codex"),
                    XDG_CONFIG_HOME=str(home/".config"))
         plugin=cwd/"market/plugin"
-        with zipfile.ZipFile(OUT/"xel-3d-studio.zip") as z:
-            z.extractall(plugin)
-        if os.name!="nt":
-            shutil.copy2(OUT/"xel-test",plugin/"xel.exe")
-        if broken:
-            path=plugin/"mcp.json"
-            path.write_text(path.read_text().replace("./xel.exe","${PLUGIN_ROOT}/xel.exe"))
+        extract_plugin(plugin)
         found=inspect_install(codex,cwd,env)
-        if broken:
-            print("Old command registered:",bool(found),flush=True)
-            return
         assert found, "Xel is missing from the app-server tool list"
         tools=found["tools"]
         assert not found.get("toolsError"), found.get("toolsError")
         assert {"show_plate","plate_job","plate_file","reopen_plate","save_revision","open_revision","project_list","design_model","design_asset","cad_part","cad_setup","open_studio","assembly","structural","improve"} <= set(tools)
+        assert len(tools)==19, sorted(tools)
         meta=tools["open_studio"]["_meta"]
         assert {e["type"] for e in meta["openai/ui"]["entrypoints"]}=={"global","thread"}
         assert any(r["uri"]==meta["ui"]["resourceUri"] and r["mimeType"]=="text/html;profile=mcp-app"
@@ -85,5 +77,4 @@ def check(codex, broken):
 
 if __name__=="__main__":
     codex=sys.argv[1] if len(sys.argv)>1 else shutil.which("codex")
-    check(codex,True)
-    check(codex,False)
+    check(codex)

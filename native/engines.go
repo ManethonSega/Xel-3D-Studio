@@ -59,6 +59,19 @@ func linuxPath(name, relative string) string {
 	return filepath.Join(root, relative)
 }
 
+func autoLinux() bool {
+	if os.Getenv("XEL_AUTO_INSTALL") == "0" {
+		return false
+	}
+	// Never replace an administrator's custom engine selection.
+	for _, name := range []string{"PYTHON", "PARCAD", "RECOGNITION", "SURFACE", "SLICER", "BLENDER"} {
+		if os.Getenv("XEL_"+name) != "" || os.Getenv("XEL_TEST_"+name) != "" {
+			return false
+		}
+	}
+	return true
+}
+
 func installed() (engines, error) {
 	if runtime.GOOS != "windows" {
 		py := linuxPath("PYTHON", "py/bin/python")
@@ -71,7 +84,7 @@ func installed() (engines, error) {
 				return engines{}, invalid
 			}
 			if _, err := exec.LookPath(p); err != nil {
-				return engines{}, errors.New("Run python3.12 install.py from the Linux package to install the CAD engines")
+				return engines{}, errors.New("Check the configured Linux CAD engine paths or run python3 install.py")
 			}
 		}
 		return engines{py, pc}, nil
@@ -377,6 +390,8 @@ func replaceEngine(stage, home, pin string) error {
 	return nil
 }
 
+var setupLinux = func() error { return nil }
+
 var setupLock = func() (func(), error) { return func() {}, nil }
 
 type checkRun struct {
@@ -445,6 +460,10 @@ func (c *checkRun) verify() {
 					err = provision()
 				}
 			}
+			if runtime.GOOS == "linux" && autoLinux() {
+				c.state(group, "Checking and repairing local engines")
+				err = setupLinux()
+			}
 			if err == nil {
 				var eng engines
 				eng, err = installed()
@@ -490,7 +509,7 @@ func probeCAD(eng engines) error {
 	ctx, cancel := context.WithTimeout(setupContext, 90*time.Second)
 	defer cancel()
 	for _, cmd := range []*exec.Cmd{exec.CommandContext(ctx, eng.python, "-B", "-c", "import cadquery as c, OCP, numpy, PIL.Image, shapely, skfem, scipy.sparse.linalg, fcl, ezdxf, cv2, skimage.metrics, skimage.feature; assert fcl.BVHModel; assert c.Workplane().box(1,1,1).val().isValid()"), exec.CommandContext(ctx, eng.parcad, "--version")} {
-		if runtime.GOOS == "windows" && cmd.Path == eng.python {
+		if cmd.Path == eng.python {
 			cmd.Args = append([]string{eng.python, "-I"}, cmd.Args[1:]...)
 		}
 		cmd.Dir = filepath.Dir(cmd.Path)

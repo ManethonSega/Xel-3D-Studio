@@ -109,8 +109,8 @@ export async function download(m,name,source,ext){
       check(ack.done===offset,'The transfer was interrupted.');
       progress('Transferring',offset,bytes.length);
     }
-    display('choosing','Choose a location','Select a folder and filename in the Windows Save As window. Check behind ChatGPT if needed.',[]);
-    progress('Waiting for Windows');
+    display('choosing','Choose a location','Select a folder and filename in the system Save As window. Check behind ChatGPT if needed.',[]);
+    progress('Waiting for Save As');
     let job=await invoke('save',{id});
     const started=Date.now();
     while(['choosing','writing','verifying'].includes(job.state)){
@@ -119,7 +119,7 @@ export async function download(m,name,source,ext){
         display(job.state,verify?'Verifying saved file':'Writing file',job.path||file,[]);
         progress(verify?'Reading back':'Writing',job.done,job.size);
       }else if(Date.now()-started>15000){
-        // A non-interactive Windows session may never show its dialog.
+        // A non-interactive desktop session may never show its dialog.
         el('Retry').hidden=false;
         el('Retry').textContent='Stop waiting';
       }
@@ -134,7 +134,7 @@ export async function download(m,name,source,ext){
       progress('Cancelled');
       return;
     }
-    check(job.state==='saved' && job.path && job.done===bytes.length,job.message||'Windows did not confirm the save.');
+    check(job.state==='saved' && job.path && job.done===bytes.length,job.message||'The system did not confirm the save.');
     summary='Saved and verified · '+job.path;
     el('Path').value=job.path;
     el('Location').hidden=false;
@@ -147,7 +147,7 @@ export async function download(m,name,source,ext){
     el('Folder').focus();
   }
   async function host(){
-    display('sending',browser?'Download':'ChatGPT download',browser?'Check your downloads for this file.':'Confirm the download in ChatGPT. Windows Save As is available if you need a verified path.',[]);
+    display('sending',browser?'Download':'ChatGPT download',browser?'Check your downloads for this file.':'Confirm the download in ChatGPT. Save As is available if you need a verified path.',[]);
     progress('Waiting for '+receiver);
     await rpc('ui/download-file',{contents:[{type:'resource',resource:{uri:'file:///'+file,mimeType:mime[ext],blob:encode(bytes)}}]});
     summary=ext.toUpperCase()+' download accepted by '+receiver+' · location unconfirmed';

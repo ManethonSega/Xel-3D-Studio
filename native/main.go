@@ -1,4 +1,4 @@
-// Xel 3D Studio. Local stdio server with no network or script runtime.
+// Xel 3D Studio. Desktop stdio host with optional standalone and MCP HTTP modes.
 package main
 
 import (
@@ -21,9 +21,9 @@ import (
 
 type M = map[string]any
 
-const uri = "ui://xel-3d-studio/workspace-v192.html"
+const uri = "ui://xel-3d-studio/workspace-v193.html"
 const mime = "text/html;profile=mcp-app"
-const version = "0.37.0"
+const version = "0.38.0"
 
 var template, view string
 var size = []int{80, 50, 6}
@@ -92,14 +92,14 @@ func tools() []M {
 	}
 	app := M{"ui": M{"visibility": []string{"app"}}}
 	display := M{"ui": M{"resourceUri": uri}, "openai/outputTemplate": uri, "openai/widgetAccessible": true, "openai/ui": M{"entrypoints": []M{{"type": "global"}, {"type": "thread"}}}}
-	setup := tool("cad_setup", "Check all Xel engines", "Verify and repair the local runtime, readers, analysis, PrusaSlicer, Blender, SurfaceCraft, Quiddity and mesh2cad. Windows first use downloads about 899 MB. On Linux run the bundled installer first. Poll until ready before designing. No design data sent.", M{"poll": M{"type": "boolean"}, "retry": M{"type": "boolean"}}, []string{}, M{}, false)
+	setup := tool("cad_setup", "Check all Xel engines", "Verify and repair the Windows or Linux runtime, readers, analysis, PrusaSlicer, Blender, SurfaceCraft, Quiddity and mesh2cad. Windows first use downloads about 899 MB. Linux auto-installs per user on first use. Poll until ready before designing. No design data sent.", M{"poll": M{"type": "boolean"}, "retry": M{"type": "boolean"}}, []string{}, M{}, false)
 	setup["annotations"].(M)["openWorldHint"] = true
 	return []M{
 		setup,
 		tool("open_studio", "Xel 3D Studio", "Only display tool. For a design request open ONCE immediately with mode live and brief, then use the returned run. If a workspace is already in this conversation use live_build start instead. Omit arguments to resume. Calibration only by explicit request.", M{"brief": M{"type": "string", "maxLength": 160}, "study": M{"type": "string"}, "project": id, "revision": M{"type": "integer", "minimum": 1}, "mode": M{"type": "string", "enum": []string{"studio", "timeline", "design", "home", "live"}}, "job_id": id}, []string{}, display, true),
 		tool("present_design", "Update existing Xel view", "Queue a final saved result in the current workspace using only its supplied context token. Never poll with this tool. If unavailable, open_studio once.", M{"study": M{"type": "string"}, "workspace": id, "project": id, "revision": M{"type": "integer", "minimum": 1}, "mode": M{"type": "string", "enum": []string{"studio", "timeline", "design"}}}, []string{"workspace", "project"}, M{}, false),
 		tool("live_build", "Live build", "Start the next operation silently in this conversation's existing workspace. Pass run to one design tool. Poll status with run until ready. Pause, resume or cancel by run.", M{"action": M{"type": "string", "enum": []string{"start", "status", "pause", "resume", "cancel"}}, "workspace": id, "run": id, "brief": M{"type": "string", "maxLength": 160}}, []string{"action"}, M{}, false),
-		tool("export_file", "Save export", "App-only Windows Save As and verified export progress.", M{"action": M{"type": "string", "enum": []string{"begin", "chunk", "save", "status", "folder", "abandon"}}, "id": id, "name": M{"type": "string"}, "size": M{"type": "integer"}, "hash": M{"type": "string"}, "offset": M{"type": "integer"}, "blob": M{"type": "string"}}, []string{"action"}, app, false),
+		tool("export_file", "Save export", "App-only desktop Save As and verified export progress.", M{"action": M{"type": "string", "enum": []string{"begin", "chunk", "save", "status", "folder", "abandon"}}, "id": id, "name": M{"type": "string"}, "size": M{"type": "integer"}, "hash": M{"type": "string"}, "offset": M{"type": "integer"}, "blob": M{"type": "string"}}, []string{"action"}, app, false),
 		tool("workspace_event", "Workspace state", "Local view registration, recency and delivery.", M{"received": id, "run": id, "frame": id, "offset": M{"type": "integer", "minimum": 0}, "workspace": id, "project": id, "action": M{"type": "string", "enum": []string{"connect", "receive", "seen", "close", "frame"}}}, []string{"action"}, app, false),
 		tool("improve", "Reinforce and compare designs", "Run after a structural study. Use project, base and study id. Keep loads and protected geometry fixed. Action search compares options without saving, apply automatically saves the best feasible revision. Supply parameter and allowed values for a CAD solid. For car and vise uses safe built-in ranges. Poll status with job until ready. Use history for observations or feedback with a note, signed deviation in mm and optional PNG asset id for a printed revision.", improvementSchema(), []string{"action"}, M{}, false),
 		tool("structural", "Stress, deformation and buckling", "After cad_setup solve on a checked project and base revision. Choose jaw for vise, roof for car or solid with fixed and loaded signed extreme planes and direction. Include component for assembly solids. Supply newtons, material, E and allowable and layerLimit in MPa, layers normal and ratio of normal to in-plane E. Beam, column, panel and joined are benchmarks without a project. No capacity certification. Poll status with job until complete. Open a saved study with project, base and study ID.", structuralSchema(), []string{"action"}, M{}, false),
