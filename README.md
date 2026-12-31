@@ -5,15 +5,15 @@
 
 # Xel 3D Studio
 
-**0.32.0 · ChatGPT Desktop for Windows x64**
+**0.33.0 · ChatGPT Desktop for Windows x64**
 
 Describe a product and show Xel what it should look like. Compare alternative shapes, fit the moving parts and see where the resulting CAD diverges from your drawing.
 
-![The Windows workspace showing the ring-driven flower and visual review](docs/screenshots/Fidelity-Flower-studio.png)
+![The Windows workspace showing the ring-driven flower and visual review](docs/screenshots/Run28-Flower-studio.png)
 
 ## Try a design
 
-1. Select Xel 3D Studio in ChatGPT Desktop and check **About** for version 0.32.0. On first use let the local engine check finish. There is no mandatory extra AI subscription, API key, Xel server or separate CAD installation. ChatGPT usage limits still apply.
+1. Select Xel 3D Studio in ChatGPT Desktop and check **About** for version 0.33.0. On first use let the local engine check finish. There is no mandatory extra AI subscription, API key, Xel server or separate CAD installation. ChatGPT usage limits still apply.
 2. For multi-view fitting, provide two to four consistent views, dimensions, material and printer volume. Tell Xel which features matter most. For example, try this request.
 
    > Design a lamp with two curling leaves around a 40 × 12 mm removable LED puck. Keep a clear opening between the tips. Fit the best three surface studies before selecting the base. Compare the finished parts with my drawings and point out anything that still looks wrong.
@@ -39,38 +39,131 @@ In the [controlled sleeve test](tests/param_check.py), Xel changed the bulge fro
 
 ![Sleeve reference, CAD and measured edge positions](docs/screenshots/Direction-Formula-Fit.png)
 
-## Run 27 results
+## Run 28 results
 
-Each brief uses the same local fitting process. ChatGPT defines dimensions and visible features. Xel builds 12 initial candidates, refines three and attempts to assemble three finalists. It compares the resulting CAD with the same references. You can inspect the selected dimensions in **Fitted.json** inside the manufacturing ZIP.
+### Reconstructing the product exterior
 
-The first five trials reuse the original artwork and the separate elevation sketches. The last three use two new simple drawings each. These drawings test the mechanism and shape workflow, with less detail than the original artwork. Select a product to see its Windows workspace. Select the first percentage for the original comparison or the state for the heatmap. Candidate numbers show how the choice changed after assembly.
+In **Design**, open **Visual review** and **Construction history**. Xel starts with the best of three assembled candidates. It samples eight sections of each selected exterior, back-projects remaining outline errors from aligned orthographic views and rebuilds those sections. It can replace an exterior with a new loft or turn an annular wall around its original bore. If the first two attempts fail, the third can make a smaller change to an existing dimension. Inspect the new geometry, declined changes and rejected assembly checks before you choose a design.
 
-| Product | Primary overlap / target | Second view / target | Study → fitted | State | Review |
+The eight [product trials](tests/fidelity_check.py) supply starting shapes, reference views and design limits. The first five use the original artwork and elevation sketches. The last three use simpler drawings. Each trial starts with 12 candidates and six refinements. Of 24 additional changes, 16 reached visual scoring after the design checks. Xel adopted changes on 4 of 8 products. The links show the tested workspace, comparisons and actual candidate numbers.
+
+| Product in Xel | Main view / target | Other view / target | Before → after | Scored / tried | Visual decision |
 | --- | --- | --- | --- | --- | --- |
-| [Ember lamp](docs/screenshots/Fidelity-Lamp-studio.png) | [94.0% / 95%](docs/screenshots/Fidelity-Lamp-Visual.png) | 53.8% / 55% | 18 → 9 | [Rebuild](docs/screenshots/Fidelity-Lamp-heatmap.png) | The two curls read clearly. The central veins and the side opening need work. |
-| [Coast 130](docs/screenshots/Fidelity-Coast-studio.png) | [75.5% / 93%](docs/screenshots/Fidelity-Coast-Visual.png) | 59.8% / 55% | 8 → 8 | [Rebuild](docs/screenshots/Fidelity-Coast-heatmap.png) | The access path must stay open. The canopy and chassis still look heavier than the drawing. |
-| [Prism jar](docs/screenshots/Fidelity-Iris-studio.png) | [90.8% / 95%](docs/screenshots/Fidelity-Iris-Visual.png) | 91.2% / 55% | 16 → 14 | [Rebuild](docs/screenshots/Fidelity-Iris-heatmap.png) | The vessel has facets. The upper drive still conceals the blades. |
-| [Ratchet driver](docs/screenshots/Fidelity-Driver-studio.png) | [86.9% / 95%](docs/screenshots/Fidelity-Driver-Visual.png) | 89.7% / 55% | 16 → 14 | [Rebuild](docs/screenshots/Fidelity-Driver-heatmap.png) | The collar and shaft are visible. The selector and sculpted facets remain understated. |
-| [Open clock](docs/screenshots/Fidelity-Clock-studio.png) | [52.4% / 90%](docs/screenshots/Fidelity-Clock-Visual.png) | 30.6% / 55% | 13 → 6 | [Rebuild](docs/screenshots/Fidelity-Clock-heatmap.png) | The central gear train fills too much of the open dial. |
-| [Cartridge sharpener](docs/screenshots/Fidelity-Sharpener-studio.png) | [96.3% / 85%](docs/screenshots/Fidelity-Sharpener-Visual.png) | 95.8% / 85% | 13 → 13 | [Review](docs/screenshots/Fidelity-Sharpener-heatmap.png) | Shavings cavity and removable fit gauge. A metal cutter is still required. |
-| [Folding headphone stand](docs/screenshots/Fidelity-Stand-studio.png) | [88.8% / 85%](docs/screenshots/Fidelity-Stand-Visual.png) | 99.5% / 85% | 14 → 13 | [Review](docs/screenshots/Fidelity-Stand-heatmap.png) | The arm folds 89°. Retention and loaded stability need a physical test. |
-| [Ring-driven flower](docs/screenshots/Fidelity-Flower-studio.png) | [86.5% / 85%](docs/screenshots/Fidelity-Flower-Visual.png) | 99.5% / 85% | 15 → 10 | [Review](docs/screenshots/Fidelity-Flower-heatmap.png) | A 17° ring movement turns all five petals by 51.08°. Test friction and pin retention before use. |
+| [Ember lamp](docs/screenshots/Run28-Lamp-studio.png) | [94.0% / 95.0%](docs/screenshots/Run28-Lamp-Visual.png) | 53.8% / 55.0% | [9 → 9](docs/screenshots/Run28-Lamp-rebuild.png) | 2 / 3 | Rebuild |
+| [Coast 130](docs/screenshots/Run28-Coast-studio.png) | [75.5% / 93.0%](docs/screenshots/Run28-Coast-Visual.png) | 59.8% / 55.0% | [8 → 8](docs/screenshots/Run28-Coast-rebuild.png) | 1 / 3 | Rebuild |
+| [Prism jar](docs/screenshots/Run28-Iris-studio.png) | [90.8% / 95.0%](docs/screenshots/Run28-Iris-Visual.png) | 91.2% / 55.0% | [14 → 14](docs/screenshots/Run28-Iris-rebuild.png) | 1 / 3 | Rebuild |
+| [Ratchet driver](docs/screenshots/Run28-Driver-studio.png) | [88.8% / 95.0%](docs/screenshots/Run28-Driver-Visual.png) | 91.2% / 55.0% | [14 → 21](docs/screenshots/Run28-Driver-rebuild.png) | 3 / 3 | Rebuild |
+| [Open clock](docs/screenshots/Run28-Clock-studio.png) | [52.4% / 90.0%](docs/screenshots/Run28-Clock-Visual.png) | 30.6% / 55.0% | [6 → 19](docs/screenshots/Run28-Clock-rebuild.png) | 1 / 3 | Rebuild |
+| [Cartridge sharpener](docs/screenshots/Run28-Sharpener-studio.png) | [96.6% / 85.0%](docs/screenshots/Run28-Sharpener-Visual.png) | 97.7% / 85.0% | [13 → 21](docs/screenshots/Run28-Sharpener-rebuild.png) | 3 / 3 | Review |
+| [Folding headphone stand](docs/screenshots/Run28-Stand-studio.png) | [89.1% / 85.0%](docs/screenshots/Run28-Stand-Visual.png) | 99.5% / 85.0% | [13 → 20](docs/screenshots/Run28-Stand-rebuild.png) | 3 / 3 | Review |
+| [Ring-driven flower](docs/screenshots/Run28-Flower-studio.png) | [86.5% / 85.0%](docs/screenshots/Run28-Flower-Visual.png) | 99.5% / 85.0% | [10 → 10](docs/screenshots/Run28-Flower-rebuild.png) | 2 / 3 | Review |
 
-Assembly changed the preferred candidate in six of eight trials. Each original brief varied two controls. That lets Xel adjust a grip or an arch, but it cannot relocate a gear train when the brief only permits changes to rim radii. To change the layout, ask ChatGPT to revise the brief and compare the new build with the same drawings. The percentages measure silhouette overlap in each view. They are separate from the artistic review score.
+The five original artwork briefs still need redesign. The driver improved from 86.9% to 88.8% in the main view. The lamp reached 94.0%, and Coast retained its earlier 75.5% candidate after a smaller canopy correction failed to improve the score. The three simpler briefs await review.
 
-Compared with [Run 26](https://github.com/ManethonSega/Xel-3D-Studio/blob/41ca56ea63ed38b7f4f22b69bcf0c30490dc71d9/README.md), the lamp gained 6.5 percentage points in the primary view but lost 2.0 in the second. The car stayed at 75.5%. The jar, driver and clock gained 0.8, 0.9 and 1.1 points. These are raw overlap differences. The primary targets increased for all five designs.
+**Rebuild** identifies a missed requirement. **Review** still needs a visual critique. A silhouette can hide a wrong feature, an obstructed opening or a poorly shaped surface. The checks cover the brief, assembly and export workflow. Artist approval and print testing remain separate.
 
-In a separate Linux experiment, ChatGPT proposed changes to the lamp's width, tilt, lateral position, level and height. Four of 30 candidates extended outside the reference. The fitted result measured 93.9% and 54.7%. It still missed both targets. The Windows table above retains the original two-control test.
+### Can Xel recover the geometry in the ParCAD gallery?
 
-The Windows driver test rejected one grip because its mesh volume differed from the solid. Xel retained the reason and evaluated other candidates. The driver measured 86.9% on Windows and 88.0% in local development. This table uses the Windows measurements.
+![Reference, reconstruction and differences in three views](docs/screenshots/Run28-armillary-sphere-Comparison.png)
 
-**Artistic acceptance remains open.** The five original designs still miss the requested visual standard. A successful export or an accurate outline can hide a missing feature. The new sketches can advance to review without proving that the printed mechanisms work.
+The [gallery tests](tests/gallery_check.py) use nine [editable designs](https://github.com/ierehon1905/parcad/tree/e68875b8b50f8ae7349236bef009d3776dff6c49) by Leon Minasian. Xel runs the original scripts through ParCAD to obtain reference solids and a changed setting. Two independent tasks use the same local executable, with different inputs.
 
-![The Windows overlay compares an actual assembly with the reference](docs/screenshots/Fidelity-Lamp-heatmap.png)
+1. **Recover the surface.** A separate process receives only an anonymous STL. Xel samples planar contours, saves an editable section model, rebuilds the mesh and verifies a 5% height change. The overlap column links to three fixed-camera comparisons. Orange shows missing area, blue shows excess. Surface P95 is the 95th percentile of sampled point-to-triangle distances, using 4,096 area-weighted points in each direction.
+2. **Predict a hidden setting.** Xel receives two ordered STEP assemblies. It fits per-solid rotations, translations and uniform scales. It writes the halfway prediction before ParCAD creates the target at that value. The error column links to the comparison. Both errors use the same target and matching tessellation settings for the starting geometry and the prediction. The mean error decreased in 5 of 9 cases.
 
-A [four-view calibration check](tests/calibration_check.py) starts from a known rectangular object with deliberately incorrect dimensions. Xel applies the supplied correction, searches 24 proposals and six refinements, assembles three, and tests both the camera and scoring. The clock test submits a deliberately excessive rating to verify rejection. These are software controls. No test score stands in for a person's design approval.
+| ParCAD source | Lowest of 3 overlaps | Surface P95 | Control and hidden value | Mean error before → after | Unresolved solids |
+| --- | --- | --- | --- | --- | --- |
+| [Saturn V F-1 engine](https://github.com/ierehon1905/parcad/blob/e68875b8b50f8ae7349236bef009d3776dff6c49/showcase/f1-engine.js) | [99.1%](docs/screenshots/Run28-f1-engine-Comparison.png) | 0.399 mm | PUMP_X 50.5 | [0.0388 → 0.0388 mm](docs/screenshots/Run28-f1-engine-Midpoint.png) | 1315 / 1315 |
+| [Wright J-5 Whirlwind](https://github.com/ierehon1905/parcad/blob/e68875b8b50f8ae7349236bef009d3776dff6c49/showcase/wright-j5.js) | [97.3%](docs/screenshots/Run28-wright-j5-Comparison.png) | 0.584 mm | CRANK_DEGREES 7.5 | [0.0448 → 0.0279 mm](docs/screenshots/Run28-wright-j5-Midpoint.png) | 9 / 328 |
+| [Block Island lighthouse lens](https://github.com/ierehon1905/parcad/blob/e68875b8b50f8ae7349236bef009d3776dff6c49/examples/showpieces/lighthouse-lens.js) | [97.5%](docs/screenshots/Run28-lighthouse-lens-Comparison.png) | 0.672 mm | SCALE 0.102 | [0.9631 → 0.1856 mm](docs/screenshots/Run28-lighthouse-lens-Midpoint.png) | 1 / 196 |
+| [Armillary sphere](https://github.com/ierehon1905/parcad/blob/e68875b8b50f8ae7349236bef009d3776dff6c49/showcase/armillary-sphere.js) | [95.7%](docs/screenshots/Run28-armillary-sphere-Comparison.png) | 0.446 mm | TILT 22.7 | [0.1142 → 0.1081 mm](docs/screenshots/Run28-armillary-sphere-Midpoint.png) | 2 / 8 |
+| [Ship's screw](https://github.com/ierehon1905/parcad/blob/e68875b8b50f8ae7349236bef009d3776dff6c49/examples/showpieces/ship-screw.js) | [97.4%](docs/screenshots/Run28-ship-screw-Comparison.png) | 0.292 mm | R 101.5 | [0.1592 → 0.1592 mm](docs/screenshots/Run28-ship-screw-Midpoint.png) | 1 / 1 |
+| [Folding fan](https://github.com/ierehon1905/parcad/blob/e68875b8b50f8ae7349236bef009d3776dff6c49/examples/showpieces/folding-fan.js) | [71.2%](docs/screenshots/Run28-folding-fan-Comparison.png) | 7.354 mm | OPEN 0.94 | [0.4148 → 0.0018 mm](docs/screenshots/Run28-folding-fan-Midpoint.png) | 0 / 26 |
+| [Camera iris](https://github.com/ierehon1905/parcad/blob/e68875b8b50f8ae7349236bef009d3776dff6c49/examples/showpieces/camera-iris.js) | [99.4%](docs/screenshots/Run28-camera-iris-Comparison.png) | 0.764 mm | CLOSED 21 | [0.0684 → 0.0021 mm](docs/screenshots/Run28-camera-iris-Midpoint.png) | 0 / 22 |
+| [Pleated lampshade](https://github.com/ierehon1905/parcad/blob/e68875b8b50f8ae7349236bef009d3776dff6c49/examples/pleated-shade.js) | [99.0%](docs/screenshots/Run28-pleated-shade-Comparison.png) | 0.268 mm | height 203 | [0.3060 → 0.3060 mm](docs/screenshots/Run28-pleated-shade-Midpoint.png) | 1 / 1 |
+| [Pendant lamp](https://github.com/ierehon1905/parcad/blob/e68875b8b50f8ae7349236bef009d3776dff6c49/examples/showpieces/pendant-lamp.js) | [99.3%](docs/screenshots/Run28-pendant-lamp-Comparison.png) | 0.421 mm | MOUTH -33 | [0.0367 → 0.0367 mm](docs/screenshots/Run28-pendant-lamp-Midpoint.png) | 2 / 3 |
 
-[All 24 capabilities and limits](CHANGELOG.md#run-27) · [Five original test briefs](tests/fidelity_check.py) · [Three new client briefs](tests/new_briefs.py) · [Camera and surface controls](tests/fit_units.py)
+**What the predictions missed.** The F-1 assembly changed from 1,315 to 1,321 solids between the two supplied settings. Xel could not pair them and retained the start geometry. Changing blade radius on the propeller, height on the pleated shade or rim position on the pendant also exceeded the fitted transformations. A prediction with no error reduction is a miss. The folding fan shows the opposite result. Xel recovered the motion of 24 sticks from the STEP files even though section sampling lost detail on the thin sticks.
+
+**A useful failure on thin parts.** The default scan missed sticks in the folding fan. In an extra Linux test I normalized each axis by its measured span before scanning and reversed that scaling in the recovered section pitch and origin. Xel rebuilt and measured the resulting models in millimetres. The [fan](docs/screenshots/Run28-fan-sampling.png) improved from 71.2% to 96.4% in its weakest view. The sampled surface P95 fell from 7.354 to 0.199 mm on the fan and from 0.754 to 0.179 mm on the [camera iris](docs/screenshots/Run28-iris-sampling.png). These two manual experiments are separate from the Windows scores above.
+
+The comparison meshes use the same tolerances on both candidate states. For dense assemblies Xel adapts the tessellation and records both triangle counts and tolerances in Benchmark.json. The STEP files retain their exact solids.
+
+The geometry trials use [ParCAD’s deferred clearance mode](https://github.com/ierehon1905/parcad/blob/e68875b8b50f8ae7349236bef009d3776dff6c49/crates/parcad-occt/src/protocol.rs) to avoid spending the export budget on every possible body pair. In a separate Linux run with those checks enabled, ParCAD reported 44 overlapping pairs of named groups in the F-1 display model. Treat the gallery as a reference for shape and movement.
+
+The two tests answer different questions. Contour recovery can join moving parts or lose thin walls. The STEP predictor reuses the start solids and assumes stable body order. Unresolved bodies keep their initial pose. A low average error can conceal a missed change on a small moving part. Differences near the tessellation tolerance may be numerical. Neither test establishes mechanical function, recovers the author's feature tree or creates hidden geometry from a photograph.
+
+<details>
+<summary>Repeat with your own inputs</summary>
+
+After local engine setup, use the bundled executable with a new destination directory for each run. Keep inputs in millimetres. Run only trusted scripts.
+
+| Command | Input and output |
+| --- | --- |
+| `xel.exe reconstruct Source.js Example` | Runs ParCAD locally and exports Reference.step, part.stl, views and measurements. |
+| `xel.exe reconstruct scan.stl Surface` | Recovers Sections.json, Recovered.stl and a comparison. |
+| `xel.exe reconstruct Surface/Sections.json Edited` | Rebuilds the mesh after editing contours, axis scales or twist. |
+| `xel.exe reconstruct Pair.json Estimate` | Put Start.step and End.step beside Pair.json containing `{"format":"xel-pair-1","fraction":0.5}`. |
+| `xel.exe reconstruct Motion.json Pose` | Copy the generated Motion.json beside Start.step and change the fraction between 0 and 1. |
+| `xel.exe reconstruct Audit.json Check` | Place Start.stl, Target.stl and Predicted.stl beside Audit.json containing `{"format":"xel-audit-1"}`. |
+
+</details>
+
+[Construction logic](native/reconstruct.py) · [Mesh recovery and STEP prediction](native/section_model.py) · [Earlier results](CHANGELOG.md#run-27-results)
+
+## Organic surfaces and rendering
+
+Ask for a Blender studio render, a curved loft or a signed distance field (SDF) blend in chat. The startup check includes a verified 398 MB [Blender 4.5.18 LTS](https://download.blender.org/release/Blender4.5/) package for Windows x64. It runs locally in the background. No additional AI subscription, API key or separate viewer is required.
+
+Blender interpolates curved sections and blends overlapping spheres. CadQuery and Open CASCADE build the solid and cut the precise mechanical features. Leave clearance around moving parts and use CAD for mating surfaces. The field is an approximation. It works best with connected sections such as a tool grip. [Geometry limits, scorecard, sample request and libfive comparison](CHANGELOG.md#run-24)
+
+The interactive model remains in the workspace. The **Studio render** is a still of the saved pose made with Blender Cycles. The manufacturing ZIP includes **Studio.png**. Its checksum and the STEP checksum appear together in **Report.json**.
+
+## Print preparation
+
+Xel checks the saved assembly and any requested print trials. **Review the layers in your slicer.** Check bridges, overhangs and removal access before choosing ordinary supports or breakaway fins.
+
+Select eligible parts and mark keep-out areas around threads, joints and show surfaces. Use [Breakaway fins](docs/screenshots/Match-Clock-fins.png) to edit the neck, spacing and XY positions. Record a clean release only after printing a sample with the same printer, material, nozzle and layer height.
+
+Choose **Export → All plates 3MF**. Open the file **as a project** in OrcaSlicer and retain its layout. Check the bed size, material for each plate and your printer settings before slicing. Mesh-only importers can lose plate assignments. Xel uses PrusaSlicer for internal trial slices. OrcaSlicer is optional.
+
+The manufacturing ZIP includes one production project, **Plates/Xel.3mf**, with modeled breakaway fins on the affected plates. The STEP and individual STL parts stay clean. In the layout editor **All plates ZIP** contains one **Xel.3mf** and the manifest. **Reprint** intentionally exports only the selected replacement. Rebuild an older saved revision to get the new format. The old archive stays unchanged.
+
+[Six plates in the layout editor](docs/screenshots/Export-six.png) · [Project format and checks](CHANGELOG.md#0310)
+
+For the older six-fin lamp example see [Run 23](CHANGELOG.md#run-23). Those contacts apply to that earlier shade.
+
+## Verification and further reading
+
+[Windows checks](https://github.com/ManethonSega/Xel-3D-Studio/actions/runs/52919883818) · [Tested code](https://github.com/ManethonSega/Xel-3D-Studio/commit/cf21b3b316ca23908e2f892cdbf4443357ceaf89) · [Release history](CHANGELOG.md)
+
+All 60 Windows jobs passed. The tests used the packaged executable, local CAD engines and Microsoft Edge in a simulated ChatGPT host. The gallery trials invoked the Windows executable directly. No additional AI subscription or API key was used. A signed-in ChatGPT Desktop session and physical prints remain unverified.
+
+An independent Linux check reopened 74 STEP files from the eight product packages, compared 66 assembly solids with the individual parts and read eight combined 3MF projects with lib3mf. The packages declare 14 build plates. Another check reopened 27 gallery STEP files across the starting, predicted and reference settings.
+
+Xel adapts the tessellation and records both triangle counts and tolerances in Benchmark.json. The STEP files retain their exact solids.
+
+The geometry trials use [ParCAD’s deferred clearance mode](https://github.com/ierehon1905/parcad/blob/e68875b8b50f8ae7349236bef009d3776dff6c49/crates/parcad-occt/src/protocol.rs) to avoid spending the export budget on every possible body pair. In a separate Linux run with those checks enabled, ParCAD reported 44 overlapping pairs of named groups in the F-1 display model. Treat the gallery as a reference for shape and movement.
+
+The two tests answer different questions. Contour recovery can join moving parts or lose thin walls. The STEP predictor reuses the start solids and assumes stable body order. Unresolved bodies keep their initial pose. A low average error can conceal a missed change on a small moving part. Differences near the tessellation tolerance may be numerical. Neither test establishes mechanical function, recovers the author's feature tree or creates hidden geometry from a photograph.
+
+<details>
+<summary>Repeat with your own inputs</summary>
+
+After local engine setup, use the bundled executable with a new destination directory for each run. Keep inputs in millimetres. Run only trusted scripts.
+
+| Command | Input and output |
+| --- | --- |
+| `xel.exe reconstruct Source.js Example` | Runs ParCAD locally and exports Reference.step, part.stl, views and measurements. |
+| `xel.exe reconstruct scan.stl Surface` | Recovers Sections.json, Recovered.stl and a comparison. |
+| `xel.exe reconstruct Surface/Sections.json Edited` | Rebuilds the mesh after editing contours, axis scales or twist. |
+| `xel.exe reconstruct Pair.json Estimate` | Put Start.step and End.step beside Pair.json containing `{"format":"xel-pair-1","fraction":0.5}`. |
+| `xel.exe reconstruct Motion.json Pose` | Copy the generated Motion.json beside Start.step and change the fraction between 0 and 1. |
+| `xel.exe reconstruct Audit.json Check` | Place Start.stl, Target.stl and Predicted.stl beside Audit.json containing `{"format":"xel-audit-1"}`. |
+
+</details>
+
+[Construction logic](native/reconstruct.py) · [Mesh recovery and STEP prediction](native/section_model.py) · [Earlier results](CHANGELOG.md#run-27-results)
 
 ## Organic surfaces and rendering
 

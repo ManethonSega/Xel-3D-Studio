@@ -2,6 +2,50 @@
 
 [Current guide](README.md) · [Earlier Windows runs](#verification) · [Earlier user guide](#start-or-continue-a-design) · [Roadmap](#product-roadmap)
 
+## 0.33.0
+
+### Run 28
+
+[Results, source links and screenshots](README.md#run-28-results) · [Windows run](https://github.com/ManethonSega/Xel-3D-Studio/actions/runs/52919883818) · [Tested code](https://github.com/ManethonSega/Xel-3D-Studio/commit/cf21b3b316ca23908e2f892cdbf4443357ceaf89)
+
+* Added bounded exterior reconstruction after the original three assembly trials. The selected forms, view errors, active constraints, actual assembly checks and prior scores guide the next construction.
+* Added explicit protected regions, bore preservation for compatible revolved walls, a fallback for rejected surface changes and a history of attempts and outcomes.
+* Added local ParCAD script replay, anonymous STL section recovery, editable profiles, paired STEP fitting and held-out comparisons. The nine benchmark scripts are pinned and checked by the tests. The plugin contains no gallery lookup.
+* Added gallery controls and eight product regression tests covering the measured workflow. Claims about appearance, inferred design intent and physical performance remain open.
+
+### Run 27 results
+
+Each brief uses the same local fitting process. ChatGPT defines dimensions and visible features. Xel builds 12 initial candidates, refines three and attempts to assemble three finalists. It compares the resulting CAD with the same references. You can inspect the selected dimensions in **Fitted.json** inside the manufacturing ZIP.
+
+The first five trials reuse the original artwork and the separate elevation sketches. The last three use two new simple drawings each. These drawings test the mechanism and shape workflow, with less detail than the original artwork. Select a product to see its Windows workspace. Select the first percentage for the original comparison or the state for the heatmap. Candidate numbers show how the choice changed after assembly.
+
+| Product | Primary overlap / target | Second view / target | Study → fitted | State | Review |
+| --- | --- | --- | --- | --- | --- |
+| [Ember lamp](docs/screenshots/Fidelity-Lamp-studio.png) | [94.0% / 95%](docs/screenshots/Fidelity-Lamp-Visual.png) | 53.8% / 55% | 18 → 9 | [Rebuild](docs/screenshots/Fidelity-Lamp-heatmap.png) | The two curls read clearly. The central veins and the side opening need work. |
+| [Coast 130](docs/screenshots/Fidelity-Coast-studio.png) | [75.5% / 93%](docs/screenshots/Fidelity-Coast-Visual.png) | 59.8% / 55% | 8 → 8 | [Rebuild](docs/screenshots/Fidelity-Coast-heatmap.png) | The access path must stay open. The canopy and chassis still look heavier than the drawing. |
+| [Prism jar](docs/screenshots/Fidelity-Iris-studio.png) | [90.8% / 95%](docs/screenshots/Fidelity-Iris-Visual.png) | 91.2% / 55% | 16 → 14 | [Rebuild](docs/screenshots/Fidelity-Iris-heatmap.png) | The vessel has facets. The upper drive still conceals the blades. |
+| [Ratchet driver](docs/screenshots/Fidelity-Driver-studio.png) | [86.9% / 95%](docs/screenshots/Fidelity-Driver-Visual.png) | 89.7% / 55% | 16 → 14 | [Rebuild](docs/screenshots/Fidelity-Driver-heatmap.png) | The collar and shaft are visible. The selector and sculpted facets remain understated. |
+| [Open clock](docs/screenshots/Fidelity-Clock-studio.png) | [52.4% / 90%](docs/screenshots/Fidelity-Clock-Visual.png) | 30.6% / 55% | 13 → 6 | [Rebuild](docs/screenshots/Fidelity-Clock-heatmap.png) | The central gear train fills too much of the open dial. |
+| [Cartridge sharpener](docs/screenshots/Fidelity-Sharpener-studio.png) | [96.3% / 85%](docs/screenshots/Fidelity-Sharpener-Visual.png) | 95.8% / 85% | 13 → 13 | [Review](docs/screenshots/Fidelity-Sharpener-heatmap.png) | Shavings cavity and removable fit gauge. A metal cutter is still required. |
+| [Folding headphone stand](docs/screenshots/Fidelity-Stand-studio.png) | [88.8% / 85%](docs/screenshots/Fidelity-Stand-Visual.png) | 99.5% / 85% | 14 → 13 | [Review](docs/screenshots/Fidelity-Stand-heatmap.png) | The arm folds 89°. Retention and loaded stability need a physical test. |
+| [Ring-driven flower](docs/screenshots/Fidelity-Flower-studio.png) | [86.5% / 85%](docs/screenshots/Fidelity-Flower-Visual.png) | 99.5% / 85% | 15 → 10 | [Review](docs/screenshots/Fidelity-Flower-heatmap.png) | A 17° ring movement turns all five petals by 51.08°. Test friction and pin retention before use. |
+
+Assembly changed the preferred candidate in six of eight trials. Each original brief varied two controls. That lets Xel adjust a grip or an arch, but it cannot relocate a gear train when the brief only permits changes to rim radii. To change the layout, ask ChatGPT to revise the brief and compare the new build with the same drawings. The percentages measure silhouette overlap in each view. They are separate from the artistic review score.
+
+Compared with [Run 26](https://github.com/ManethonSega/Xel-3D-Studio/blob/41ca56ea63ed38b7f4f22b69bcf0c30490dc71d9/README.md), the lamp gained 6.5 percentage points in the primary view but lost 2.0 in the second. The car stayed at 75.5%. The jar, driver and clock gained 0.8, 0.9 and 1.1 points. These are raw overlap differences. The primary targets increased for all five designs.
+
+In a separate Linux experiment, ChatGPT proposed changes to the lamp's width, tilt, lateral position, level and height. Four of 30 candidates extended outside the reference. The fitted result measured 93.9% and 54.7%. It still missed both targets. The Windows table above retains the original two-control test.
+
+The Windows driver test rejected one grip because its mesh volume differed from the solid. Xel retained the reason and evaluated other candidates. The driver measured 86.9% on Windows and 88.0% in local development. This table uses the Windows measurements.
+
+**Artistic acceptance remains open.** The five original designs still miss the requested visual standard. A successful export or an accurate outline can hide a missing feature. The new sketches can advance to review without proving that the printed mechanisms work.
+
+![The Windows overlay compares an actual assembly with the reference](docs/screenshots/Fidelity-Lamp-heatmap.png)
+
+A [four-view calibration check](tests/calibration_check.py) starts from a known rectangular object with deliberately incorrect dimensions. Xel applies the supplied correction, searches 24 proposals and six refinements, assembles three, and tests both the camera and scoring. The clock test submits a deliberately excessive rating to verify rejection. These are software controls. No test score stands in for a person's design approval.
+
+[All 24 capabilities and limits](CHANGELOG.md#run-27) · [Five original test briefs](tests/fidelity_check.py) · [Three new client briefs](tests/new_briefs.py) · [Camera and surface controls](tests/fit_units.py)
+
 ## 0.32.0
 
 ### Run 27
