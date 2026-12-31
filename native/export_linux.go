@@ -44,7 +44,7 @@ root=tk.Tk()
 root.withdraw()
 path=filedialog.asksaveasfilename(parent=root,title=sys.argv[1],initialdir=os.path.expanduser("~"),initialfile=sys.argv[2],defaultextension=os.path.splitext(sys.argv[2])[1],confirmoverwrite=True)
 root.destroy()
-print(path)`, title, name)
+print(path or "")`, title, name)
 	}
 	if home, e := os.UserHomeDir(); e == nil {
 		cmd.Dir = home
