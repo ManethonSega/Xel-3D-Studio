@@ -20,11 +20,15 @@ def test(s,name):
               direction=dict(cues=[r['protect'],r['cue']],views=[],design=dict(scale='millimetres',variables=[dimension],brief=b)),
               sculpt=dict(source='user',section=r['section'],effect=r['cue'],evidence='Side, plan and horizontal section',uncertainty='Physical retention pending',
                           edits=[dict(name='Contour',set=r['edit'])],probes=r['probes']))
-    a=invoke(s,action='study',outside=json.dumps(plan))['structuredContent']
+    # Include the stationary structure in the exterior projection.
+    for i,(part,op,profile) in enumerate(r['features']):
+        if op=='new':
+            plan['forms'].append(dict(block('Fixed'+str(i),profile),part=part,op=op))
+    a=invoke(s,action='study' ,outside=json.dumps(plan))['structuredContent']
     assert a.get('passed'),str(a)[:520]
-    features=[slot(mount)]
+    features=[slot(f) for f in plan['forms']]
     for part,op,profile in r['features']:
-        features.append(dict(block('Tool',profile)['shape'],part=part,op=op))
+        if op!='new': features.append(dict(block('Tool',profile)['shape'],part=part,op=op))
     art=dict(brief=task,eye=[1,-1.7,1.3],aspect=1.5,instructions=r['instructions'],
              concepts=[dict(name='Study',features=features,colors={k:'#347478' for k in set(f['part'] for f in features)})])
     if 'revolutes' in r:art['revolutes']=r['revolutes']
