@@ -136,12 +136,17 @@ def step_file(parts, colors, curved=False):
     )
     # Retry only a failed reader process. A geometric disagreement or a
     # malformed result always fails immediately. Never substitute the other reader.
+    # --timeout alone leaves the STEP reader's separate OCCT clock at 20s.
+    # Give the child the intended budget without changing other CAD calls.
+    probe_seconds = 180
+    probe_env = dict(os.environ, PARCAD_OCCT_TIMEOUT=str(probe_seconds))
     for attempt in (1, 2):
         try:
             probe = subprocess.run(
-                [sys.argv[1], "--probe-step", "Assembly.step", "--timeout", "180"],
+                [sys.argv[1], "--probe-step", "Assembly.step", "--timeout", str(probe_seconds)],
+                env=probe_env,
                 capture_output=True,
-                timeout=200,
+                timeout=probe_seconds + 20,
             )
             if probe.returncode == 0:
                 break
@@ -149,7 +154,7 @@ def step_file(parts, colors, curved=False):
                 "exit "
                 + str(probe.returncode)
                 + " "
-                + probe.stderr.decode(errors="replace").strip()[-160:]
+                + probe.stderr.decode(errors="replace").strip()[:240]
             )
         except subprocess.TimeoutExpired:
             failure = "timeout"

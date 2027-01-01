@@ -1,7 +1,7 @@
 name: Run 33 native desktop and standalone browser
 on:
   push:
-    paths: ["native/**", "editor/**", "xel-3d-studio/**", "packaging/**", "tests/browser32.py", "tests/mcp32.py", "tests/desktop33.py", "tests/workflow.py", "tests/loader.py", ".github/workflows/run32.yml"]
+    paths: ["native/**", "editor/**", "xel-3d-studio/**", "packaging/**", "tests/browser32.py", "tests/mcp32.py", "tests/desktop33.py", "tests/workflow.py", "tests/loader.py", "tests/assembly_check.py", "tests/atelier_check.py", "tests/view.py", ".github/workflows/run32.yml"]
   workflow_dispatch:
 permissions:
   contents: read
@@ -69,6 +69,13 @@ jobs:
         env:
           XEL_VERIFY_ENGINES: '1'
         run: python -u tests/browser32.py
+      # Windows already runs these acceptance tests in run0.yml.
+      - name: Verify Linux STEP assemblies, motion, correction and recovery
+        if: runner.os == 'Linux'
+        run: python -u tests/assembly_check.py
+      - name: Render Coast on Linux and verify the manufacturing archive
+        if: runner.os == 'Linux'
+        run: python -u tests/view.py --atelier Coast
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
           name: Xel-browser-${{ runner.os }}-x64
@@ -76,4 +83,5 @@ jobs:
             build/Xel-*-x64.*
             build/xel-3d-studio.zip
             build/Browser-*.png
+            build/Atelier-Coast.png
           if-no-files-found: error
