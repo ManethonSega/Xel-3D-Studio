@@ -79,7 +79,7 @@ Standalone works without a ChatGPT account and has no built-in language model. O
 
 ## What has been tested
 
-[Run 34](docs/Run34.md#what-was-tested) passed on Windows and Ubuntu 24.04 with **10 new briefs, 30 initial designs and 10 revisions per platform**. The tests reopen STEP, measure exported STL geometry, read 3MF with an independent library, slice each design and exercise browser export and project recovery. [Windows and Linux results](https://github.com/ManethonSega/Xel-3D-Studio/actions/runs/53151041732) · [Recorded visual reviews](tests/run34_reviews.json)
+[Run 34](docs/Run34.md#what-was-tested) passed on Windows and Ubuntu 24.04 with **10 new briefs, 30 initial designs and 10 revisions per platform**. The tests reopen STEP, measure exported STL geometry, read 3MF with an independent library, slice each design and exercise browser export and project recovery. [Windows and Linux results](https://github.com/ManethonSega/Xel-3D-Studio/actions/runs/53151041732) · [Recorded visual reviews](tests/run34_reviews.json) · [Release checks and binary hashes](docs/Run34.md#release-verification)
 
 The trials use explicit functional translations and replay critiques from inspection of the Linux views. They do not measure unrestricted prompt understanding, physical strength or independent aesthetic approval.
 

@@ -51,6 +51,27 @@ The [generator commit](https://github.com/ManethonSega/Xel-3D-Studio/commit/3ded
 
 This is software verification. No signed-in ChatGPT Desktop session, outside design jury, physical prints, loaded stability tests or calibrated strength measurements are represented by these results.
 
+## Release verification
+
+All 184 GitHub Actions jobs passed across the implementation and follow-up checks. This includes repeat builds. The operating systems have different legacy coverage. Both ran the entire new product suite.
+
+| Workflow | Passed jobs |
+| --- | ---: |
+| [Windows plugin and recovery](https://github.com/ManethonSega/Xel-3D-Studio/actions/runs/53150396131) and [repeat after the interface fix](https://github.com/ManethonSega/Xel-3D-Studio/actions/runs/53151041643) | 61 + 61 |
+| [Desktop and browser](https://github.com/ManethonSega/Xel-3D-Studio/actions/runs/53150396110) and [repeat](https://github.com/ManethonSega/Xel-3D-Studio/actions/runs/53151041691) | 2 + 2 |
+| [Existing product designs](https://github.com/ManethonSega/Xel-3D-Studio/actions/runs/53150396055) | 43 |
+| [Prediction](https://github.com/ManethonSega/Xel-3D-Studio/actions/runs/53150396043), [geometry](https://github.com/ManethonSega/Xel-3D-Studio/actions/runs/53150396046) and [design guards](https://github.com/ManethonSega/Xel-3D-Studio/actions/runs/53150396189) | 6 + 3 + 1 |
+| [Run 34 native builds](https://github.com/ManethonSega/Xel-3D-Studio/actions/runs/53151041732) and [shared release build with both OS tests](https://github.com/ManethonSega/Xel-3D-Studio/actions/runs/53151887426) | 2 + 3 |
+
+The standalone downloads were built on their respective platforms. The private 0.39.0 package uses one Linux cross-build. The [Windows runner](https://github.com/ManethonSega/Xel-3D-Studio/actions/runs/53151887426/job/164594330333) and [Linux runner](https://github.com/ManethonSega/Xel-3D-Studio/actions/runs/53151887426/job/164594330413) verified both hashes and ran the suite on their native executable.
+
+| Private release binary | SHA-256 |
+| --- | --- |
+| `xel.exe` | `17cd9cf6ca99287257b3dc62999c5693bfdd014531d6f6ff7ab6f9c69fa1cf5f` |
+| `xel` | `9c0719e2437e8e13ee9a8f672ecc145013adceb1fb9c6c00dc02c3502a3d015e` |
+
+After publication, all 31 files retrieved from the private release matched the staged package byte for byte. The retrieved copy passed native loader discovery and all ten product cases on Linux.
+
 ## Ten design reviews
 
 Open a row to compare the original three designs with the revision. The volume is solid geometry. Filament length comes from the slicer, which also accounts for walls and infill.
