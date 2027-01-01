@@ -15,7 +15,7 @@ import (
 	"time"
 )
 
-//go:embed explore.py sculpt.py intent.py reconstruct.py artfit.py print_project.py direction.py surfaces.py outside.py atelier.py atelier_worker.py fidelity.py fins.py creative.py artwork.py assembly.py spatial.py camdrive.py bevel.py architect.py motion.py synthesis.py cad.py connectors.py mechanics.py vise.py manufacture.py car.py dfam.py transmission.py gears.py linkage.py iris.py
+//go:embed invent.py explore.py sculpt.py intent.py reconstruct.py artfit.py print_project.py direction.py surfaces.py outside.py atelier.py atelier_worker.py fidelity.py fins.py creative.py artwork.py assembly.py spatial.py camdrive.py bevel.py architect.py motion.py synthesis.py cad.py connectors.py mechanics.py vise.py manufacture.py car.py dfam.py transmission.py gears.py linkage.py iris.py
 var assemblyFiles embed.FS
 
 func assemblySchema() M {
@@ -47,8 +47,8 @@ func assemblySchema() M {
 			"nozzle": num, "layer": num, "modulus": num, "limit": num, "strain": num,
 			"shear": num, "pull": num, "torque": num, "coupon": M{"type": "boolean"},
 			"sites": M{"type": "array", "minItems": 1, "maxItems": 8, "items": site}}},
-		"action":   M{"type": "string", "enum": []string{"build", "correct", "test", "prepare", "status", "open", "review", "study", "judge", "taste", "explore", "refine", "adopt", "recall"}},
-		"brief":    M{"type": "string", "maxLength": 1600, "description": "Explore 2 to 12 interfaces. Example: hold 2 tools 12 mm 16 mm deep; pass 1 strap 14 x 3 mm 6 mm through. Also drain (deep) or locate (high). Optional on 30 mm centers."},
+		"action":   M{"type": "string", "enum": []string{"build", "correct", "test", "prepare", "status", "open", "review", "study", "judge", "taste", "invent", "explore", "refine", "adopt", "recall"}},
+		"brief":    M{"type": "string", "maxLength": 1600, "description": "Invent takes a functional target like move a pointer 24 mm right in 34 degrees, deflect a tab 3 mm under 2 N, grip 22 mm with 3 N per side, or hold 300 mL with a 58 mm opening. Explore takes 2 to 12 interfaces. Example: hold 2 tools 12 mm 16 mm deep; pass 1 strap 14 x 3 mm 6 mm through. Also drain (deep) or locate (high). Optional on 30 mm centers."},
 		"proposal": str, "image": str, "critique": M{"type": "string", "maxLength": 600},
 		"change":         M{"type": "string", "enum": []string{"lighter", "softer", "stronger"}},
 		"kind":           M{"type": "string", "enum": []string{"vise", "custom", "car", "transmission", "iris", "invent", "form"}},
@@ -1113,13 +1113,14 @@ func judgeDesign(args M) (M, error) {
 // Exploration records are local and content-addressed. A design_asset upload
 // cannot stand in for a checked candidate. Only adopt creates a new project.
 func exploration(action string) bool {
-	return action == "explore" || action == "refine" || action == "adopt" || action == "recall"
+	return action == "invent" || action == "explore" || action == "refine" || action == "adopt" || action == "recall"
 }
 
 func exploreProduct(args M) (M, error) {
 	action := arg(args, "action")
 	allowed := map[string]string{
 		"explore": " action brief bed ",
+		"invent":  " action brief bed title ",
 		"refine":  " action proposal image pick change critique ",
 		"adopt":   " action proposal image pick title ",
 		"recall":  " action proposal ",
@@ -1135,7 +1136,10 @@ func exploreProduct(args M) (M, error) {
 	}
 	defer r.Close()
 	payload := M{}
-	if action == "explore" {
+	if action == "explore" || action == "invent" {
+		if _, ok := args["title"]; ok && !titleOK(arg(args, "title")) {
+			return nil, invalid
+		}
 		brief := arg(args, "brief")
 		if len(brief) == 0 || len(brief) > 1600 {
 			return nil, invalid
@@ -1178,6 +1182,9 @@ func exploreProduct(args M) (M, error) {
 			}
 			return modelCall(M{"action": "create", "kind": "solid", "format": "step", "asset": choice["stepHash"], "dimensions": choice["dimensions"], "title": title})
 		}
+		if saved["objective"] != nil {
+			return nil, errors.New("Re-run invent with the revised functional goal. The previous study is unchanged.")
+		}
 		text, change := strings.TrimSpace(arg(args, "critique")), arg(args, "change")
 		if len(text) < 8 || len(text) > 600 || (change != "lighter" && change != "softer" && change != "stronger") {
 			return nil, invalid
@@ -1197,7 +1204,13 @@ func exploreProduct(args M) (M, error) {
 		return nil, e
 	}
 	defer os.RemoveAll(dir)
-	for _, file := range []string{"explore.py", "mechanics.py", "manufacture.py", "dfam.py"} {
+	worker := "explore.py"
+	modules := []string{"explore.py", "mechanics.py", "manufacture.py", "dfam.py"}
+	if action == "invent" {
+		worker = "invent.py"
+		modules = append(modules, worker, "architect.py", "motion.py")
+	}
+	for _, file := range modules {
 		b, err := assemblyFiles.ReadFile(file)
 		if err != nil {
 			return nil, err
@@ -1212,7 +1225,7 @@ func exploreProduct(args M) (M, error) {
 	}
 	ctx, cancel := engineContext(10 * time.Minute)
 	defer cancel()
-	cmd := exec.CommandContext(ctx, eng.python, "-I", "explore.py", eng.parcad, slicer)
+	cmd := exec.CommandContext(ctx, eng.python, "-I", worker, eng.parcad, slicer)
 	cmd.Dir = dir
 	cmd.Stdin = bytes.NewReader(data)
 	for _, key := range []string{"PATH", "SystemRoot", "WINDIR", "TEMP", "TMP", "USERPROFILE", "LOCALAPPDATA", "HOME", "LANG", "LD_LIBRARY_PATH"} {
@@ -1236,7 +1249,7 @@ func exploreProduct(args M) (M, error) {
 		return cadResult(report), nil
 	}
 	options, ok := report["candidates"].([]any)
-	if !ok || (action == "refine" && len(options) != 1) || (action == "explore" && len(options) != 3) {
+	if !ok || len(options) < 1 || len(options) > 3 || (action == "refine" && len(options) != 1) || (action == "explore" && len(options) != 3) {
 		return nil, invalid
 	}
 	for i, raw := range options {
@@ -1265,6 +1278,24 @@ func exploreProduct(args M) (M, error) {
 		return nil, e
 	}
 	report["concept"] = digest(pic)
+	if action == "invent" {
+		var index int
+		if unpack(report["preferred"], &index) != nil || index < 0 || index >= len(options) {
+			return nil, invalid
+		}
+		best := options[index].(M)
+		title := arg(args, "title")
+		if title == "" {
+			title = "Invention " + digest(pic)[:8]
+		}
+		result, err := modelCall(M{"action": "create", "kind": "solid", "format": "step", "asset": best["stepHash"], "dimensions": best["dimensions"], "title": title})
+		if err != nil {
+			return nil, err
+		}
+		saved := result["structuredContent"].(M)
+		report["project"] = saved["project"]
+		report["revision"] = saved["revision"]
+	}
 	if action == "refine" {
 		report["revisionOf"] = args
 	}

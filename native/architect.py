@@ -261,7 +261,7 @@ def points(goal, candidate):
     )
 
 
-def fabricate(goal, candidate):
+def fabricate(goal, candidate, base=None):
     """Compile arbitrary edge incidence into a bottom-up stack of flat bars.
     The first member at a joint owns its post, later bars receive running bores."""
     import cadquery as cq
@@ -287,17 +287,18 @@ def fabricate(goal, candidate):
     def top(j):
         return j * 4.5 + 4
 
-    base = (
-        cq.Workplane("XY")
-        .box(w, d, 4, centered=(False, False, False))
-        .edges("|Z")
-        .fillet(7)
-        .edges(">Z")
-        .chamfer(0.65)
-    )
-    for x, y in product([7, w - 7], [7, d - 7]):
-        if min(abs(complex(x, y) - home[:g])) > 9:
-            base = base.cut(disk(complex(x, y), 2.2, -1, 6))
+    if base is None:
+        base = (
+            cq.Workplane("XY")
+            .box(w, d, 4, centered=(False, False, False))
+            .edges("|Z")
+            .fillet(7)
+            .edges(">Z")
+            .chamfer(0.65)
+        )
+        for x, y in product([7, w - 7], [7, d - 7]):
+            if min(abs(complex(x, y) - home[:g])) > 9:
+                base = base.cut(disk(complex(x, y), 2.2, -1, 6))
     parts = {}
     colors = {}
     attachments = {}
