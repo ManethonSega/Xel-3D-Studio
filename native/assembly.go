@@ -15,7 +15,7 @@ import (
 	"time"
 )
 
-//go:embed sculpt.py intent.py reconstruct.py artfit.py print_project.py direction.py surfaces.py outside.py atelier.py atelier_worker.py fidelity.py fins.py creative.py artwork.py assembly.py spatial.py camdrive.py bevel.py architect.py motion.py synthesis.py cad.py connectors.py mechanics.py vise.py manufacture.py car.py dfam.py transmission.py gears.py linkage.py iris.py
+//go:embed explore.py sculpt.py intent.py reconstruct.py artfit.py print_project.py direction.py surfaces.py outside.py atelier.py atelier_worker.py fidelity.py fins.py creative.py artwork.py assembly.py spatial.py camdrive.py bevel.py architect.py motion.py synthesis.py cad.py connectors.py mechanics.py vise.py manufacture.py car.py dfam.py transmission.py gears.py linkage.py iris.py
 var assemblyFiles embed.FS
 
 func assemblySchema() M {
@@ -47,7 +47,10 @@ func assemblySchema() M {
 			"nozzle": num, "layer": num, "modulus": num, "limit": num, "strain": num,
 			"shear": num, "pull": num, "torque": num, "coupon": M{"type": "boolean"},
 			"sites": M{"type": "array", "minItems": 1, "maxItems": 8, "items": site}}},
-		"action":         M{"type": "string", "enum": []string{"build", "correct", "test", "prepare", "status", "open", "review", "study", "judge", "taste"}},
+		"action":   M{"type": "string", "enum": []string{"build", "correct", "test", "prepare", "status", "open", "review", "study", "judge", "taste", "explore", "refine", "adopt", "recall"}},
+		"brief":    M{"type": "string", "maxLength": 1600, "description": "Explore 2 to 12 interfaces. Example: hold 2 tools 12 mm 16 mm deep; pass 1 strap 14 x 3 mm 6 mm through. Also drain (deep) or locate (high). Optional on 30 mm centers."},
+		"proposal": str, "image": str, "critique": M{"type": "string", "maxLength": 600},
+		"change":         M{"type": "string", "enum": []string{"lighter", "softer", "stronger"}},
 		"kind":           M{"type": "string", "enum": []string{"vise", "custom", "car", "transmission", "iris", "invent", "form"}},
 		"preferenceNote": M{"type": "string", "maxLength": 500, "description": "Only in taste. Omit to inspect, set after opt-in, empty to forget."}, "judgment": M{"type": "string", "maxLength": 8192, "description": "Render-bound scores and explained feature checks for judge."},
 		"outside":      M{"type": "string", "maxLength": 32768, "description": "Exterior study JSON. Optional sculpt transaction edits named regions with local profiles, surface changes, Boolean tools and measured probes. Review geometry.image on the fitted STEP. Set direction.design.brief to interpret language with bounded controls, optional feature locks, freedom and Invent, Reinterpret or Replicate mode. For automatic surface reconstruction include direction.design.reconstruct with editable forms and optional locks. Supply only to action study before designing mechanics."},
@@ -150,7 +153,7 @@ func assemblyCall(args M) (M, error) {
 			return nil, invalid
 		}
 	} else {
-		if action != "study" && action != "build" && action != "correct" && action != "test" && action != "prepare" {
+		if action != "study" && action != "build" && action != "correct" && action != "test" && action != "prepare" && !exploration(action) {
 			return nil, invalid
 		}
 		if pendingAssembly != nil {
@@ -169,7 +172,12 @@ func assemblyCall(args M) (M, error) {
 	}
 }
 
-func assemble(args M) (M, error) { return assembleVariant(args, nil) }
+func assemble(args M) (M, error) {
+	if exploration(arg(args, "action")) {
+		return exploreProduct(args)
+	}
+	return assembleVariant(args, nil)
+}
 func assembleVariant(args M, trial *variant) (M, error) {
 	eng, e := installed()
 	if e != nil {
@@ -1100,4 +1108,174 @@ func judgeDesign(args M) (M, error) {
 	data["studioMode"] = "studio"
 	res["content"] = cadResult(M{"project": m.Project, "revision": data["revision"], "direction": dir})["content"]
 	return designImages(r, res, report)
+}
+
+// Exploration records are local and content-addressed. A design_asset upload
+// cannot stand in for a checked candidate. Only adopt creates a new project.
+func exploration(action string) bool {
+	return action == "explore" || action == "refine" || action == "adopt" || action == "recall"
+}
+
+func exploreProduct(args M) (M, error) {
+	action := arg(args, "action")
+	allowed := map[string]string{
+		"explore": " action brief bed ",
+		"refine":  " action proposal image pick change critique ",
+		"adopt":   " action proposal image pick title ",
+		"recall":  " action proposal ",
+	}
+	for k := range args {
+		if k == "" || strings.Contains(k, " ") || !strings.Contains(allowed[action], " "+k+" ") {
+			return nil, invalid
+		}
+	}
+	r, e := designRoot()
+	if e != nil {
+		return nil, e
+	}
+	defer r.Close()
+	payload := M{}
+	if action == "explore" {
+		brief := arg(args, "brief")
+		if len(brief) == 0 || len(brief) > 1600 {
+			return nil, invalid
+		}
+		payload["brief"] = brief
+		if val, ok := args["bed"]; ok {
+			var bed []float64
+			if unpack(val, &bed) != nil || len(bed) != 3 {
+				return nil, invalid
+			}
+			payload["bed"] = bed
+		}
+	} else {
+		id := arg(args, "proposal")
+		if !assetID.MatchString(id) {
+			return nil, invalid
+		}
+		b, e := r.ReadFile("explore-" + id + ".json")
+		var saved M
+		if e != nil || digest(b) != id || json.Unmarshal(b, &saved) != nil || saved["passed"] != true {
+			return nil, invalid
+		}
+		if action == "recall" {
+			saved["proposal"] = id
+			return designImages(r, cadResult(saved), saved)
+		}
+		options, ok := saved["candidates"].([]any)
+		var pick int
+		if !ok || args["pick"] == nil || unpack(args["pick"], &pick) != nil || pick < 0 || pick >= len(options) || arg(args, "image") != arg(saved, "concept") {
+			return nil, invalid
+		}
+		choice, ok := options[pick].(M)
+		if !ok {
+			return nil, invalid
+		}
+		if action == "adopt" {
+			title := arg(args, "title")
+			if title == "" {
+				title = "Product study"
+			}
+			return modelCall(M{"action": "create", "kind": "solid", "format": "step", "asset": choice["stepHash"], "dimensions": choice["dimensions"], "title": title})
+		}
+		text, change := strings.TrimSpace(arg(args, "critique")), arg(args, "change")
+		if len(text) < 8 || len(text) > 600 || (change != "lighter" && change != "softer" && change != "stronger") {
+			return nil, invalid
+		}
+		payload = M{"brief": saved["brief"], "bed": saved["bed"], "prior": choice, "change": change}
+	}
+	eng, e := installed()
+	if e != nil {
+		return nil, e
+	}
+	slicer, e := slicerPath()
+	if e != nil {
+		return nil, e
+	}
+	dir, e := os.MkdirTemp("", "xel-explore-")
+	if e != nil {
+		return nil, e
+	}
+	defer os.RemoveAll(dir)
+	for _, file := range []string{"explore.py", "mechanics.py", "manufacture.py", "dfam.py"} {
+		b, err := assemblyFiles.ReadFile(file)
+		if err != nil {
+			return nil, err
+		}
+		if err = os.WriteFile(filepath.Join(dir, file), b, 0600); err != nil {
+			return nil, err
+		}
+	}
+	data, e := json.Marshal(payload)
+	if e != nil {
+		return nil, e
+	}
+	ctx, cancel := engineContext(10 * time.Minute)
+	defer cancel()
+	cmd := exec.CommandContext(ctx, eng.python, "-I", "explore.py", eng.parcad, slicer)
+	cmd.Dir = dir
+	cmd.Stdin = bytes.NewReader(data)
+	for _, key := range []string{"PATH", "SystemRoot", "WINDIR", "TEMP", "TMP", "USERPROFILE", "LOCALAPPDATA", "HOME", "LANG", "LD_LIBRARY_PATH"} {
+		if v, ok := os.LookupEnv(key); ok {
+			cmd.Env = append(cmd.Env, key+"="+v)
+		}
+	}
+	if e = os.WriteFile(filepath.Join(dir, "live.py"), livePython, 0600); e != nil {
+		return nil, e
+	}
+	out, e := cmd.Output()
+	if e != nil {
+		return nil, fmt.Errorf("Local product study failed, no project changed: %w", e)
+	}
+	var report M
+	lines := bytes.Split(bytes.TrimSpace(out), []byte("\n"))
+	if json.Unmarshal(lines[len(lines)-1], &report) != nil {
+		return nil, invalid
+	}
+	if report["passed"] != true {
+		return cadResult(report), nil
+	}
+	options, ok := report["candidates"].([]any)
+	if !ok || (action == "refine" && len(options) != 1) || (action == "explore" && len(options) != 3) {
+		return nil, invalid
+	}
+	for i, raw := range options {
+		item, ok := raw.(M)
+		if !ok {
+			return nil, invalid
+		}
+		path := filepath.Join(dir, fmt.Sprint(i))
+		step, e := os.ReadFile(path + ".step")
+		if e != nil || digest(step) != item["stepHash"] {
+			return nil, invalid
+		}
+		archive, e := os.ReadFile(path + ".zip")
+		if e != nil {
+			return nil, e
+		}
+		if e = storeAssembly(item, step, archive); e != nil {
+			return nil, e
+		}
+	}
+	pic, e := os.ReadFile(filepath.Join(dir, "Review.png"))
+	if e != nil {
+		return nil, e
+	}
+	if _, e = assetCall(M{"blob": base64.StdEncoding.EncodeToString(pic)}); e != nil {
+		return nil, e
+	}
+	report["concept"] = digest(pic)
+	if action == "refine" {
+		report["revisionOf"] = args
+	}
+	record, e := json.Marshal(report)
+	if e != nil {
+		return nil, e
+	}
+	id := digest(record)
+	if e = liveWrite(r, "explore-"+id+".json", record); e != nil {
+		return nil, e
+	}
+	report["proposal"] = id
+	return designImages(r, cadResult(report), report)
 }

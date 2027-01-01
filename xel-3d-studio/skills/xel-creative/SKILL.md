@@ -5,6 +5,15 @@ description: Lead industrial design, styling and visual refinement of printable 
 
 # Product design
 
+## Exploring unfamiliar products
+
+For new rigid parts with two to twelve top-access interfaces, start with the user's purpose and mating items. Ask about missing dimensions or fit. Keep the original brief in conversation. Translate only confirmed functional requirements into assembly action explore after cad_setup. Never provide a body, coordinates, a named design template or executable code. A 3D assembly with joints, an exterior sculpt or a freeform reference still uses the dedicated workflows below. Never silently reduce those requests to a flat part.
+
+- Use brief, a string of lines separated by newlines or semicolons. Each line is a verb, count, alphabetic item label, nominal round diameter or width x depth, then engagement. Examples include "hold 2 tools 16 mm 12 mm deep", "drain 2 tools 18 mm 15 mm deep", "pass 1 strap 14 x 3 mm 6 mm through" and "locate 3 bores 8 mm 9 mm high on 30 mm centers". A pitch locks one horizontal row. Use bed [width,depth,height] in mm if known.
+- Confirm the 0.35 mm allowance per side, 3.2 mm floor, 2.4 mm rim and upward access are suitable. Pass describes the length of the through guide. Drain needs free space below the outlet. Locate sizes the pins inside mating bores. Body envelopes outside the mating surfaces and loaded stability need separate checks. Do not promise load capacity.
+- Continue action status with job while ready is false. Stop and explain any failed check. Inspect both views of the returned image. Compare the three layouts for access, balance, unnecessary material and silhouette. The preferred index only ranks volume. Independently identify a visible problem, then use action refine with proposal, image equal to concept, zero-based pick, a short critique and change set to softer, lighter or stronger (wider webs only). The change selects the operation. The text records your reasoning. Inspect the new image before choosing. Retain the original when better. Never claim an unseen review.
+- Use action recall with proposal to reopen a study. Use adopt with proposal, image, pick and title to save the selected STEP as a new project, then open it in the workspace. A refined study has one candidate at index 0. Give the user the study ID so they can reopen it from Projects > Explore a product to export the chosen ZIP. Do not conflate digital clearance and slicing checks with a real print.
+
 Use xel-plate for the single live workspace, setup, protected engineering, local files and export. Start the workspace at the first request. Reuse its token. Use a fresh live_build run for each operation and poll status until finished. Keep the final revision there.
 
 ## Direct geometry refinement

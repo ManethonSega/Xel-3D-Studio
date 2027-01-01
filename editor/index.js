@@ -1,3 +1,4 @@
+import { exploration } from './explore.js';
 import { receivedRun, updateLive, liveActive, showLog, liveError } from './live.js';
 import { buildMechanism, packageDownload } from './assembly.js';
 import { openStudio, closeStudio, studioBusy } from './open3d/bridge.js';
@@ -1176,6 +1177,7 @@ async function openCard(row) {
   catch(e) { el('welcome').textContent = e.message; }
 }
 window.launchXel = task(landing);
+exploration(show, guard);
 btn('homeMode', async () => {guard(); await landing(false);});
 btn('resumeLast', () => openCard(cards[0]));
 function filesHome() { mode(true); toggleFiles(true); }
