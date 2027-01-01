@@ -72,6 +72,11 @@ jobs:
           sudo apt-get install -y libglu1-mesa libgtk-3-0t64 libgl1 libxrender1 libxkbcommon0 libwebkit2gtk-4.1-0
       - name: Verify multi-plate packing, pause, recovery and reprint on the shared binaries
         run: python -u tests/view.py --jobs
+      # Run the same verified installer up front to retain the package name
+      # and full diagnostic if a third-party download fails on a fresh runner.
+      - name: Provision Linux engines with visible download diagnostics
+        if: runner.os == 'Linux'
+        run: python3 -I -B -u packaging/install.py
       - name: Test ten targets, independent gauges, restart and interactive browser
         run: python -u tests/run35.py
       - name: Test ten combined products, measured interfaces and assembly motion
