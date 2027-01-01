@@ -1,7 +1,7 @@
 name: Run 35 motion, compliant mechanisms and hollow products
 on:
   push:
-    paths: ["native/**", "editor/**", "xel-3d-studio/**", "tests/run35*", "tests/workflow.py", "tests/assembly_check.py", ".github/workflows/run35.yml"]
+    paths: ["native/**", "editor/**", "xel-3d-studio/**", "tests/run35*", "packaging/install.py", "tests/workflow.py", "tests/assembly_check.py", ".github/workflows/run35.yml"]
   workflow_dispatch:
 permissions:
   contents: read
@@ -18,6 +18,7 @@ jobs:
         with:
           go-version: '1.26.4'
           cache: false
+      - run: python tests/run35_download.py
       - run: python native/build.py
       # The crash-recovery test recompiles a throwaway host using the generated editor.
       - name: Verify Linux project recovery with the generated editor bundle

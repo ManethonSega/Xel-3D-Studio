@@ -10,6 +10,7 @@
 - Recheck the combined STEP and bonded drive interfaces. Use exact planar face heights for attachment, independent of mesh tolerance.
 - Added an **Inspect goal** control, a rotating carrier envelope and an export report with positions, component measurements and full sampled motion.
 - Added [ten combined trials](tests/run35_combined.py) to the Windows and Linux workflow. The existing single-goal, fitting and assembly tools remain available.
+- Linux setup can fetch Blender from [listed mirrors](https://projects.blender.org/infrastructure/mirror/wiki) if its primary server is unavailable. Every source must match the pinned SHA-256 before extraction.
 
 ## 0.40.0
 

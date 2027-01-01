@@ -44,20 +44,35 @@ def fix_slicer_launcher(folder):
         launcher.write_bytes(script.replace(old, new, 1))
 
 
+def download(name, url, expected, archive):
+    sources = [url]
+    if name == "runtime":
+        sources.append("https://snapshot.debian.org/file/a4073da1021b237291f91513e2ad724626cc6859")
+    elif url.startswith("https://download.blender.org/release/"):
+        # https://projects.blender.org/infrastructure/mirror/wiki
+        path = url.removeprefix("https://download.blender.org/")
+        sources.extend("https://" + host + "/blender/" + path for host in
+                       ("ftp.halifax.rwth-aachen.de", "mirror.fcix.net"))
+    for source in sources:
+        try:
+            urllib.request.urlretrieve(source, archive)
+        except OSError as error:
+            if source == sources[-1]:
+                raise
+            print(f"{name} unavailable from {source} ({error}), trying mirror", flush=True)
+            continue
+        with archive.open("rb") as f:
+            if hashlib.file_digest(f, "sha256").hexdigest() != expected:
+                raise ValueError(f"{name} download failed SHA-256 verification")
+        return
+
+
 def unpack(name, url, expected):
     print("Installing", name, flush=True)
     with tempfile.TemporaryDirectory(dir=ROOT) as folder:
         stage = Path(folder)
         archive = stage/"download"
-        try:
-            urllib.request.urlretrieve(url, archive)
-        except OSError:
-            if name != "runtime":
-                raise
-            urllib.request.urlretrieve("https://snapshot.debian.org/file/a4073da1021b237291f91513e2ad724626cc6859", archive)
-        with archive.open("rb") as f:
-            if hashlib.file_digest(f, "sha256").hexdigest() != expected:
-                raise ValueError(f"{name} download failed SHA-256 verification")
+        download(name, url, expected, archive)
         if name == "squashfs-root":
             archive.chmod(0o700)
             run(archive, "--appimage-extract", cwd=stage, stdout=subprocess.DEVNULL)
