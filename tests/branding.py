@@ -1,4 +1,5 @@
 """Check the real packaged workspace, Studio and replay in the host harness."""
+import json
 from pathlib import Path
 from playwright.sync_api import expect
 
@@ -13,7 +14,9 @@ def exercise(page, ui, initial, server, saved):
     page.set_viewport_size({"width": 1240, "height": 920})
     home = ui.locator("#root > header")
     surface = ui.locator("#studioHost .page > header")
-    artwork = (Path(__file__).resolve().parents[1] / "xel-3d-studio/assets/xel.svg").read_text()
+    plugin = Path(__file__).resolve().parents[1] / "xel-3d-studio"
+    artwork = (plugin / "assets/xel.svg").read_text(encoding="utf-8")
+    version = json.loads((plugin / "plugin.json").read_bytes())["version"]
     def check_mark(view):
         svg = view.locator("[data-xel-mark] svg")
         expect(svg).to_be_visible()
@@ -30,7 +33,7 @@ def exercise(page, ui, initial, server, saved):
         about.click()
         expect(dialog).to_be_visible()
         check_mark(dialog)
-        expect(dialog).to_contain_text("Mechanical Design · v0.38.0")
+        expect(dialog).to_contain_text(f"Mechanical Design · v{version}")
         dialog.locator("summary").click()
         text = dialog.locator("pre")
         expect(text).to_contain_text("Copyright 2026 The Open3DBuilds contributors")

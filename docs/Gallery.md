@@ -1,8 +1,18 @@
-# Xel 3D Studio | Plugin gallery
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="../xel-3d-studio/assets/logo-dark.png">
+    <img width="112" height="112" src="../xel-3d-studio/assets/logo.png" alt="Xel chameleon">
+  </picture>
+</p>
+
+<h1 align="center">Xel 3D Studio</h1>
+<p align="center">Design printable parts, test moving assemblies and prepare a build plate.</p>
+
+[Gearbox](#planetary-gearbox) · [Car](#coast-car) · [Bracket](#right-angle-bracket) · [Vise](#self-centering-vise) · [Hand driver](#hand-driver)
 
 [Overview](../README.md) · [Desktop setup](Run33.md) · [Illustrated guide](Guide.md) · [Support](https://github.com/ManethonSega/Xel-3D-Studio/issues)
 
-These five screenshots come from Xel workspaces across several releases. The models show what you can inspect before printing. Older versions can have different controls.
+Five real workspace views from Windows and Linux. Some controls have moved since the earlier captures.
 
 ## Planetary gearbox
 

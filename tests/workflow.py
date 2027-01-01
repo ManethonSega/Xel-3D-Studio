@@ -16,6 +16,7 @@ OUT = ROOT / "build"
 FILES = ["assets/xel.svg", "assets/xel-dark.svg", "occt.wasm.gz","sections.wasm.gz","EDITOR-LICENSES.txt","plugin.json", "mcp.json", "workspace.html", "xel.exe", "xel", "install.py", "surface", "plate.step.in", "GO-LICENSE.txt", "skills/xel-plate/SKILL.md","skills/xel-creative/SKILL.md"]
 
 FILES += ["assets/xel.png", "assets/xel-dark.png",
+          "assets/logo.png", "assets/logo-dark.png", "assets/icon.png", "assets/icon-dark.png",
           "skills/xel-plate/agents/openai.yaml", "skills/xel-creative/agents/openai.yaml"]
 FILES += sorted(p.relative_to(ROOT / "xel-3d-studio").as_posix()
                 for p in (ROOT / "xel-3d-studio/assets/screenshots").glob("*.png"))
@@ -23,8 +24,10 @@ FILES += sorted(p.relative_to(ROOT / "xel-3d-studio").as_posix()
 
 def check_listing(archive, manifest):
     info = manifest["extensions"]["com.openai"]["interface"]
-    assert info["websiteURL"] == manifest["homepage"] == manifest["repository"]
-    assert info["supportURL"] == info["websiteURL"] + "/issues"
+    assert manifest["homepage"] == manifest["repository"]
+    assert info["websiteURL"] == manifest["repository"] + "/blob/main/docs/Gallery.md"
+    assert info["supportURL"] == manifest["repository"] + "/issues"
+    gallery = (ROOT / "docs/Gallery.md").read_text(encoding="utf-8")
     assert info["category"] == "Creativity"
     assert 0 < len(info["shortDescription"]) <= 30
     assert len(manifest["description"]) < len(info["longDescription"]) <= 4000
@@ -37,11 +40,13 @@ def check_listing(archive, manifest):
 
     for suffix in ("", "Dark"):
         logo = info["logo"+suffix]
-        assert info["composerIcon"+suffix] == logo
+        assert png(info["composerIcon"+suffix]) == (128, 128)
+        assert "../xel-3d-studio/" + logo[2:] in gallery
         assert png(logo) == (512, 512)
     assert info["logo"] != info["logoDark"]
     assert len(set(info["screenshots"])) == len(info["screenshots"]) == 5
     for shot in info["screenshots"]:
+        assert "../xel-3d-studio/" + shot[2:] in gallery
         width, height = png(shot)
         assert width >= 1000 and height >= 700
 
