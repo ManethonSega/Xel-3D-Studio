@@ -19,6 +19,9 @@ jobs:
           go-version: '1.26.4'
           cache: false
       - run: python native/build.py
+      # The crash-recovery test recompiles a throwaway host using the generated editor.
+      - name: Verify Linux project recovery with the generated editor bundle
+        run: python -u tests/projects.py
       - name: Record both binaries and their editor dependencies
         working-directory: build
         run: sha256sum xel xel.exe occt.wasm.gz sections.wasm.gz EDITOR-LICENSES.txt > SHA256SUMS
@@ -73,10 +76,9 @@ jobs:
         run: python -u tests/run35.py
       - name: Test ten combined products, measured interfaces and assembly motion
         run: python -u tests/run35_combined.py
-      - name: Verify the Linux editor, projects and existing engineering tools
+      - name: Verify the Linux editor and existing engineering tools
         if: runner.os == 'Linux'
         run: |
-          python -u tests/projects.py
           python -u tests/view.py --branding
           python -u tests/view.py --interface
           python -u tests/view.py --design
