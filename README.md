@@ -73,7 +73,7 @@ In standalone mode, enter [two lines of fit requirements](docs/Run34.md#try-the-
 | **Standalone browser** | Extract the [Windows package](docs/Run32.md#windows) and open **Start Xel.cmd** | Extract the [Linux package](docs/Run32.md#linux) and run `./xel web` |
 | **ChatGPT website** (optional) | [Private MCP connection](docs/Run32.md#connect-chatgpt-web) | [Private MCP connection](docs/Run32.md#connect-chatgpt-web) |
 
-[**Windows download**](https://github.com/ManethonSega/Xel-3D-Studio/actions/runs/53182409576/artifacts/18419176378) · [**Linux download**](https://github.com/ManethonSega/Xel-3D-Studio/actions/runs/53182409576/artifacts/18419366333) · [Latest builds](https://github.com/ManethonSega/Xel-3D-Studio/actions/workflows/run32.yml) · [Build from source](docs/Tools.md#build-from-source) · [Back up your projects](docs/Run32.md#storage-and-recovery)
+[**Windows download**](https://github.com/ManethonSega/Xel-3D-Studio/actions/runs/53190702946/artifacts/18422161948) · [**Linux download**](https://github.com/ManethonSega/Xel-3D-Studio/actions/runs/53190702946/artifacts/18422586156) · [Latest builds](https://github.com/ManethonSega/Xel-3D-Studio/actions/workflows/run32.yml) · [Build from source](docs/Tools.md#build-from-source) · [Back up your projects](docs/Run32.md#storage-and-recovery)
 
 Sign in to GitHub for downloads. Extract the platform archive inside the Actions ZIP to run standalone. The separate `xel-3d-studio.zip` contains the desktop plugin.
 
@@ -111,7 +111,7 @@ Standalone works without a ChatGPT account and has no built-in language model. O
 
 ## What has been tested
 
-[Run 35](docs/Run35.md) checks ten single goals and ten combined briefs on Windows and Ubuntu 24.04. Tests measure linkage trajectories, independently calculate beam deflection, probe grip gaps and integrate cavity volumes from STL. [Results and build artifacts](https://github.com/ManethonSega/Xel-3D-Studio/actions/runs/53182537488)
+[Run 35](docs/Run35.md) checks ten single goals and ten combined briefs on Windows and Ubuntu 24.04. Tests measure linkage trajectories, independently calculate beam deflection, probe grip gaps and integrate cavity volumes from STL. [Results and build artifacts](https://github.com/ManethonSega/Xel-3D-Studio/actions/runs/53190702965)
 
 [Run 34](docs/Run34.md#what-was-tested) passed on Windows and Ubuntu 24.04 with **10 new briefs, 30 initial designs and 10 revisions per platform**. The tests reopen STEP, measure exported STL geometry, read 3MF with an independent library, slice each design and exercise browser export and project recovery. [Windows and Linux results](https://github.com/ManethonSega/Xel-3D-Studio/actions/runs/53151041732) · [Recorded visual reviews](tests/run34_reviews.json) · [Release checks and binary hashes](docs/Run34.md#release-verification)
 

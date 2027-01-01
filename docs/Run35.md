@@ -1,6 +1,6 @@
 # Run 35 · Invent from a goal
 
-[Home](../README.md) · [Solver](../native/invent.py) · [Acceptance tests](../tests/run35.py) · [Windows and Linux results](https://github.com/ManethonSega/Xel-3D-Studio/actions/runs/53182537488)
+[Home](../README.md) · [Solver](../native/invent.py) · [Acceptance tests](../tests/run35.py) · [Windows and Linux results](https://github.com/ManethonSega/Xel-3D-Studio/actions/runs/53190702965)
 
 Give Xel a measurable effect. It chooses the geometry, searches for feasible candidates, checks the exports, ranks the survivors and saves its first choice in Projects. No template, pivot locations, CAD file or intermediate choice is required. Each successful study keeps one to three alternatives including the winner.
 
@@ -121,7 +121,9 @@ For the original single-goal trials, the [production change](https://github.com/
 
 ## Release verification
 
-[The Windows and Ubuntu jobs](https://github.com/ManethonSega/Xel-3D-Studio/actions/runs/53182537488) each passed ten single goals and ten combined briefs, with 60 verified designs per platform. Both passed project recovery, browser downloads and the 24-plate pause and resume test. Both used the same pair of release binaries. [The previous fitting trials](https://github.com/ManethonSega/Xel-3D-Studio/actions/runs/53182409520) and [desktop loader and browser checks](https://github.com/ManethonSega/Xel-3D-Studio/actions/runs/53182409576) also passed on both systems.
+[The Windows and Ubuntu jobs](https://github.com/ManethonSega/Xel-3D-Studio/actions/runs/53190702965) each passed ten single goals and ten combined briefs, with 60 verified designs per platform. Both passed project recovery, browser downloads and the 24-plate pause and resume test. Both used the same pair of release binaries. [The previous fitting trials](https://github.com/ManethonSega/Xel-3D-Studio/actions/runs/53182409520) and [desktop loader and browser checks](https://github.com/ManethonSega/Xel-3D-Studio/actions/runs/53190702946) also passed on both systems.
+
+A clean Ubuntu installation intermittently received HTTP 403 while downloading Blender. The Linux installer now tries two [Blender mirrors](https://projects.blender.org/infrastructure/mirror/wiki) after a download failure and verifies the same pinned checksum before extraction. [Offline tests](../tests/run35_download.py) cover unavailable servers and corrupted downloads. The final Windows and Ubuntu jobs also tested automatic installation and repair in fresh profiles.
 
 During testing, the mesh bounding box introduced a 0.0066 mm gap at the output collar. The final implementation uses exact CAD vertex heights on the mating faces and checks both interfaces after reopening the STEP.
 
