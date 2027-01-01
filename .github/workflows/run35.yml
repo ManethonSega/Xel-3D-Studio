@@ -71,6 +71,8 @@ jobs:
         run: python -u tests/view.py --jobs
       - name: Test ten targets, independent gauges, restart and interactive browser
         run: python -u tests/run35.py
+      - name: Test ten combined products, measured interfaces and assembly motion
+        run: python -u tests/run35_combined.py
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         if: always()
         with:
