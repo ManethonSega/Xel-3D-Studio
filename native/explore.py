@@ -34,7 +34,7 @@ WALL = 2.4
 FLOOR = 3.2
 
 
-def parse(brief):
+def parse(brief, minimum=2):
     groups = []
     for line in re.split(r"[;\n]", brief.lower().strip()):
         m = RULE.fullmatch(" ".join(line.strip().rstrip(".").split()))
@@ -51,7 +51,7 @@ def parse(brief):
         require(not pitch or (count > 1 and w+2*GAP+2*WALL+.5 <= p <= 170), "Infeasible center distance.")
         groups.append(dict(mode=mode, label=label, count=count, width=w, depth=d, height=h,
                            round=not depth, pitch=p))
-    require(2 <= sum(g["count"] for g in groups) <= 12, "Specify 2 to 12 interfaces.")
+    require(minimum <= sum(g["count"] for g in groups) <= 12, "Specify 2 to 12 interfaces.")
     return groups
 
 

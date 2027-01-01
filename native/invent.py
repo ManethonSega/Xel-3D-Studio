@@ -16,6 +16,7 @@ from shapely.geometry import LineString, MultiPoint, box
 from shapely.affinity import scale, translate
 from shapely.ops import unary_union
 import architect
+import composition
 from dfam import slice_plate
 from explore import render
 from manufacture import mesh_of, printable, plates
@@ -219,10 +220,7 @@ def flexures(g,bed,stats):
 
 def flex_body(option):
     _,shape,data = option
-    def wire(ring):
-        return cq.Wire.makePolygon([cq.Vector(x,y,0) for x,y in list(ring.coords)[:-1]],close=True)
-    part = cq.Solid.extrudeLinear(wire(shape.exterior),[wire(r) for r in shape.interiors],
-                                  cq.Vector(0,0,data["depth"]))
+    part = composition.prism_with_slots(shape,data["depth"])
     for s in (-1,1):
         part = part.cut(cq.Solid.makeCylinder(1.8,data["depth"]+2,(-6,s*data["mountPitch"]/2,-1)))
     require(len(part.Solids())==1,"Spring branches must share a root.")
@@ -388,8 +386,11 @@ def linkage(option):
 
 def manufacture(option,goal,bed,index):
     domain = goal["domain"]
-    maker = dict(motion=linkage, elastic=flex_body, grip=flex_body, capacity=shell_body)[domain]
-    parts,proof,notes = maker(option)
+    if domain=="product":
+        parts,proof,notes = composition.make(option,goal,sys.modules[__name__])
+    else:
+        maker = dict(motion=linkage, elastic=flex_body, grip=flex_body, capacity=shell_body)[domain]
+        parts,proof,notes = maker(option)
     combined = cq.Compound.makeCompound(list(parts.values()))
     dest = Path(f"{index}.step")
     combined.exportStep(str(dest))
@@ -412,15 +413,23 @@ def manufacture(option,goal,bed,index):
         require(abs(proof["measuredML"]-goal["volumeML"])<.01,"Capacity missed after STEP exchange.")
     # Match the re-imported solids by centers and volume, independent of STEP order.
     meshes,triangles = {},[]
+    registered = {}
     for name,part in parts.items():
         def distance(body):
             return (part.Center()-body.Center()).Length+abs(body.Volume()-part.Volume())
         solid = min(solids,key=distance)
         require(distance(solid)<.1,"Part registration failed.")
         solids.remove(solid)
+        registered[name] = solid
+        if name=="Carrier":
+            local = solid.translate(tuple(-v for v in proof["home"]))
+            for record,g in zip(proof["features"],goal["targets"]):
+                composition.check_feature(local,record,g)
         tri = mesh_of(solid)
         triangles.append(tri)
         meshes[name] = printable(name,tri,False)
+    if domain=="product" and "drive" in proof:
+        composition.verify_attachment(registered,proof)
     layout = plates(meshes,bed)
     slices = []
     paths = [Path("STL")/(name+".stl") for name in parts]
@@ -443,23 +452,28 @@ def manufacture(option,goal,bed,index):
             z.write(path)
         z.writestr("Checks.json",json.dumps(report,indent=2,allow_nan=False))
         z.writestr("Instructions.txt","\n".join(f"{i+1}. {line}" for i,line in enumerate(notes))+"\n")
-    if domain=="motion":
+    if domain=="motion" or (domain=="product" and "drive" in proof):
+        proof = proof.get("drive",proof)
         # Preserve every checked pose in the archive and keep chat previews compact.
         count=len(proof["frames"])
         keep=np.linspace(0,count-1,min(25,count),dtype=int)
         proof["samples"]=count
-        for key in ("angles","frames","target"):
+        for key in ("angles","frames","target","turnDegrees"):
+            if key not in proof:
+                continue
             proof[key]=[proof[key][i] for i in keep]
     return report,np.concatenate(triangles)
 
 
 def main(q):
-    g = parse(q["brief"])
+    g = composition.interpret(q["brief"],parse)
     bed = q.get("bed",[220,220,250])
     require(len(bed)==3 and all(type(n) in (float,int) and 40<=n<=1000 for n in bed),"Invalid printer bed.")
     stats = dict(sampled=0,feasible=0,rejected=[],built=0)
     domain = g["domain"]
-    if domain=="motion":
+    if domain=="product":
+        options = composition.plans(g,bed,stats,sys.modules[__name__])
+    elif domain=="motion":
         options = mechanisms(g,bed,stats)
     else:
         options = choose((flexures if domain in ("elastic","grip") else shells)(g,bed,stats))
@@ -488,7 +502,10 @@ def main(q):
     pen = ImageDraw.Draw(sheet)
     for i,(r,tri) in enumerate(accepted):
         p = r["proof"]
-        if domain=="motion":
+        if domain=="product":
+            n = len(p["features"])+int("drive" in p)
+            label = f"{n} goals   /   {r['slicing']['filamentMM']/1000:.2f} m filament"
+        elif domain=="motion":
             label = f"{len(p['bars'])} links   /   {p['maxError']:.2f} mm peak error"
         elif domain=="capacity":
             label = f"{p['measuredML']:.1f} mL   /   {p['height']:.1f} mm high"

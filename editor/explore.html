@@ -22,17 +22,18 @@
 <fieldset id="ideaInputs">
 <div class="row"><label>Design method <select id="ideaMethod"><option value="explore">Explore fittings</option><option value="invent">Invent from a goal</option></select></label></div>
 <p id="ideaHelp">Describe 2 to 12 items accessed from above. Give the item size, then the engagement length. Use hold or drain for pockets, pass for openings and locate for pins. Allow 0.35 mm clearance per side. The default bed is 220 × 220 × 250 mm.</p>
-<p id="ideaGoal" hidden>Describe one required effect. Xel searches for a design, checks exports and saves the selected result as a new project. Elastic analysis assumes 1800 MPa unless specified.</p>
+<p id="ideaGoal" hidden>Describe the effects one per line. Xel combines them on a common body. A travel goal moves the body at its attachment point. Xel searches for a design, checks exports and saves the selected result as a new project. Elastic analysis assumes 1800 MPa unless specified.</p>
 <label><span id="ideaLabel">Fit requirements in mm</span>
 <textarea id="ideaBrief" maxlength="1600" placeholder="hold 2 tools 16 mm 12 mm deep; pass 1 strap 14 x 3 mm 6 mm through"></textarea></label>
 <details id="ideaExamples"><summary>More input examples</summary><p>drain 2 tools 18 mm 20 mm deep on 30 mm centers<br>locate 3 bores 8 mm 10 mm high<br>Separate each requirement with a new line or semicolon. Use short alphabetic item names. The solver uses dimensions and actions only.</p></details>
-<details id="ideaTargets" hidden><summary>Goal syntax and examples</summary><p>Move a marker 24 mm right in 34 degrees within 2 mm<br>Deflect a tab 3 mm under 2 N using 1800 MPa<br>Grip a panel 22 mm thick with 3 N per side<br>Hold 300 mL with a 58 mm opening under 150 mm</p><p>Specify the required effect in one line. The item name is a label. For another target, edit the goal and run again.</p></details>
+<details id="ideaTargets" hidden><summary>Goal syntax and examples</summary><p>Move a marker 24 mm right in 34 degrees within 2 mm<br>Deflect a tab 3 mm under 2 N using 1800 MPa<br>Grip a panel 22 mm thick with 3 N per side<br>Hold 300 mL with a 58 mm opening under 150 mm</p><p>Combine goals with new lines or semicolons. Item names are labels. For example, try a flexible holder with storage.<br>Grip a panel 18 mm with 2 N per side<br>Hold 70 mL with a 40 mm opening under 85 mm<br>Hold 2 pens 12 mm 10 mm deep<br>Fit within 200 x 200 x 100 mm</p></details>
 <div class="row"><button id="ideaRun" class="primary">Generate three concepts</button><input id="ideaKey" aria-label="Study ID" placeholder="Study ID to reopen later"><button id="ideaLoad">Reopen</button></div>
 <p role="status" id="ideaStatus"></p>
 <div id="ideaResult" hidden>
 <img id="ideaPhoto" alt="Checked products in perspective and plan, numbered from left to right">
 <div class="row"><select id="ideaPick" aria-label="Choose concept"></select><input id="ideaTitle" maxlength="64" aria-label="Project name" placeholder="Project name"><button id="ideaSave" class="primary">Save as new design</button><button id="ideaZip">Download STEP, STL and 3MF</button></div>
 <section id="ideaProof" hidden>
+<div id="ideaCombined" hidden><label>Inspect goal <select id="ideaFeature"></select></label><p id="ideaEnvelope"></p></div>
 <div class="diagram"><canvas id="ideaPlot" width="680" height="250" aria-label="Engineering schematic of the selected design"></canvas>
 <div><p id="ideaEvidence"></p><label><span id="ideaAxis"></span><input id="ideaPhase" type="range" min="0" max="100" step="1"></label>
 <output id="ideaMeasure"></output></div></div>

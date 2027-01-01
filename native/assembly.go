@@ -15,7 +15,7 @@ import (
 	"time"
 )
 
-//go:embed invent.py explore.py sculpt.py intent.py reconstruct.py artfit.py print_project.py direction.py surfaces.py outside.py atelier.py atelier_worker.py fidelity.py fins.py creative.py artwork.py assembly.py spatial.py camdrive.py bevel.py architect.py motion.py synthesis.py cad.py connectors.py mechanics.py vise.py manufacture.py car.py dfam.py transmission.py gears.py linkage.py iris.py
+//go:embed composition.py invent.py explore.py sculpt.py intent.py reconstruct.py artfit.py print_project.py direction.py surfaces.py outside.py atelier.py atelier_worker.py fidelity.py fins.py creative.py artwork.py assembly.py spatial.py camdrive.py bevel.py architect.py motion.py synthesis.py cad.py connectors.py mechanics.py vise.py manufacture.py car.py dfam.py transmission.py gears.py linkage.py iris.py
 var assemblyFiles embed.FS
 
 func assemblySchema() M {
@@ -48,7 +48,7 @@ func assemblySchema() M {
 			"shear": num, "pull": num, "torque": num, "coupon": M{"type": "boolean"},
 			"sites": M{"type": "array", "minItems": 1, "maxItems": 8, "items": site}}},
 		"action":   M{"type": "string", "enum": []string{"build", "correct", "test", "prepare", "status", "open", "review", "study", "judge", "taste", "invent", "explore", "refine", "adopt", "recall"}},
-		"brief":    M{"type": "string", "maxLength": 1600, "description": "Invent takes a functional target like move a pointer 24 mm right in 34 degrees, deflect a tab 3 mm under 2 N, grip 22 mm with 3 N per side, or hold 300 mL with a 58 mm opening. Explore takes 2 to 12 interfaces. Example: hold 2 tools 12 mm 16 mm deep; pass 1 strap 14 x 3 mm 6 mm through. Also drain (deep) or locate (high). Optional on 30 mm centers."},
+		"brief":    M{"type": "string", "maxLength": 1600, "description": "Invent accepts one target or combines several on a shared body. Example: grip a card 10 mm with 1 N per side; hold 80 ml; hold 2 pens 12 mm 15 mm deep. Optional fit within 180 x 140 x 120 mm. Individual targets include move a pointer 24 mm right in 34 degrees, deflect a tab 3 mm under 2 N, grip 22 mm with 3 N per side, or hold 300 mL with a 58 mm opening. Explore takes 2 to 12 interfaces. Example: hold 2 tools 12 mm 16 mm deep; pass 1 strap 14 x 3 mm 6 mm through. Also drain (deep) or locate (high). Optional on 30 mm centers."},
 		"proposal": str, "image": str, "critique": M{"type": "string", "maxLength": 600},
 		"change":         M{"type": "string", "enum": []string{"lighter", "softer", "stronger"}},
 		"kind":           M{"type": "string", "enum": []string{"vise", "custom", "car", "transmission", "iris", "invent", "form"}},
@@ -1208,7 +1208,7 @@ func exploreProduct(args M) (M, error) {
 	modules := []string{"explore.py", "mechanics.py", "manufacture.py", "dfam.py"}
 	if action == "invent" {
 		worker = "invent.py"
-		modules = append(modules, worker, "architect.py", "motion.py")
+		modules = append(modules, worker, "composition.py", "architect.py", "motion.py")
 	}
 	for _, file := range modules {
 		b, err := assemblyFiles.ReadFile(file)
