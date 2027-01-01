@@ -74,10 +74,17 @@ def gauge(p, meshes, spec):
         # Derive inner radii from the STL rings, independent of solver profile.
         x,y,z = tri.reshape(-1,3).T
         levels = np.unique(z[z>0])
-        radius = np.hypot(x,y)
+        # A polygon with an odd number of facets has a bounding box whose
+        # center differs from the rotation axis. Fit the outer base circle
+        # from STL vertices, independently of any reported CAD positions.
+        u,v = x[z==0],y[z==0]
+        matrix = np.column_stack((2*u,2*v,np.ones_like(u)))
+        cx,cy,_ = np.linalg.lstsq(matrix,u*u+v*v,rcond=None)[0]
+        assert np.ptp(np.hypot(u-cx,v-cy))<.001
+        radius = np.hypot(x-cx,y-cy)
         radii = [radius[(z==v)&(radius>1)].min() for v in levels]
         assert abs(2*radii[-1]-b)<.01 and height<c
-        assert abs(top(0,0)-3)<.01
+        assert abs(top(cx,cy)-3)<.01
         volume = sum(np.pi*h*(r*r+r*s+s*s)/3000 for h,r,s in
                      zip(np.diff(levels),radii,radii[1:]))
         assert abs(volume-a)<.01 and abs(p["measuredML"]-a)<.01
