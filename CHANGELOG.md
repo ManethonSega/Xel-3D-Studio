@@ -2,6 +2,14 @@
 
 [Studio overview](README.md) · [Current guide](docs/Guide.md) · [Design trials](docs/Trials.md) · [Earlier Windows runs](#verification) · [Earlier user guide](#start-or-continue-a-design) · [Roadmap](#product-roadmap)
 
+## 0.40.0
+
+[Run 35](docs/Run35.md) adds **Invent from a goal** to the native plugin and standalone editor. It searches for planar linkages, compliant springs, mirrored grips and hollow forms from functional targets. It ranks the checked candidates and automatically saves the winner as a separate STEP project.
+
+- Added the `invent` action to `assembly`. Existing tools, including the earlier `kind=invent` workflow, keep their interfaces.
+- Added motion, load and fill controls, with build instructions and measured exports in each study. Use the study ID for simulation and the project for the static STEP.
+- Added [ten independent acceptance cases](tests/run35.py) and [cross-platform checks](.github/workflows/run35.yml). Elastic and kinematic predictions still require prototype testing.
+
 ## 0.39.0
 
 [Run 34](docs/Run34.md) adds **Explore a product** to Projects on Windows and Linux. Describe mating requirements, compare three actual STEP-derived designs, refine the outline or material distribution, and save a separate project. Each design includes an STL, sliced 3MF plate, STEP and verification report.

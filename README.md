@@ -1,12 +1,13 @@
 ![Xel 3D Studio. CAD, motion and 3D printing. A camera holder with a 73 mm outside width.](docs/studio.svg)
 
 <p align="center">
-  <strong>Plugin 0.39.0</strong> &nbsp; · &nbsp; Engine 0.39.0 &nbsp; · &nbsp; Windows x64 &nbsp; · &nbsp; Linux x86-64 &nbsp; · &nbsp; STEP / STL / 3MF
+  <strong>Plugin 0.40.0</strong> &nbsp; · &nbsp; Engine 0.40.0 &nbsp; · &nbsp; Windows x64 &nbsp; · &nbsp; Linux x86-64 &nbsp; · &nbsp; STEP / STL / 3MF
 </p>
 <p align="center">
   <a href="#choose-how-to-open-xel">Get Xel</a> &nbsp; · &nbsp;
   <a href="#first-project">First project</a> &nbsp; · &nbsp;
-  <a href="docs/Run34.md">Ten product studies</a> &nbsp; · &nbsp;
+  <a href="docs/Run35.md">Invent from a goal</a> &nbsp; · &nbsp;
+  <a href="docs/Run34.md">Fittings</a> &nbsp; · &nbsp;
   <a href="docs/Gallery.md">Plugin gallery</a> &nbsp; · &nbsp;
   <a href="docs/Guide.md">Illustrated guide</a> &nbsp; · &nbsp;
   <a href="docs/Tools.md">Build and tools</a> &nbsp; · &nbsp;
@@ -17,9 +18,28 @@
 
 **Xel 3D Studio** builds and checks printable parts and moving assemblies. Use the editor directly or describe a design in ChatGPT. Inspect the geometry, revise dimensions and lay out the parts on your printer’s build plates. CAD, simulation and slicing run on your computer.
 
+## Invent from a goal
+
+Ask for a movement, a spring response, a gripping force or a capacity. Xel searches for geometry, corrects the design against the target, checks the STEP and sliced plates, then saves its highest-ranked result as a new project. Compare the alternatives and inspect the measurements before printing.
+
+[![Linkages generated from a shuttle travel requirement](docs/screenshots/run35/01.png)](docs/Run35.md)
+
+In ChatGPT Desktop, describe what the product should do. In the browser, open **Projects → Explore a product → Invent from a goal** and enter one line like these.
+
+| Try this goal | Inspect the result |
+| --- | --- |
+| Move a shuttle 23 mm right in 38 degrees within 2 mm | [Follow the linkage through its stroke](docs/screenshots/run35/Editor-motion.png) |
+| Flex a key 1.8 mm under 1.4 N using 2150 MPa | [Check predicted displacement and strain](docs/screenshots/run35/Editor-elastic.png) |
+| Grip a book 32 mm thick with 4 N per side | [Compare pad spacing as load changes](docs/screenshots/run35/Editor-grip.png) |
+| Store 440 mL with a 72 mm opening below 130 mm | [Check the fill level and opening](docs/screenshots/run35/Editor-capacity.png) |
+
+**What is automatic?** Xel chooses the construction within these four goal types. Each study checks one required effect. The saved STEP shows the product at rest. Keep the study ID to reopen the motion, load or fill diagram and download the complete package. Test forces, durability and fluid tightness on a prototype.
+
+[See ten examples and measurements](docs/Run35.md#ten-new-trials) · [Input ranges and assumptions](docs/Run35.md#limits-and-assumptions) · [Release verification](docs/Run35.md#release-verification)
+
 ## Explore a product
 
-Have dimensions but no model? In **Projects → Explore a product**, specify what needs to fit. Xel searches arrangements and builds three alternatives. Compare the actual parts in two views, refine one while locking its mating dimensions, then save a new STEP project or download the checked STEP, STL and 3MF package.
+Have dimensions but no model? In **Projects → Explore a product → Explore fittings**, specify what needs to fit. Xel searches arrangements and builds three alternatives. Compare the actual parts in two views, refine one while locking its mating dimensions, then save a new STEP project or download the checked STEP, STL and 3MF package.
 
 [![Three layouts for one ink pot and two pipettes, shown in perspective and plan](docs/screenshots/run34/02.png)](docs/Run34.md)
 
@@ -41,7 +61,7 @@ In standalone mode, enter [two lines of fit requirements](docs/Run34.md#try-the-
 | **Standalone browser** | Extract the [Windows package](docs/Run32.md#windows) and open **Start Xel.cmd** | Extract the [Linux package](docs/Run32.md#linux) and run `./xel web` |
 | **ChatGPT website** (optional) | [Private MCP connection](docs/Run32.md#connect-chatgpt-web) | [Private MCP connection](docs/Run32.md#connect-chatgpt-web) |
 
-[**Windows download**](https://github.com/ManethonSega/Xel-3D-Studio/actions/runs/53151041691/artifacts/18405613781) · [**Linux download**](https://github.com/ManethonSega/Xel-3D-Studio/actions/runs/53151041691/artifacts/18405723695) · [Latest builds](https://github.com/ManethonSega/Xel-3D-Studio/actions/workflows/run32.yml) · [Build from source](docs/Tools.md#build-from-source) · [Back up your projects](docs/Run32.md#storage-and-recovery)
+[**Windows download**](https://github.com/ManethonSega/Xel-3D-Studio/actions/runs/53168125147/artifacts/18412308569) · [**Linux download**](https://github.com/ManethonSega/Xel-3D-Studio/actions/runs/53168125147/artifacts/18413971270) · [Latest builds](https://github.com/ManethonSega/Xel-3D-Studio/actions/workflows/run32.yml) · [Build from source](docs/Tools.md#build-from-source) · [Back up your projects](docs/Run32.md#storage-and-recovery)
 
 Sign in to GitHub for downloads. Extract the platform archive inside the Actions ZIP to run standalone. The separate `xel-3d-studio.zip` contains the desktop plugin.
 
@@ -78,6 +98,8 @@ Standalone works without a ChatGPT account and has no built-in language model. O
 | [![Leaf lamp and reference views](docs/screenshots/Run29-Lamp-studio.png)](docs/screenshots/Run29-Lamp-studio.png) | [![Planetary transmission showing the gear train and carrier](docs/screenshots/Joint-gearbox.png)](docs/screenshots/Joint-gearbox.png) | [![Vise with the result of a print trial](docs/screenshots/DfAM-vise.png)](docs/screenshots/DfAM-vise.png) |
 
 ## What has been tested
+
+[Run 35](docs/Run35.md) checks ten functional targets on Windows and Ubuntu 24.04. Tests measure linkage trajectories, independently calculate beam deflection, probe grip gaps and integrate cavity volumes from STL. [Results and build artifacts](https://github.com/ManethonSega/Xel-3D-Studio/actions/runs/53170525939)
 
 [Run 34](docs/Run34.md#what-was-tested) passed on Windows and Ubuntu 24.04 with **10 new briefs, 30 initial designs and 10 revisions per platform**. The tests reopen STEP, measure exported STL geometry, read 3MF with an independent library, slice each design and exercise browser export and project recovery. [Windows and Linux results](https://github.com/ManethonSega/Xel-3D-Studio/actions/runs/53151041732) · [Recorded visual reviews](tests/run34_reviews.json) · [Release checks and binary hashes](docs/Run34.md#release-verification)
 
