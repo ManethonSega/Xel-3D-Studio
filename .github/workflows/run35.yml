@@ -67,6 +67,8 @@ jobs:
         run: |
           sudo apt-get update -qq
           sudo apt-get install -y libglu1-mesa libgtk-3-0t64 libgl1 libxrender1 libxkbcommon0 libwebkit2gtk-4.1-0
+      - name: Verify multi-plate packing, pause, recovery and reprint on the shared binaries
+        run: python -u tests/view.py --jobs
       - name: Test ten targets, independent gauges, restart and interactive browser
         run: python -u tests/run35.py
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
