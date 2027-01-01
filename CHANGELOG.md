@@ -2,6 +2,15 @@
 
 [Studio overview](README.md) · [Current guide](docs/Guide.md) · [Design trials](docs/Trials.md) · [Earlier Windows runs](#verification) · [Earlier user guide](#start-or-continue-a-design) · [Roadmap](#product-roadmap)
 
+## 0.39.0
+
+[Run 34](docs/Run34.md) adds **Explore a product** to Projects on Windows and Linux. Describe mating requirements, compare three actual STEP-derived designs, refine the outline or material distribution, and save a separate project. Each design includes an STL, sliced 3MF plate, STEP and verification report.
+
+- Added explore, recall, refine and adopt actions to the existing assembly tool. The native plugin keeps all 19 tools and both design skills.
+- Bound refinements to a saved proposal, image hash and selected candidate. Failed changes leave the earlier study intact.
+- Added [ten new product trials](tests/run34_cases.json), [export measurements and browser checks](tests/run34.py) and a [two-platform workflow](.github/workflows/run34.yml).
+- Updated the editor controls and version label. The private plugin keeps the same identity, command and local project store.
+
 ## 0.38.1
 
 The ChatGPT listing now includes the approved chameleon in light and dark PNG formats, [five workspace screenshots](docs/Gallery.md), examples, website and support links, and descriptive names for both skills. The native engine remains at 0.38.0. The original Run 33 downloads predate the listing update.
