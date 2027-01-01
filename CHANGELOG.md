@@ -2,6 +2,15 @@
 
 [Studio overview](README.md) · [Current guide](docs/Guide.md) · [Design trials](docs/Trials.md) · [Earlier Windows runs](#verification) · [Earlier user guide](#start-or-continue-a-design) · [Roadmap](#product-roadmap)
 
+## 0.41.0
+
+[Run 35 continued](docs/Run35.md#combine-several-goals). **Invent from a goal** now accepts several requirements in one study. Xel searches for a shared body and can mount it on a synthesized linkage. No product template, CAD input or joint coordinates are required.
+
+- Added layout and clearance checks for springs, grips, open cavities, pockets and pins. Optional work dimensions constrain the entire motion separately from printer size.
+- Recheck the combined STEP and bonded drive interfaces. Use exact planar face heights for attachment, independent of mesh tolerance.
+- Added an **Inspect goal** control, a rotating carrier envelope and an export report with positions, component measurements and full sampled motion.
+- Added [ten combined trials](tests/run35_combined.py) to the Windows and Linux workflow. The existing single-goal, fitting and assembly tools remain available.
+
 ## 0.40.0
 
 [Run 35](docs/Run35.md) adds **Invent from a goal** to the native plugin and standalone editor. It searches for planar linkages, compliant springs, mirrored grips and hollow forms from functional targets. It ranks the checked candidates and automatically saves the winner as a separate STEP project.
