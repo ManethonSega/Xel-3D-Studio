@@ -107,7 +107,11 @@ def manufacture(pairs,goal,bed,parallel):
     # independently generated geometry and has no access to the project API.
     root=Path.cwd()
     if parallel and not serial and enabled('parallel') and executor is None:
-        executor=ProcessPoolExecutor(1,mp_context=mp.get_context('spawn'))
+        # A spawned process inherits the first study's temporary directory.
+        # Return to the session module directory between jobs so the host can
+        # remove each study on Windows and getcwd() stays valid on Linux.
+        executor=ProcessPoolExecutor(1,mp_context=mp.get_context('spawn'),
+            initializer=os.chdir,initargs=(str(Path(__file__).resolve().parent),))
     futures=[]
     for i,(ident,opt) in reversed(list(enumerate(pairs))):
         args=(str(root/f"job{i}"),opt,goal,bed,i,sys.argv[2],os.getenv("XEL_DISABLE",""))

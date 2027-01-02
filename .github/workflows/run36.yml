@@ -91,6 +91,8 @@ jobs:
           cp build/bundle.gen.js build/occt.wasm.gz build/sections.wasm.gz native/
           GO111MODULE=off go test -v ./native -run TestStudyPublication
           (cd build && sha256sum --check SHA256SUMS)
+      - name: Check worker reuse after removing a study
+        run: python tests/run36_pool.py
       - name: Compare 256 frame responses with direct element assembly
         run: python tests/run36_frames.py
       - name: Check comparison, recovery and browser
