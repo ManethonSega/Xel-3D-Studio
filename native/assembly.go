@@ -2,20 +2,24 @@ package main
 
 import (
 	"archive/zip"
+	"bufio"
 	"bytes"
+	"context"
 	"embed"
 	"encoding/base64"
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"strings"
+	"sync"
 	"time"
 )
 
-//go:embed composition.py invent.py explore.py sculpt.py intent.py reconstruct.py artfit.py print_project.py direction.py surfaces.py outside.py atelier.py atelier_worker.py fidelity.py fins.py creative.py artwork.py assembly.py spatial.py camdrive.py bevel.py architect.py motion.py synthesis.py cad.py connectors.py mechanics.py vise.py manufacture.py car.py dfam.py transmission.py gears.py linkage.py iris.py
+//go:embed visual36.py arm36.py accelerate.py comparison.py session36.py composition.py invent.py explore.py sculpt.py intent.py reconstruct.py artfit.py print_project.py direction.py surfaces.py outside.py atelier.py atelier_worker.py fidelity.py fins.py creative.py artwork.py assembly.py spatial.py camdrive.py bevel.py architect.py motion.py synthesis.py cad.py connectors.py mechanics.py vise.py manufacture.py car.py dfam.py transmission.py gears.py linkage.py iris.py
 var assemblyFiles embed.FS
 
 func assemblySchema() M {
@@ -47,8 +51,12 @@ func assemblySchema() M {
 			"nozzle": num, "layer": num, "modulus": num, "limit": num, "strain": num,
 			"shear": num, "pull": num, "torque": num, "coupon": M{"type": "boolean"},
 			"sites": M{"type": "array", "minItems": 1, "maxItems": 8, "items": site}}},
-		"action":   M{"type": "string", "enum": []string{"build", "correct", "test", "prepare", "status", "open", "review", "study", "judge", "taste", "invent", "explore", "refine", "adopt", "recall"}},
-		"brief":    M{"type": "string", "maxLength": 1600, "description": "Invent accepts one target or combines several on a shared body. Example: grip a card 10 mm with 1 N per side; hold 80 ml; hold 2 pens 12 mm 15 mm deep. Optional fit within 180 x 140 x 120 mm. Individual targets include move a pointer 24 mm right in 34 degrees, deflect a tab 3 mm under 2 N, grip 22 mm with 3 N per side, or hold 300 mL with a 58 mm opening. Explore takes 2 to 12 interfaces. Example: hold 2 tools 12 mm 16 mm deep; pass 1 strap 14 x 3 mm 6 mm through. Also drain (deep) or locate (high). Optional on 30 mm centers."},
+		"action":       M{"type": "string", "enum": []string{"build", "correct", "test", "prepare", "status", "open", "review", "study", "judge", "taste", "invent", "explore", "refine", "adopt", "recall", "promote", "catalogue", "select", "cancel"}},
+		"brief":        M{"type": "string", "maxLength": 1600, "description": "Invent accepts one target or combines several on a shared body. Example: grip a card 10 mm with 1 N per side; hold 80 ml; hold 2 pens 12 mm 15 mm deep. Optional fit within 180 x 140 x 120 mm. Individual targets include move a pointer 24 mm right in 34 degrees, deflect a tab 3 mm under 2 N, grip 22 mm with 3 N per side, or hold 300 mL with a 58 mm opening. Explore takes 2 to 12 interfaces. Example: hold 2 tools 12 mm 16 mm deep; pass 1 strap 14 x 3 mm 6 mm through. Also drain (deep) or locate (high). Optional on 30 mm centers."},
+		"visual":       M{"type": "object", "properties": M{"axis": M{"type": "string", "enum": []string{"mid-height"}}, "reference": str, "allowed": M{"type": "array", "items": str}, "locked": M{"type": "array", "items": str}}, "additionalProperties": false},
+		"compareCount": M{"type": "integer", "minimum": 1, "maximum": 5, "description": "Only for invent. Default 3. Request 5 for verified comparison."},
+		"fill":         vec(4), "candidateId": str, "inputHash": str, "frontier": M{"type": "boolean"}, "offset": M{"type": "integer", "minimum": 0},
+		"priority": M{"type": "string", "enum": []string{"balanced", "fit", "time", "material", "deflection"}},
 		"proposal": str, "image": str, "critique": M{"type": "string", "maxLength": 600},
 		"change":         M{"type": "string", "enum": []string{"lighter", "softer", "stronger"}},
 		"kind":           M{"type": "string", "enum": []string{"vise", "custom", "car", "transmission", "iris", "invent", "form"}},
@@ -85,6 +93,26 @@ var pendingAssembly *assemblyTask
 
 func assemblyCall(args M) (M, error) {
 	action := arg(args, "action")
+	if _, ok := args["compareCount"]; ok && action != "invent" {
+		return nil, invalid
+	}
+	if action == "cancel" {
+		if len(args) != 2 || pendingAssembly == nil || arg(args, "job") != pendingAssembly.id {
+			return nil, invalid
+		}
+		studyGate.Lock()
+		defer studyGate.Unlock()
+		if studyGate.job != pendingAssembly.id || studyGate.publishing {
+			return nil, invalid
+		}
+		studyGate.cancelled = true
+		if studyGate.dir != "" {
+			if e := os.WriteFile(filepath.Join(studyGate.dir, "cancel"), nil, 0600); e != nil {
+				return nil, e
+			}
+		}
+		return cadResult(M{"ready": false, "job": pendingAssembly.id, "next": "Cancellation requested. Poll status."}), nil
+	}
 	if action == "taste" {
 		r, e := designRoot()
 		if e != nil {
@@ -161,6 +189,12 @@ func assemblyCall(args M) (M, error) {
 		}
 		j := &assemblyTask{token(), make(chan assemblyAnswer, 1)}
 		pendingAssembly = j
+		studyGate.Lock()
+		studyGate.job, studyGate.dir, studyGate.cancelled, studyGate.publishing = "", "", false, false
+		if action == "invent" || action == "promote" {
+			studyGate.job = j.id
+		}
+		studyGate.Unlock()
 		go func() { res, e := assemble(args); j.done <- assemblyAnswer{res, e} }()
 	}
 	select {
@@ -1113,17 +1147,20 @@ func judgeDesign(args M) (M, error) {
 // Exploration records are local and content-addressed. A design_asset upload
 // cannot stand in for a checked candidate. Only adopt creates a new project.
 func exploration(action string) bool {
-	return action == "invent" || action == "explore" || action == "refine" || action == "adopt" || action == "recall"
+	return action == "select" || action == "catalogue" || action == "promote" || action == "invent" || action == "explore" || action == "refine" || action == "adopt" || action == "recall"
 }
 
 func exploreProduct(args M) (M, error) {
 	action := arg(args, "action")
 	allowed := map[string]string{
-		"explore": " action brief bed ",
-		"invent":  " action brief bed title ",
-		"refine":  " action proposal image pick change critique ",
-		"adopt":   " action proposal image pick title ",
-		"recall":  " action proposal ",
+		"explore":   " action brief bed ",
+		"invent":    " action brief bed title compareCount fill priority visual ",
+		"catalogue": " action proposal image inputHash offset frontier priority ",
+		"select":    " action proposal image pick ",
+		"promote":   " action proposal image inputHash candidateId title ",
+		"refine":    " action proposal image pick change critique ",
+		"adopt":     " action proposal image pick title ",
+		"recall":    " action proposal ",
 	}
 	for k := range args {
 		if k == "" || strings.Contains(k, " ") || !strings.Contains(allowed[action], " "+k+" ") {
@@ -1145,6 +1182,21 @@ func exploreProduct(args M) (M, error) {
 			return nil, invalid
 		}
 		payload["brief"] = brief
+		if v, ok := args["compareCount"]; ok {
+			var n int
+			if unpack(v, &n) != nil || n < 1 || n > 5 {
+				return nil, invalid
+			}
+			payload["compareCount"] = n
+		}
+		for _, k := range []string{"fill", "priority", "visual"} {
+			if v, ok := args[k]; ok {
+				if v == nil {
+					return nil, invalid
+				}
+				payload[k] = v
+			}
+		}
 		if val, ok := args["bed"]; ok {
 			var bed []float64
 			if unpack(val, &bed) != nil || len(bed) != 3 {
@@ -1162,34 +1214,64 @@ func exploreProduct(args M) (M, error) {
 		if e != nil || digest(b) != id || json.Unmarshal(b, &saved) != nil || saved["passed"] != true {
 			return nil, invalid
 		}
-		if action == "recall" {
-			saved["proposal"] = id
-			return designImages(r, cadResult(saved), saved)
+		if e = validStudy(r, saved); e != nil {
+			return nil, e
 		}
-		options, ok := saved["candidates"].([]any)
-		var pick int
-		if !ok || args["pick"] == nil || unpack(args["pick"], &pick) != nil || pick < 0 || pick >= len(options) || arg(args, "image") != arg(saved, "concept") {
-			return nil, invalid
-		}
-		choice, ok := options[pick].(M)
-		if !ok {
-			return nil, invalid
-		}
-		if action == "adopt" {
-			title := arg(args, "title")
-			if title == "" {
-				title = "Product study"
+		if action == "catalogue" || action == "promote" {
+			x, err := reviewCatalogue(r, saved, args)
+			if err != nil || action == "catalogue" {
+				return x, err
 			}
-			return modelCall(M{"action": "create", "kind": "solid", "format": "step", "asset": choice["stepHash"], "dimensions": choice["dimensions"], "title": title})
+			if _, ok := args["title"]; ok && !titleOK(arg(args, "title")) {
+				return nil, invalid
+			}
+			payload = x
+			action = "invent"
+		} else {
+			if action == "recall" {
+				if data, err := r.ReadFile("selection-" + id); err == nil {
+					var picked int
+					if json.Unmarshal(data, &picked) == nil && picked >= 0 && picked < len(saved["candidates"].([]any)) {
+						saved["selected"] = picked
+					}
+				}
+				saved["proposal"] = id
+				return designImages(r, cadResult(saved), saved)
+			}
+			options, ok := saved["candidates"].([]any)
+			var pick int
+			if !ok || args["pick"] == nil || unpack(args["pick"], &pick) != nil || pick < 0 || pick >= len(options) || arg(args, "image") != arg(saved, "concept") {
+				return nil, invalid
+			}
+			choice, ok := options[pick].(M)
+			if !ok {
+				return nil, invalid
+			}
+			if action == "select" {
+				if saved["comparison"] == nil {
+					return nil, invalid
+				}
+				if e = liveWrite(r, "selection-"+id, []byte(fmt.Sprint(pick))); e != nil {
+					return nil, e
+				}
+				return cadResult(M{"passed": true, "selected": pick}), nil
+			}
+			if action == "adopt" {
+				title := arg(args, "title")
+				if title == "" {
+					title = "Product study"
+				}
+				return modelCall(M{"action": "create", "kind": "solid", "format": "step", "asset": choice["stepHash"], "dimensions": choice["dimensions"], "title": title})
+			}
+			if saved["objective"] != nil {
+				return nil, errors.New("Re-run invent with the revised functional goal. The previous study is unchanged.")
+			}
+			text, change := strings.TrimSpace(arg(args, "critique")), arg(args, "change")
+			if len(text) < 8 || len(text) > 600 || (change != "lighter" && change != "softer" && change != "stronger") {
+				return nil, invalid
+			}
+			payload = M{"brief": saved["brief"], "bed": saved["bed"], "prior": choice, "change": change}
 		}
-		if saved["objective"] != nil {
-			return nil, errors.New("Re-run invent with the revised functional goal. The previous study is unchanged.")
-		}
-		text, change := strings.TrimSpace(arg(args, "critique")), arg(args, "change")
-		if len(text) < 8 || len(text) > 600 || (change != "lighter" && change != "softer" && change != "stronger") {
-			return nil, invalid
-		}
-		payload = M{"brief": saved["brief"], "bed": saved["bed"], "prior": choice, "change": change}
 	}
 	eng, e := installed()
 	if e != nil {
@@ -1204,11 +1286,26 @@ func exploreProduct(args M) (M, error) {
 		return nil, e
 	}
 	defer os.RemoveAll(dir)
+	if v, ok := payload["visual"]; ok {
+		vis, ok := v.(M)
+		if !ok {
+			return nil, invalid
+		}
+		if _, ok := vis["reference"]; ok {
+			b, err := readAsset(r, arg(vis, "reference"))
+			if err != nil {
+				return nil, err
+			}
+			if e = os.WriteFile(filepath.Join(dir, "reference.png"), b, 0600); e != nil {
+				return nil, e
+			}
+		}
+	}
 	worker := "explore.py"
 	modules := []string{"explore.py", "mechanics.py", "manufacture.py", "dfam.py"}
 	if action == "invent" {
 		worker = "invent.py"
-		modules = append(modules, worker, "composition.py", "architect.py", "motion.py")
+		modules = append(modules, worker, "visual36.py", "arm36.py", "accelerate.py", "comparison.py", "session36.py", "composition.py", "architect.py", "motion.py")
 	}
 	for _, file := range modules {
 		b, err := assemblyFiles.ReadFile(file)
@@ -1236,7 +1333,39 @@ func exploreProduct(args M) (M, error) {
 	if e = os.WriteFile(filepath.Join(dir, "live.py"), livePython, 0600); e != nil {
 		return nil, e
 	}
-	out, e := cmd.Output()
+	var out []byte
+	if action == "invent" {
+		studyGate.Lock()
+		studyGate.dir = dir
+		stopped := studyGate.cancelled
+		studyGate.Unlock()
+		if stopped {
+			return cadResult(M{"passed": false, "reason": "Study cancelled."}), nil
+		}
+		cmd.Env = append(cmd.Env, "OPENBLAS_NUM_THREADS=1", "OMP_NUM_THREADS=1", "MKL_NUM_THREADS=1", "PYTHONIOENCODING=utf-8", "XEL_DISABLE="+os.Getenv("XEL_DISABLE"), "XEL_PROFILE="+os.Getenv("XEL_PROFILE"))
+		if !disabled36("worker") {
+			out, e = studioSolver.request(ctx, cmd, modules, data)
+			if e != nil && ctx.Err() == nil {
+				for _, name := range []string{"job0", "job1"} {
+					os.RemoveAll(filepath.Join(dir, name))
+				}
+				out, e = cmd.Output()
+			}
+		} else {
+			out, e = cmd.Output()
+		}
+		studyGate.Lock()
+		stopped = studyGate.cancelled
+		studyGate.publishing = true
+		studyGate.dir = ""
+		studyGate.Unlock()
+		if stopped {
+			return cadResult(M{"passed": false, "reason": "Study cancelled. No project saved."}), nil
+		}
+	} else {
+		out, e = cmd.Output()
+	}
+
 	if e != nil {
 		return nil, fmt.Errorf("Local product study failed, no project changed: %w", e)
 	}
@@ -1249,7 +1378,14 @@ func exploreProduct(args M) (M, error) {
 		return cadResult(report), nil
 	}
 	options, ok := report["candidates"].([]any)
-	if !ok || len(options) < 1 || len(options) > 3 || (action == "refine" && len(options) != 1) || (action == "explore" && len(options) != 3) {
+	limit := 3
+	if n, ok := payload["compareCount"].(int); ok {
+		limit = n
+	}
+	if payload["candidateId"] != nil {
+		limit = 1
+	}
+	if !ok || len(options) < 1 || len(options) > limit || (action == "refine" && len(options) != 1) || (action == "explore" && len(options) != 3) {
 		return nil, invalid
 	}
 	for i, raw := range options {
@@ -1278,6 +1414,35 @@ func exploreProduct(args M) (M, error) {
 		return nil, e
 	}
 	report["concept"] = digest(pic)
+	if meta, ok := report["comparison"].(M); ok {
+		b, err := os.ReadFile(filepath.Join(dir, "catalogue.json"))
+		if err != nil || !json.Valid(b) {
+			return nil, invalid
+		}
+		key := digest(b)
+		if e = liveWrite(r, "catalogue-"+key+".json", b); e != nil {
+			return nil, e
+		}
+		meta["catalogue"] = key
+		if visual, ok := meta["visual"].(M); ok {
+			for _, pair := range [][2]string{{"rounds", "rounds.json"}, {"changes", "Changes.png"}} {
+				if pair[0] == "changes" && visual["status"] != "reverified" {
+					continue
+				}
+				blob, err := os.ReadFile(filepath.Join(dir, pair[1]))
+				if err != nil {
+					return nil, err
+				}
+				if _, err = assetCall(M{"blob": base64.StdEncoding.EncodeToString(blob)}); err != nil {
+					return nil, err
+				}
+				visual[pair[0]] = digest(blob)
+			}
+		}
+		if payload["candidateId"] != nil {
+			report["parentProposal"] = args["proposal"]
+		}
+	}
 	if action == "invent" {
 		var index int
 		if unpack(report["preferred"], &index) != nil || index < 0 || index >= len(options) {
@@ -1288,25 +1453,288 @@ func exploreProduct(args M) (M, error) {
 		if title == "" {
 			title = "Invention " + digest(pic)[:8]
 		}
-		result, err := modelCall(M{"action": "create", "kind": "solid", "format": "step", "asset": best["stepHash"], "dimensions": best["dimensions"], "title": title})
+		request := M{"action": "create", "kind": "solid", "format": "step", "asset": best["stepHash"], "dimensions": best["dimensions"], "title": title}
+		_, err := publishModel(request, nil, "", nil, func(m model) error {
+			report["project"], report["revision"] = m.Project, m.Revision
+			return saveStudy(r, report)
+		})
 		if err != nil {
+			if id := arg(report, "proposal"); id != "" {
+				r.Remove("explore-" + id + ".json")
+			}
 			return nil, err
 		}
-		saved := result["structuredContent"].(M)
-		report["project"] = saved["project"]
-		report["revision"] = saved["revision"]
+	} else {
+		if action == "refine" {
+			report["revisionOf"] = args
+		}
+		if e = saveStudy(r, report); e != nil {
+			return nil, e
+		}
 	}
-	if action == "refine" {
-		report["revisionOf"] = args
-	}
-	record, e := json.Marshal(report)
-	if e != nil {
-		return nil, e
+	return designImages(r, cadResult(report), report)
+}
+
+func saveStudy(r *os.Root, report M) error {
+	record, err := json.Marshal(report)
+	if err != nil {
+		return err
 	}
 	id := digest(record)
-	if e = liveWrite(r, "explore-"+id+".json", record); e != nil {
-		return nil, e
+	if err = liveWrite(r, "explore-"+id+".json", record); err != nil {
+		return err
 	}
 	report["proposal"] = id
-	return designImages(r, cadResult(report), report)
+	return nil
+}
+
+var studyGate struct {
+	sync.Mutex
+	job, dir              string
+	cancelled, publishing bool
+}
+
+// One warm supervisor per host. Only the Go process may publish a result.
+// The directory of each request is separate from the loaded worker modules.
+type inventionHost struct {
+	mu             sync.Mutex
+	proc           *exec.Cmd
+	input          io.WriteCloser
+	output         *bufio.Reader
+	root, identity string
+	idle           *time.Timer
+}
+
+var studioSolver inventionHost
+
+func (h *inventionHost) stop() {
+	if h.idle != nil {
+		h.idle.Stop()
+		h.idle = nil
+	}
+	if h.proc == nil {
+		return
+	}
+	h.input.Close()
+	done := make(chan struct{})
+	go func() { h.proc.Wait(); close(done) }()
+	select {
+	case <-done:
+	case <-time.After(8 * time.Second):
+		h.proc.Process.Kill()
+		<-done
+	}
+	os.RemoveAll(h.root)
+	h.proc = nil
+}
+func (h *inventionHost) close() { h.mu.Lock(); defer h.mu.Unlock(); h.stop() }
+
+func (h *inventionHost) wait(ctx context.Context, want string) error {
+	out := h.output
+	reply := make(chan error, 1)
+	go func() {
+		for {
+			line, e := out.ReadString('\n')
+			if e != nil {
+				reply <- e
+				return
+			}
+			if strings.TrimSpace(line) == want {
+				reply <- nil
+				return
+			}
+		}
+	}()
+	select {
+	case e := <-reply:
+		return e
+	case <-ctx.Done():
+		return ctx.Err()
+	}
+}
+
+func (h *inventionHost) request(ctx context.Context, cmd *exec.Cmd, modules []string, data []byte) (out []byte, err error) {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	defer func() {
+		if err != nil {
+			h.stop()
+		}
+	}()
+	key := version + strings.Join(cmd.Args, "\x00") + os.Getenv("XEL_DISABLE")
+	for _, path := range []string{cmd.Path, cmd.Args[3], cmd.Args[4]} {
+		info, e := os.Stat(path)
+		if e != nil {
+			return nil, e
+		}
+		key += fmt.Sprint(info.Size(), info.ModTime())
+	}
+	if h.identity != key {
+		h.stop()
+	}
+	if h.idle != nil {
+		h.idle.Stop()
+		h.idle = nil
+	}
+	if h.proc == nil {
+		root, e := os.MkdirTemp("", "xel-session-")
+		if e != nil {
+			return nil, e
+		}
+		defer func() {
+			if err != nil {
+				os.RemoveAll(root)
+			}
+		}()
+		for _, name := range append(modules, "live.py") {
+			b, e := os.ReadFile(filepath.Join(cmd.Dir, name))
+			if e != nil {
+				return nil, e
+			}
+			if e = os.WriteFile(filepath.Join(root, name), b, 0600); e != nil {
+				return nil, e
+			}
+		}
+		proc := exec.Command(cmd.Path, append(cmd.Args[1:], "--session")...)
+		proc.Dir = root
+		proc.Env = cmd.Env
+		input, e := proc.StdinPipe()
+		if e != nil {
+			return nil, e
+		}
+		output, e := proc.StdoutPipe()
+		if e != nil {
+			return nil, e
+		}
+		if e = proc.Start(); e != nil {
+			return nil, e
+		}
+		h.proc, h.root, h.input, h.output, h.identity = proc, root, input, bufio.NewReader(output), key
+		if e = h.wait(ctx, "XEL36 READY"); e != nil {
+			return nil, e
+		}
+	}
+	if e := os.WriteFile(filepath.Join(cmd.Dir, "request.json"), data, 0600); e != nil {
+		return nil, e
+	}
+	if e := json.NewEncoder(h.input).Encode(M{"dir": cmd.Dir}); e != nil {
+		return nil, e
+	}
+	if e := h.wait(ctx, "XEL36 DONE"); e != nil {
+		return nil, e
+	}
+	proc := h.proc
+	var idle *time.Timer
+	idle = time.AfterFunc(3*time.Minute, func() {
+		h.mu.Lock()
+		defer h.mu.Unlock()
+		if h.proc == proc && h.idle == idle {
+			h.stop()
+		}
+	})
+	h.idle = idle
+	return os.ReadFile(filepath.Join(cmd.Dir, "reply.json"))
+}
+
+func disabled36(key string) bool {
+	flags := "," + os.Getenv("XEL_DISABLE") + ","
+	return strings.Contains(flags, ",all,") || strings.Contains(flags, ","+key+",")
+}
+
+func validStudy(r *os.Root, saved M) error {
+	if _, e := readAsset(r, arg(saved, "concept")); e != nil {
+		return e
+	}
+	options, ok := saved["candidates"].([]any)
+	if !ok || len(options) < 1 || len(options) > 5 {
+		return invalid
+	}
+	for _, opt := range options {
+		c, ok := opt.(M)
+		if !ok {
+			return invalid
+		}
+		if _, e := readAsset(r, arg(c, "stepHash")); e != nil {
+			return e
+		}
+		var chunks []string
+		if unpack(c["archive"], &chunks) != nil || len(chunks) == 0 {
+			return invalid
+		}
+		var b bytes.Buffer
+		for _, id := range chunks {
+			part, e := readAsset(r, id)
+			if e != nil {
+				return e
+			}
+			b.Write(part)
+		}
+		if digest(b.Bytes()) != arg(c, "archiveHash") {
+			return invalid
+		}
+	}
+	return nil
+}
+
+func reviewCatalogue(r *os.Root, saved, args M) (M, error) {
+	meta, ok := saved["comparison"].(M)
+	if !ok || arg(args, "inputHash") != arg(meta, "inputHash") || arg(args, "image") != arg(saved, "concept") {
+		return nil, errors.New("Stale study or image. Reopen this comparison first.")
+	}
+	key := arg(meta, "catalogue")
+	if !assetID.MatchString(key) {
+		return nil, invalid
+	}
+	raw, e := r.ReadFile("catalogue-" + key + ".json")
+	var rows []M
+	if e != nil || digest(raw) != key || json.Unmarshal(raw, &rows) != nil {
+		return nil, errors.New("Missing or damaged catalogue. Regenerate the study.")
+	}
+	if arg(args, "action") == "promote" && meta["visual"] != nil {
+		return nil, errors.New("Both visual versions are already checked. Use adopt to keep one.")
+	}
+	if arg(args, "action") == "promote" {
+		for _, row := range rows {
+			if arg(row, "id") == arg(args, "candidateId") && row["state"] != "rejected" {
+				source, ok := meta["source"].(M)
+				if !ok {
+					return nil, invalid
+				}
+				delete(source, "version")
+				source["inputHash"] = meta["inputHash"]
+				source["candidateId"] = args["candidateId"]
+				return source, nil
+			}
+		}
+		return nil, invalid
+	}
+	priority := arg(args, "priority")
+	if priority == "" {
+		priority = arg(meta, "priority")
+	}
+	ranks, ok := meta["rankings"].(M)
+	if !ok || ranks[priority] == nil {
+		return nil, invalid
+	}
+	var offset int
+	if v, ok := args["offset"]; ok && (v == nil || unpack(v, &offset) != nil || offset < 0) {
+		return nil, invalid
+	}
+	var front bool
+	if v, ok := args["frontier"]; ok && unpack(v, &front) != nil {
+		return nil, invalid
+	}
+	if front {
+		filtered := []M{}
+		for _, row := range rows {
+			if row["frontier"] == true && row["state"] != "rejected" {
+				filtered = append(filtered, row)
+			}
+		}
+		rows = filtered
+	}
+	if offset > len(rows) {
+		return nil, invalid
+	}
+	return cadResult(M{"passed": true, "total": len(rows), "offset": offset, "items": rows[offset:min(offset+24, len(rows))], "ranking": ranks[priority], "scope": meta["scope"]}), nil
 }

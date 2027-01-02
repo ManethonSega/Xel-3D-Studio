@@ -128,13 +128,17 @@ def nest(meshes, x, y, z):
 
 
 def write_plate(path, parts, meshes):
+    def entry(name):
+        member = zipfile.ZipInfo(name)
+        member.compress_type=zipfile.ZIP_DEFLATED
+        return member
     with zipfile.ZipFile(path, "w", zipfile.ZIP_DEFLATED) as z:
         z.writestr(
-            "[Content_Types].xml",
+            entry("[Content_Types].xml"),
             '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="model" ContentType="application/vnd.ms-package.3dmanufacturing-3dmodel+xml"/></Types>',
         )
         z.writestr(
-            "_rels/.rels",
+            entry("_rels/.rels"),
             '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Target="/3D/3dmodel.model" Id="rel0" Type="http://schemas.microsoft.com/3dmanufacturing/2013/01/3dmodel"/></Relationships>',
         )
         xml = [
@@ -155,6 +159,6 @@ def write_plate(path, parts, meshes):
                 f'<item objectid="{i}" transform="1 0 0 0 1 0 0 0 1 {x} {y} 0"/>'
             )
         z.writestr(
-            "3D/3dmodel.model",
+            entry("3D/3dmodel.model"),
             "".join(xml) + "</resources><build>" + "".join(its) + "</build></model>",
         )

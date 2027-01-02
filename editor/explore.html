@@ -17,6 +17,14 @@
 #ideaDialog #ideaProof p{margin:5px 0}
 #ideaDialog #ideaMeasure{color:#8cf0dc;font-weight:600}
 @media(max-width:580px){#ideaDialog #ideaProof .diagram{grid-template-columns:1fr}}
+#ideaDialog [hidden]{display:none!important}
+#ideaDialog summary{cursor:pointer;color:#88e4cf}
+#ideaCompare,#ideaControls{border:1px solid #335753;padding:12px;border-radius:10px;margin:12px 0}
+#ideaCards{display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:7px}
+#ideaCards button{text-align:left;white-space:pre-line;line-height:1.55;height:auto;padding:10px;border:1px solid #365c59;color:#daf4ee;background:#0a1c20}
+#ideaCards button[aria-pressed=true]{border-color:#65eed2;background:#124440}
+#ideaDialog input[type=checkbox]{min-width:auto;accent-color:#58d4bd}
+#ideaDialog #ideaList{min-width:0;max-width:100%}
 </style>
 <div class="row"><h2 id="ideaHeading">Explore a product</h2><button id="ideaClose">Close</button></div>
 <fieldset id="ideaInputs">
@@ -26,12 +34,29 @@
 <label><span id="ideaLabel">Fit requirements in mm</span>
 <textarea id="ideaBrief" maxlength="1600" placeholder="hold 2 tools 16 mm 12 mm deep; pass 1 strap 14 x 3 mm 6 mm through"></textarea></label>
 <details id="ideaExamples"><summary>More input examples</summary><p>drain 2 tools 18 mm 20 mm deep on 30 mm centers<br>locate 3 bores 8 mm 10 mm high<br>Separate each requirement with a new line or semicolon. Use short alphabetic item names. The solver uses dimensions and actions only.</p></details>
-<details id="ideaTargets" hidden><summary>Goal syntax and examples</summary><p>Move a marker 24 mm right in 34 degrees within 2 mm<br>Deflect a tab 3 mm under 2 N using 1800 MPa<br>Grip a panel 22 mm thick with 3 N per side<br>Hold 300 mL with a 58 mm opening under 150 mm</p><p>Combine goals with new lines or semicolons. Item names are labels. For example, try a flexible holder with storage.<br>Grip a panel 18 mm with 2 N per side<br>Hold 70 mL with a 40 mm opening under 85 mm<br>Hold 2 pens 12 mm 10 mm deep<br>Fit within 200 x 200 x 100 mm</p></details>
-<div class="row"><button id="ideaRun" class="primary">Generate three concepts</button><input id="ideaKey" aria-label="Study ID" placeholder="Study ID to reopen later"><button id="ideaLoad">Reopen</button></div>
+<details id="ideaTargets" hidden><summary>Goal syntax and examples</summary><p>Move a marker 24 mm right in 34 degrees within 2 mm<br>Deflect a tab 3 mm under 2 N using 1800 MPa<br>Grip a panel 22 mm thick with 3 N per side<br>Hold 300 mL with a 58 mm opening under 150 mm<br>Compare 80 mm straight arms 18 x 16 mm wall 2 mm (fixed test fixture)</p><p>Combine goals with new lines or semicolons. Item names are labels. For example, try a flexible holder with storage.<br>Grip a panel 18 mm with 2 N per side<br>Hold 70 mL with a 40 mm opening under 85 mm<br>Hold 2 pens 12 mm 10 mm deep<br>Fit within 200 x 200 x 100 mm</p></details>
+<section id="ideaControls" hidden>
+<div class="row"><label>Alternatives <select id="ideaCount"><option value="">Classic · 3</option><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option></select></label>
+<label>Prefer <select id="ideaPriority"><option value="balanced">Balanced</option><option value="material">Less filament</option><option value="time">Shorter print</option><option value="fit">Closest to goal</option><option value="deflection">Least deflection</option></select></label></div>
+<details><summary>Vessel tolerances and silhouette</summary>
+<p>Enter the minimum and maximum fill in mL, then radial and depth variation in mm. Leave blank for nominal capacity.</p>
+<input id="ideaFill" aria-label="Fill limits and dimensional tolerances" placeholder="83, 87, 0.1, 0.1">
+<div class="row"><label>Exterior <select id="ideaVisual"><option value="">Keep shape</option><option value="axis">Top to bottom symmetry</option><option value="reference">Match silhouette</option></select></label><input id="ideaReference" type="file" accept="image/png" aria-label="Dark silhouette against white" hidden></div>
+<div id="ideaLocks" hidden><p>Compares one original and up to one revision of a single vessel. Use a dark outline filled on white. Protect these bands</p>
+<div class="row"><label><input type="checkbox" value="lower"> Lower</label><label><input type="checkbox" value="waist"> Waist</label><label><input type="checkbox" value="shoulder"> Shoulder</label><label><input type="checkbox" value="neck"> Neck</label></div></div></details></section>
+<div class="row"><button id="ideaRun"  class="primary">Generate three concepts</button><input id="ideaKey" aria-label="Study ID" placeholder="Study ID to reopen later"><button id="ideaLoad">Reopen</button></div>
 <p role="status" id="ideaStatus"></p>
 <div id="ideaResult" hidden>
 <img id="ideaPhoto" alt="Checked products in perspective and plan, numbered from left to right">
-<div class="row"><select id="ideaPick" aria-label="Choose concept"></select><input id="ideaTitle" maxlength="64" aria-label="Project name" placeholder="Project name"><button id="ideaSave" class="primary">Save as new design</button><button id="ideaZip">Download STEP, STL and 3MF</button></div>
+<section id="ideaCompare" hidden>
+<div class="row"><strong>Verified designs</strong><label>Rank by <select id="ideaRank"></select></label>
+<button id="ideaPrevious">Back to original study</button></div>
+<div id="ideaCards"></div><p id="ideaWhy"></p><p id="ideaProfile"></p>
+<img id="ideaChanges" alt="Original, proposed and changed pixels. Front, perspective and top views." hidden>
+<details id="ideaBrowse"><summary id="ideaSummary"></summary>
+<p>Screening estimates only. Rebuilding checks the exact geometry and slice before saving a new project.</p>
+<div class="row"><label><input id="ideaFrontier" type="checkbox"> Only trade-offs</label><button id="ideaPrev">Previous</button><select id="ideaList" aria-label="Screened design"></select><button id="ideaNext">Next</button><button id="ideaPromote">Rebuild and verify</button></div></details></section>
+<div class="row"><select id="ideaPick"  aria-label="Choose concept"></select><input id="ideaTitle" maxlength="64" aria-label="Project name" placeholder="Project name"><button id="ideaSave" class="primary">Save as new design</button><button id="ideaZip">Download STEP, STL and 3MF</button></div>
 <section id="ideaProof" hidden>
 <div id="ideaCombined" hidden><label>Inspect goal <select id="ideaFeature"></select></label><p id="ideaEnvelope"></p></div>
 <div class="diagram"><canvas id="ideaPlot" width="680" height="250" aria-label="Engineering schematic of the selected design"></canvas>
@@ -40,4 +65,4 @@
 <p id="ideaCaution"></p><details><summary>Build and test instructions</summary><ol id="ideaSteps"></ol></details>
 </section>
 <div class="row" id="ideaRefinement"><select id="ideaChange" aria-label="Refinement goal"><option value="softer">Smoother outline</option><option value="lighter">Less material</option><option value="stronger">Wider braces</option></select><input id="ideaNote" maxlength="600" placeholder="What did you see in the preview?" aria-label="Visual critique"><button id="ideaRevise">Refine selection</button><button id="ideaBack">Previous study</button></div>
-</div></fieldset></dialog>
+</div></fieldset><button id="ideaCancel" hidden>Cancel study</button></dialog>

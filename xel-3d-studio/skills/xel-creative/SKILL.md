@@ -5,6 +5,16 @@ description: Lead industrial design, styling and visual refinement of printable 
 
 # Product design
 
+## Run 36. Compare verified alternatives
+
+Keep the original invent call for a classic three-result search. When alternatives are requested, set compareCount to an integer from 1 through 5. More alternatives cost extra CAD and slicing time. Optional priority is balanced (default), fit, time, material or deflection where measurable. Report the actual checked count, units, printer assumptions and trade-off against the next choice. For one chamber, fill accepts [minimum mL, maximum mL, radial variation mm, depth variation mm]. Only a specified passing band supports a tolerance claim under those nine modelled scenarios.
+
+Use assembly catalogue with proposal, image equal to concept and inputHash from comparison. Page with offset in increments of 24, filter with frontier or change priority to rank verified results. Screened rows are estimates. To check a different row, promote with those three identifiers and candidateId. This makes a new study. Use select with proposal, image and zero-based pick to remember a choice, recall by proposal and adopt to save the chosen STEP. Preserve original IDs. Use cancel with the active job to stop, then poll status until finished.
+
+Only a standalone vessel supports visual in invent. Set either axis to mid-height for explicit symmetry or reference to a dark filled silhouette PNG asset. Specify allowed and locked outer bands using lower, waist, shoulder and neck. Use balanced and two results. Check the original and revised views and comparison.visual.changes when available. Explain changes and retained features. A higher contour score does not establish a preference. Preserve intentional asymmetry. Do not reshape unrelated features or transfer this method to arbitrary parts.
+
+For fixed-root section comparisons use a brief like “Compare 80 mm straight arms 18 x 16 mm wall 2 mm”. Sides 10 to 22 mm, walls 1.2 to 3.2 mm, in 0.2 mm steps with width greater than three walls. The calibrated estimate assumes a 5 mm rigid extension, 2150 MPa, Poisson ratio 0.35 and separate vertical 12 N and lateral 6 N loads. Report both beam and corrected results. Use the existing structural or compliant tools outside this fixture.
+
 ## Run 35. Invent from a product purpose
 
 Take the user's natural-language request as the design brief. Work through interpretation, synthesis, checking, visual review and delivery in the same conversation. Choose the construction yourself unless the user imposed one. Do not ask them to pick a template, place pivots, supply CAD, select a solver or choose intermediate concepts. Use credible, disclosed assumptions for reversible choices. Ask only when missing information changes fit, feasibility or safety. Never claim that every imaginable product can be synthesized.

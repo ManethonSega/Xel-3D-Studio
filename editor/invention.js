@@ -2,8 +2,8 @@
 // measured cavity profile. All views share a fixed scale across the scrubber.
 export function inventionPreview(el,study) {
   const panel=el('Proof');
-  panel.hidden=!study.objective;
-  el('Refinement').hidden=!panel.hidden;
+  panel.hidden=!study.objective||study.objective.domain==='arm';
+  el('Refinement').hidden=!!study.objective;
   el('Save').textContent='Save as new design';
   if(panel.hidden)return;
   const idx=Number(el('Pick').value);

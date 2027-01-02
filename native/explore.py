@@ -248,13 +248,14 @@ def render(triangles, width, height, azimuth, elevation):
     coords += [width/2,height/2,0]
     depth = np.full((height,width),-np.inf)
     pixels = np.full((height,width,3),[242,246,244],dtype=np.uint8)
-    for (p,q,r),t in zip(coords,triangles):
-        normal = np.cross(t[1]-t[0],t[2]-t[0])
-        if normal@n<=1e-8:
-            continue
-        normal /= np.linalg.norm(normal)
-        x0,y0 = np.floor(np.minimum(np.minimum(p,q),r)[:2]).astype(int)
-        x1,y1 = np.ceil(np.maximum(np.maximum(p,q),r)[:2]).astype(int)
+    normals = np.cross(triangles[:,1]-triangles[:,0],triangles[:,2]-triangles[:,0])
+    visible = np.flatnonzero(normals@n>1e-8)
+    normals = normals[visible]
+    normals /= np.linalg.norm(normals,axis=1)[:,None]
+    faces = coords[visible]
+    lower = np.floor(faces.min(axis=1)[:,:2]).astype(int)
+    upper = np.ceil(faces.max(axis=1)[:,:2]).astype(int)
+    for (p,q,r),normal,(x0,y0),(x1,y1) in zip(faces,normals,lower,upper):
         Y,X = np.ogrid[y0:y1+1,x0:x1+1]
         l,m = q-p,r-p
         det = l[0]*m[1]-l[1]*m[0]

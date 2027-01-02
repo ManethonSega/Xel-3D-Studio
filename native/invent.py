@@ -17,6 +17,15 @@ from shapely.affinity import scale, translate
 from shapely.ops import unary_union
 import architect
 import composition
+import accelerate
+import comparison
+import session36
+import arm36
+import visual36
+import time
+import os
+import shutil
+from itertools import islice
 from dfam import slice_plate
 from explore import render
 from manufacture import mesh_of, printable, plates
@@ -158,15 +167,8 @@ def flexures(g,bed,stats):
             paths.append(np.stack([x,y],axis=-1).tolist())
         # Correct the loaded displacement by solving for beam gauge.
         left,right = 1.22,min(5.,sep*.48)
-        for iteration in range(11):
-            width = (left+right)/2
-            result,strain,deformed = beam_frame(paths,width,depth,g["modulus"],g["load"])
-            if not iteration:
-                before = float(result[1])
-            if result[1]>travel:
-                left = width
-            else:
-                right = width
+        width,before,result,strain,deformed = accelerate.gauge(
+            paths, depth, g["modulus"], g["load"], travel, left, right, beam_frame)
         drift,actual,angle = map(float,result)
         if (abs(actual-travel)>travel*.015 or abs(drift)>.15*travel or strain>.012
                 or abs(angle)>.15 or travel/span>.09):
@@ -291,8 +293,11 @@ def shell_body(option):
     data = option[2]
     inner = data["profile"]
     outer = [(r+data["wall"],z) for r,z in inner]
+    if "outerRadii" in data:
+        outer=list(zip(data["outerRadii"],[z for _,z in inner]))
     path = [(0,0),(outer[0][0],0),*outer,*reversed(inner),(0,3)]
-    part = cq.Workplane("XZ").polyline(path).close().revolve().val()
+    key=accelerate.fingerprint(["shell-v1","mm",path])
+    part = session36.part(key,lambda:cq.Workplane("XZ").polyline(path).close().revolve().val())
     return {"Shell":part},data,[
         "Print upright on the flat base. Volume is measured to the rim with no headroom.",
         "Verify wall continuity, fit and stability before use. Liquid tightness and food contact are untested."]
@@ -338,7 +343,7 @@ def mechanisms(g,bed,stats):
                     maxBars=5,error=g["tolerance"],seed=19*trial)
         stats["sampled"] += sum(1 for _ in architect.graphs(goal["maxBars"]))
         try:
-            winners,_,angles,target = architect.search(goal)
+            winners,_,angles,target = accelerate.motion(goal)
         except ValueError:
             continue
         for item in winners:
@@ -385,21 +390,26 @@ def linkage(option):
 
 
 def manufacture(option,goal,bed,index):
+    start=time.perf_counter()
     domain = goal["domain"]
     if domain=="product":
         parts,proof,notes = composition.make(option,goal,sys.modules[__name__])
     else:
-        maker = dict(motion=linkage, elastic=flex_body, grip=flex_body, capacity=shell_body)[domain]
+        maker = dict(motion=linkage,arm=arm36.make, elastic=flex_body, grip=flex_body, capacity=shell_body)[domain]
         parts,proof,notes = maker(option)
+    built=time.perf_counter()
     combined = cq.Compound.makeCompound(list(parts.values()))
     dest = Path(f"{index}.step")
     combined.exportStep(str(dest))
+    written=time.perf_counter()
     check = cq.importers.importStep(str(dest)).val()
     solids = check.Solids()
     require(len(solids)==len(parts) and check.isValid(), "STEP body count or validity changed.")
     require(math.isclose(check.Volume(),combined.Volume(),rel_tol=.00001), "STEP volume changed.")
     bounds = check.BoundingBox()
     dims = dict(width=bounds.xlen,depth=bounds.ylen,height=bounds.zlen)
+    if domain=="arm":
+        arm36.check(check,proof)
     if domain=="capacity":
         require(abs(check.Volume()-proof["expectedVolume"])<.05 and
                 abs(bounds.zlen-proof["height"])<.001, "Reimported wall volume or height changed.")
@@ -411,12 +421,17 @@ def manufacture(option,goal,bed,index):
         require(len(voids)==1, "The mouth did not separate the inside from the exterior.")
         proof["measuredML"] = voids[0].Volume()/1000
         require(abs(proof["measuredML"]-goal["volumeML"])<.01,"Capacity missed after STEP exchange.")
+    read=time.perf_counter()
     # Match the re-imported solids by centers and volume, independent of STEP order.
     meshes,triangles = {},[]
     registered = {}
+    # Repeated OCCT volume integrations dominate registration of assemblies.
+    centers = {id(s):(s.Center(),s.Volume()) for s in solids}
     for name,part in parts.items():
+        center,volume = part.Center(),part.Volume()
         def distance(body):
-            return (part.Center()-body.Center()).Length+abs(body.Volume()-part.Volume())
+            other,v = centers[id(body)]
+            return (center-other).Length+abs(v-volume)
         solid = min(solids,key=distance)
         require(distance(solid)<.1,"Part registration failed.")
         solids.remove(solid)
@@ -430,17 +445,20 @@ def manufacture(option,goal,bed,index):
         meshes[name] = printable(name,tri,False)
     if domain=="product" and "drive" in proof:
         composition.verify_attachment(registered,proof)
+    meshed=time.perf_counter()
     layout = plates(meshes,bed)
+    packed=time.perf_counter()
     slices = []
     paths = [Path("STL")/(name+".stl") for name in parts]
     for num in range(len(layout)):
         plate = Path("Plates")/f"Plate-{num+1:02d}.3mf"
-        trial = slice_plate(str(plate),dict(kind="part",bed=bed,
-                            process=dict(nozzle=.4,layer=.2,overhang=45,foot=0)))
+        trial = session36.trial(plate,dict(kind="part",bed=bed,
+                            process=dict(nozzle=.4,layer=.2,overhang=45,foot=0)),slice_plate)
         require(trial["filamentMM"]>0 and trial["supportMM3"]<.01,
                 "Slicer found empty or supported geometry.")
         paths.append(plate)
         slices.append(trial)
+    sliced=time.perf_counter()
     totals = dict(filamentMM=sum(s["filamentMM"] for s in slices),
                   supportMM3=sum(s["supportMM3"] for s in slices),plates=slices)
     report = dict(stepHash=hashlib.sha256(dest.read_bytes()).hexdigest(), dimensions=dims,
@@ -462,35 +480,107 @@ def manufacture(option,goal,bed,index):
             if key not in proof:
                 continue
             proof[key]=[proof[key][i] for i in keep]
+    if os.getenv("XEL_PROFILE")=="1":
+        report["stageSeconds"]=dict(cad=built-start,write=written-built,read=read-written,
+            inspectAndMesh=meshed-read,pack=packed-meshed,slice=sliced-packed,archive=time.perf_counter()-sliced)
     return report,np.concatenate(triangles)
 
 
 def main(q):
-    g = composition.interpret(q["brief"],parse)
+    g = arm36.parse(q["brief"]) or composition.interpret(q["brief"],parse)
     bed = q.get("bed",[220,220,250])
     require(len(bed)==3 and all(type(n) in (float,int) and 40<=n<=1000 for n in bed),"Invalid printer bed.")
     stats = dict(sampled=0,feasible=0,rejected=[],built=0)
     domain = g["domain"]
-    if domain=="product":
+    count=q.get("compareCount",3)
+    explicit=domain=="arm" or any(k in q for k in ("compareCount","priority","fill","visual","candidateId"))
+    require(type(count) is int and 1<=count<=5,"Choose 1 to 5 concepts.")
+    priority=q.get("priority","balanced")
+    require(priority in ("balanced",*comparison.COSTS),"Unknown priority.")
+    visual=q.get("visual")
+    if visual is not None:
+        require(domain=="capacity" and isinstance(visual,dict) and visual and
+                set(visual)<=set(("axis","locked","allowed","reference")) and
+                (visual.get("axis")=="mid-height" or visual.get("reference") and "axis" not in visual),
+                "Only a standalone vessel has mapped exterior bands. Use mid-height or a reference. Original unchanged.")
+        require(count>=2 and priority=="balanced","Visual review compares an original and one proposal. Use balanced ranking.")
+    spec=comparison.band(q,g)
+    stats["scheme"]="adaptive" if explicit and domain=="capacity" else "standard"
+    start=time.perf_counter()
+    if domain=="arm":
+        options=arm36.options(g,bed,stats)
+    elif domain=="product":
         options = composition.plans(g,bed,stats,sys.modules[__name__])
     elif domain=="motion":
         options = mechanisms(g,bed,stats)
+    elif explicit and domain=="capacity":
+        options = comparison.vessels(g,bed,stats,spec)
     else:
-        options = choose((flexures if domain in ("elastic","grip") else shells)(g,bed,stats))
-    Path("STL").mkdir()
-    Path("Plates").mkdir()
-    accepted = []
-    for option in options:
-        if stats["built"]>=10:
+        generator=flexures if domain in ("elastic","grip") else shells
+        options = choose(generator(g,bed,stats))
+    accepted=[]
+    metadata={}
+    if explicit:
+        source={k:q[k] for k in ("brief","bed","fill","visual") if k in q}
+        source["bed"]=bed
+        source["version"]=1
+        sourceHash=accelerate.fingerprint(source)
+        require(q.get("inputHash",sourceHash)==sourceHash,"Stale inputs. Regenerate the study.")
+        entries,rows,order,ranges=comparison.catalogue(options,g,stats,count)
+        if "candidateId" in q:
+            order=[r for r in rows if r["id"]==q["candidateId"]]
+            require(order,"Unknown candidate. Regenerate the study.")
+            count=1
+        options=((row,entries[row["id"]]) for row in order)
+        metadata=dict(version=1,inputHash=sourceHash,source=source,total=len(rows),
+                      frontierCount=sum(r["frontier"] for r in rows),screenRanges=ranges,
+                      profile="PrusaSlicer 2.8.1 · 0.4 mm nozzle · 0.2 mm layers · 15% infill · 3 walls",
+                      scope="Verified finalists only. Catalogue geometry is provisional.")
+        if visual:
+            count=2
+            original=order[0]
+            key=original["id"]
+            proposal,audit,log=visual36.revise(entries[key],visual,bed)
+            metadata["visual"]=audit
+            order=[original]
+            if proposal is not None:
+                newId=accelerate.fingerprint([key,proposal[2]["outerRadii"]])[:24]
+                entries[newId]=proposal
+                order.append(dict(id=newId,frontier=False,state="screened",
+                                  screen=comparison.screen(proposal,domain)))
+            rows=order
+            metadata.update(total=len(rows),frontierCount=sum(r["frontier"] for r in rows))
+            options=((row,entries[row["id"]]) for row in rows)
+            Path("rounds.json").write_text(json.dumps(log))
+    else:
+        options=(({},opt) for opt in options)
+    budget=10 if not explicit else max(10,3*count)
+    work=iter(options)
+    while stats["built"]<budget and len(accepted)<count:
+        if Path("cancel").exists():
+            raise ValueError("Study cancelled before save.")
+        size=min(2 if explicit and count>3 else 1,count-len(accepted),budget-stats["built"])
+        pairs=list(islice(work,size))
+        if not pairs:
             break
-        stats["built"] += 1
-        try:
-            report,tri = manufacture(option,g,bed,len(accepted))
-            accepted.append((report,tri))
-            if len(accepted)==3:
-                break
-        except (ValueError,RuntimeError) as err:
-            stats["rejected"].append(str(err)[:160])
+        stats["built"]+=len(pairs)
+        for j,(row,pair,error) in enumerate(session36.manufacture(pairs,g,bed,size==2)):
+            try:
+                require(not error,error)
+                report,tri=pair
+                if explicit:
+                    report["sensitivity"]=comparison.scenarios(report["proof"],spec)
+                    report["id"]=row["id"]
+                    report["metrics"]=comparison.measures(report)
+                    row.update(state="verified",metrics=report["metrics"])
+                for ext in (".step",".zip"):
+                    shutil.copyfile(Path(f"job{j}")/(str(j)+ext),str(len(accepted))+ext)
+                accepted.append((report,tri))
+            except (ValueError,RuntimeError) as err:
+                if visual and not accepted:
+                    raise ValueError("Original failed verification. No change saved. "+str(err))
+                row.update(state="rejected",reason=str(err)[:160])
+                stats["rejected"].append(str(err)[:160])
     require(accepted,"No checked solution within the search budget. "+
             (stats["rejected"][-1] if stats["rejected"] else "Check target, material and printer size."))
     results = [r for r,_ in accepted]
@@ -498,6 +588,21 @@ def main(q):
     for r in results:
         r["rankCost"] = round(r["score"]+.12*r["slicing"]["filamentMM"]/cost,6)
     best = min(range(len(results)),key=lambda i:results[i]["rankCost"])
+    if explicit:
+        ranks={k:comparison.ranking(results,k) for k in ("balanced",*comparison.COSTS)
+               if k=="balanced" or all(r["metrics"][k] is not None for r in results)}
+        require(priority in ranks,"Requested priority needs an unavailable measurement.")
+        metadata.update(rankings=ranks,priority=priority,legacyPreferred=best)
+        best=ranks[priority]["order"][0]
+        Path("catalogue.json").write_text(json.dumps(rows,allow_nan=False,separators=(',',':')),encoding='utf8')
+    if visual:
+        best=len(results)-1
+        audit["status"]="reverified" if best else "original retained"
+        if best:
+            visual36.sheet(accepted,render)
+        else:
+            audit.update(edits={},proposed=audit["initial"])
+    preview=time.perf_counter()
     sheet = Image.new("RGB",(460*len(results),608),"white")
     pen = ImageDraw.Draw(sheet)
     for i,(r,tri) in enumerate(accepted):
@@ -505,6 +610,8 @@ def main(q):
         if domain=="product":
             n = len(p["features"])+int("drive" in p)
             label = f"{n} goals   /   {r['slicing']['filamentMM']/1000:.2f} m filament"
+        elif domain=="arm":
+            label=f"{p['family']}   /   {max(p['predictedMM']):.3f} mm peak"
         elif domain=="motion":
             label = f"{len(p['bars'])} links   /   {p['maxError']:.2f} mm peak error"
         elif domain=="capacity":
@@ -518,13 +625,23 @@ def main(q):
         sheet.paste(render(tri,452,202,0,90),(460*i,353))
         pen.text((460*i+14,569),label,fill="#08463f",font=ImageFont.load_default(size=18))
     sheet.save("Review.png")
-    return dict(passed=True,brief=q["brief"],bed=bed,objective=g,search=stats,candidates=results,
+    if os.getenv("XEL_PROFILE")=="1":
+        stats["previewSeconds"]=time.perf_counter()-preview
+        stats["wallSeconds"]=time.perf_counter()-start
+    return dict(**({"comparison":metadata} if explicit else {}),passed=True,brief=q["brief"],bed=bed,objective=g,search=stats,candidates=results,
                 preferred=best,review=results[best]["proof"].get("method","Capacity verified to rim. Test leaks separately."))
 
 
-if __name__=="__main__":
+def execute(request):
     try:
-        result = main(json.load(sys.stdin))
+        return main(request)
     except (ValueError,RuntimeError) as e:
-        result = dict(passed=False,reason=str(e)[:320])
-    print(json.dumps(result,allow_nan=False))
+        return dict(passed=False,reason=str(e)[:320])
+
+
+if __name__=="__main__":
+    if "--session" in sys.argv:
+        session36.serve(execute)
+    else:
+        session36.serial=True
+        print(json.dumps(execute(json.load(sys.stdin)),allow_nan=False))

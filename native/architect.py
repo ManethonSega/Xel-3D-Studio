@@ -143,7 +143,7 @@ def indices(n, edges):
     )
 
 
-def search(goal, emit=lambda *a, **k: None):
+def search(goal, emit=lambda *a, **k: None, *, batch=False):
     validate(goal)
     w, d, h = goal["envelope"]
     origin = complex(*goal["input"])
@@ -199,7 +199,12 @@ def search(goal, emit=lambda *a, **k: None):
             return residual @ residual
 
         seeds = [rng.uniform(lower, upper) for _ in range(52)] if n > 2 else [np.empty(0)]
-        seeds = sorted(seeds, key=score)[:6]
+        if batch:
+            from accelerate import short_seeds
+            seeds = short_seeds(seeds, origin, at0, g, parents, samples, y, edges,
+                                triples, w, d, score)
+        else:
+            seeds = sorted(seeds,key=score)[:6]
         best = None
         for x0 in seeds:
             initial = loss(x0)

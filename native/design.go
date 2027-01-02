@@ -344,6 +344,11 @@ func latest(r *os.Root, id string) (model, int, error) {
 }
 func modelCall(a M) (M, error) { return modelWithCAD(a, nil, "", nil) }
 func modelWithCAD(a M, cad *cadData, asset string, mechanism M, improvements ...M) (M, error) {
+	return publishModel(a, cad, asset, mechanism, nil, improvements...)
+}
+
+// Publish linked study data before exposing the first revision in Projects.
+func publishModel(a M, cad *cadData, asset string, mechanism M, before func(model) error, improvements ...M) (M, error) {
 	r, e := designRoot()
 	if e != nil {
 		return nil, e
@@ -582,6 +587,11 @@ func modelWithCAD(a M, cad *cadData, asset string, mechanism M, improvements ...
 		defer r.RemoveAll(stage)
 		if e = durable(r, stage+"/model.json", append([]byte(digest(b)), b...)); e != nil {
 			return nil, e
+		}
+		if before != nil {
+			if e = before(m); e != nil {
+				return nil, e
+			}
 		}
 		if e = r.Rename(stage, revisionDir(m.Project, m.Revision)); e != nil {
 			return nil, stale
