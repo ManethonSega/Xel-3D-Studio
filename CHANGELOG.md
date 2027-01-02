@@ -2,6 +2,14 @@
 
 [Studio overview](README.md) · [Current guide](docs/Guide.md) · [Design trials](docs/Trials.md) · [Earlier Windows runs](#verification) · [Earlier user guide](#start-or-continue-a-design) · [Roadmap](#product-roadmap)
 
+## 0.42.0
+
+[Run 36](docs/Run36.md) adds optional comparisons of one to five verified inventions. Re-rank by fit, print time, filament or deflection where relevant. Browse the screened candidates, rebuild another choice and reopen a saved selection. Classic calls retain their original result count.
+
+- Reuse local CAD processes, repeated motion calculations, unchanged vessel geometry and identical sliced plates. Keep full export checks, bounded session caches, cancellation and a serial recovery path.
+- Check dimensional sensitivity for one cavity, compare five straight sections under a fixed test setup and review constrained changes to the outside of a vessel.
+- Run the new Windows and Linux comparison tests alongside the existing editor, engineering, packaging and recovery suites. See the [experiment archive](https://github.com/ManethonSega/Xel-3D-Studio-Experimental/tree/main/results/Run36) for the controls, paired timings and limitations.
+
 ## 0.41.0
 
 [Run 35 continued](docs/Run35.md#combine-several-goals). **Invent from a goal** now accepts several requirements in one study. Xel searches for a shared body and can mount it on a synthesized linkage. No product template, CAD input or joint coordinates are required.

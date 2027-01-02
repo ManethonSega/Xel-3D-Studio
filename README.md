@@ -1,11 +1,12 @@
 ![Xel 3D Studio. CAD, motion and 3D printing. A camera holder with a 73 mm outside width.](docs/studio.svg)
 
 <p align="center">
-  <strong>Plugin 0.41.0</strong> &nbsp; · &nbsp; Engine 0.41.0 &nbsp; · &nbsp; Windows x64 &nbsp; · &nbsp; Linux x86-64 &nbsp; · &nbsp; STEP / STL / 3MF
+  <strong>Plugin 0.42.0</strong> &nbsp; · &nbsp; Engine 0.42.0 &nbsp; · &nbsp; Windows x64 &nbsp; · &nbsp; Linux x86-64 &nbsp; · &nbsp; STEP / STL / 3MF
 </p>
 <p align="center">
   <a href="#choose-how-to-open-xel">Get Xel</a> &nbsp; · &nbsp;
   <a href="#first-project">First project</a> &nbsp; · &nbsp;
+  <a href="docs/Run36.md">Compare alternatives</a> &nbsp; · &nbsp;
   <a href="docs/Run35.md">Invent from a goal</a> &nbsp; · &nbsp;
   <a href="docs/Run34.md">Fittings</a> &nbsp; · &nbsp;
   <a href="docs/Gallery.md">Plugin gallery</a> &nbsp; · &nbsp;
@@ -17,6 +18,21 @@
 </p>
 
 **Xel 3D Studio** builds and checks printable parts and moving assemblies. Use the editor directly or describe a design in ChatGPT. Inspect the geometry, revise dimensions and lay out the parts on your printer’s build plates. CAD, simulation and slicing run on your computer.
+
+## Compare up to five designs
+
+**New in [Run 36](docs/Run36.md)** · Open **Projects → Explore a product → Invent from a goal**. Select **5** under **Alternatives** or ask Xel in ChatGPT Desktop for five designs. The original three-result workflow remains the default.
+
+> Design five 85 mL vessels with a 32 mm mouth and a height under 95 mm. Compare filament use and print time. Check whether each holds 83 to 87 mL if the radius and depth each vary by 0.1 mm.
+
+[![Five checked vessels, print estimates and capacity ranges in the Xel editor](docs/screenshots/run36/Compare.png)](docs/Run36.md#decide-between-five-vessels)
+
+The first design uses the least filament. The fifth saves 14 mm of height. Change priorities without rebuilding, verify an alternative from the catalogue or open a saved study and export your choice. The STEP, STL and 3MF files remain available for each checked option.
+
+| [Review an exterior change](docs/Run36.md#check-a-silhouette) | [Compare straight sections](docs/Run36.md#compare-straight-sections) |
+| --- | --- |
+| [![Original vessel, proposed revision and changed pixels](docs/screenshots/run36/Silhouette.png)](docs/screenshots/run36/Silhouette.png) | [![Five beam sections with displacement and slicing estimates](docs/screenshots/run36/Section.png)](docs/screenshots/run36/Section.png) |
+| Lock the neck, compare three angles and keep either version. | Compare beam and calibrated estimates for a fixed 80 mm test arm. |
 
 ## Invent from a goal
 
@@ -73,7 +89,7 @@ In standalone mode, enter [two lines of fit requirements](docs/Run34.md#try-the-
 | **Standalone browser** | Extract the [Windows package](docs/Run32.md#windows) and open **Start Xel.cmd** | Extract the [Linux package](docs/Run32.md#linux) and run `./xel web` |
 | **ChatGPT website** (optional) | [Private MCP connection](docs/Run32.md#connect-chatgpt-web) | [Private MCP connection](docs/Run32.md#connect-chatgpt-web) |
 
-[**Windows download**](https://github.com/ManethonSega/Xel-3D-Studio/actions/runs/53190702946/artifacts/18422161948) · [**Linux download**](https://github.com/ManethonSega/Xel-3D-Studio/actions/runs/53190702946/artifacts/18422586156) · [Latest builds](https://github.com/ManethonSega/Xel-3D-Studio/actions/workflows/run32.yml) · [Build from source](docs/Tools.md#build-from-source) · [Back up your projects](docs/Run32.md#storage-and-recovery)
+[**Windows download**](https://github.com/ManethonSega/Xel-3D-Studio/actions/runs/53301574568/artifacts/18467143210) · [**Linux download**](https://github.com/ManethonSega/Xel-3D-Studio/actions/runs/53301574568/artifacts/18468126058) · [Latest builds](https://github.com/ManethonSega/Xel-3D-Studio/actions/workflows/run32.yml) · [Build from source](docs/Tools.md#build-from-source) · [Back up your projects](docs/Run32.md#storage-and-recovery)
 
 Sign in to GitHub for downloads. Extract the platform archive inside the Actions ZIP to run standalone. The separate `xel-3d-studio.zip` contains the desktop plugin.
 
@@ -116,6 +132,10 @@ Standalone works without a ChatGPT account and has no built-in language model. O
 **Successful prints reported on 2 January 2027.** A user printed several designs from Xel 3D Studio and reported that every part worked as intended and the print quality was high. The report covers those designs. Measured tolerances, load limits and long-term durability remain open.
 
 ### Automated checks
+
+The [matched timing study](https://github.com/ManethonSega/Xel-3D-Studio-Experimental/blob/main/results/Run36/timing.md) compared the optimized execution path with 0.41.0 for the same three checked designs per brief. Across 20 briefs, median time saved was **17.0% on Windows and 17.6% on Linux** from cold starts. Repeating an identical brief in a warm session saved **71.8% and 71.0%**, respectively. These measurements cover the timing build before the new interface and final publication changes. Five-way searches and new briefs have different costs.
+
+[Run 36](docs/Run36.md) adds packaged Windows and Linux tests for five-way comparison, selection, cancellation, project recovery and browser downloads. In [12 new briefs](https://github.com/ManethonSega/Xel-3D-Studio-Experimental/blob/main/run36/transfer.json), both platforms delivered 30 verified designs across 10 feasible briefs and refused both impossible requests without creating projects. Both silhouette references kept their original design. [Windows measurements](https://github.com/ManethonSega/Xel-3D-Studio-Experimental/blob/main/results/Run36/53301498386-1/Windows-transfer/results.json) · [Linux measurements](https://github.com/ManethonSega/Xel-3D-Studio-Experimental/blob/main/results/Run36/53301498386-1/Linux-transfer/results.json) · [Benchmarks, rollback and scope](https://github.com/ManethonSega/Xel-3D-Studio-Experimental/tree/main/results/Run36)
 
 [Run 35](docs/Run35.md) checks ten single goals and ten combined briefs on Windows and Ubuntu 24.04. Tests measure linkage trajectories, independently calculate beam deflection, probe grip gaps and integrate cavity volumes from STL. [Results and build artifacts](https://github.com/ManethonSega/Xel-3D-Studio/actions/runs/53190702965)
 
