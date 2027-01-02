@@ -134,6 +134,6 @@ The initial capacity test mistook the center of the mesh bounding box for the ax
 | Windows x64 | `b00c45e0d8b33ca6eb33e822a62af721055165e0b4e61cc2482625dd66dae695` |
 | Linux x86-64 | `7bda700f7fa7f5d260a2f646b400dfce217b16dcb35a0152aefbe651b222722a` |
 
-These are automated software checks. Signed-in ChatGPT Desktop sessions, physical prints and long-term performance remain unverified.
+These automated checks did not cover signed-in ChatGPT Desktop sessions. A separate [user report](../README.md#physical-validation) confirms successful prints of several Xel designs. The report does not identify which Run 35 briefs, if any, were printed.
 
 To rerun the tests use the [workflow](../.github/workflows/run35.yml) for the exact dependencies. After building and packaging, run `python -u tests/run35.py` and `python -u tests/run35_combined.py` from the repository root. Allow network access for the first engine setup. On Linux set `XEL_TEST_CHROMIUM` to the browser executable. Results and images go to `build/Run35/`.

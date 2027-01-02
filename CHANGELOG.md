@@ -1846,3 +1846,5 @@ Export the editable project, full assembled STEP for solids, individual section 
 Package the local dependencies, licenses, notices, backup and recovery process. Verify the embedded controls, cancellation, resumption, revision recovery and cost boundary on a clean Windows installation. Audit worker network access with no paid credentials configured. Record actual memory, time and storage requirements. Keep digital checks distinct from physical results.
 
 **Exit test.** Complete the panel, camera mount, moving mechanism and non-printed template workflows end to end. Physically print a mating coupon and a representative multi-plate assembly, measure fit and verify a replacement piece. Report any unavailable physical evidence as outstanding. Release only against the demonstrated scope.
+
+**Physical validation update (2 January 2027).** [Several Xel designs printed successfully and worked as intended](README.md#physical-validation). The remaining physical checks for this milestone are to measure the fit of a mating coupon, test a multi-plate assembly and verify that a separately printed replacement piece fits.

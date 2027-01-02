@@ -111,6 +111,12 @@ Standalone works without a ChatGPT account and has no built-in language model. O
 
 ## What has been tested
 
+### Physical validation
+
+**Successful prints reported on 2 January 2027.** A user printed several designs from Xel 3D Studio and reported that every part worked as intended and the print quality was high. The report covers those designs. Measured tolerances, load limits and long-term durability remain open.
+
+### Automated checks
+
 [Run 35](docs/Run35.md) checks ten single goals and ten combined briefs on Windows and Ubuntu 24.04. Tests measure linkage trajectories, independently calculate beam deflection, probe grip gaps and integrate cavity volumes from STL. [Results and build artifacts](https://github.com/ManethonSega/Xel-3D-Studio/actions/runs/53190702965)
 
 [Run 34](docs/Run34.md#what-was-tested) passed on Windows and Ubuntu 24.04 with **10 new briefs, 30 initial designs and 10 revisions per platform**. The tests reopen STEP, measure exported STL geometry, read 3MF with an independent library, slice each design and exercise browser export and project recovery. [Windows and Linux results](https://github.com/ManethonSega/Xel-3D-Studio/actions/runs/53151041732) · [Recorded visual reviews](tests/run34_reviews.json) · [Release checks and binary hashes](docs/Run34.md#release-verification)
@@ -123,7 +129,7 @@ The trials use explicit functional translations and replay critiques from inspec
 
 **0.36.0** adds editable profiles, linked dimensions and section comparisons against a reopened STEP assembly. The Windows suite passed **56 scripted trials across 26 briefs**. **None of the five artwork reconstructions met all original visual criteria.** A passing trial can mean the software correctly flagged a mismatch.
 
-The earlier Windows trials used a simulated host in Edge. Signed-in Desktop behaviour, independent visual approval and physical prints remain unverified. Check critical clearances and loads on a prototype.
+The earlier Windows trials used a simulated host in Edge. Signed-in Desktop behaviour and independent visual approval remain unverified. Check critical clearances and loads on a prototype.
 
 [56 trial records](docs/Run31-trials.csv) · [Known limits](docs/Run31-results.md) · [Earlier comparisons](docs/Trials.md) · [Windows checks](https://github.com/ManethonSega/Xel-3D-Studio/actions)
 
