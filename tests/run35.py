@@ -216,11 +216,8 @@ def browser(exe, studies):
             print("PASS browser invention, recall, four diagrams, bundle download and opening saved STEP")
             app.close()
     finally:
-        if win and proc.poll() is None:
-            subprocess.run(["taskkill","/PID",str(proc.pid),"/T","/F"],check=True)
-        else:
-            proc.terminate()
-        proc.wait(timeout=20)
+        from run34_host import close_host
+        close_host(proc)
 
 
 def run():

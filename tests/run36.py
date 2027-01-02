@@ -109,9 +109,8 @@ def browser(exe,r,art,arm):
             assert not errors,errors
             app.close()
     finally:
-        if win and p.poll() is None:subprocess.run(["taskkill","/PID",str(p.pid),"/T","/F"],check=True)
-        else:p.terminate()
-        p.wait(timeout=20)
+        from run34_host import close_host
+        close_host(p)
 
 def run():
     old=bool(os.getenv("XEL_PREVIOUS"))
