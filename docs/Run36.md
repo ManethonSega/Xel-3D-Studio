@@ -66,17 +66,21 @@ The timing benchmark and the release tests answer different questions. [All pair
 | --- | ---: | ---: |
 | Median cold time saved across 20 briefs, 5 pairs each | 17.0% | 17.6% |
 | Median repeat time saved across the same briefs, 10 pairs each | 71.8% | 71.0% |
-| Five verified 85 mL designs with tolerance checks, one release run | 26.82 s | 22.59 s |
-| Original and revised 85 mL vessel, one release run | 12.31 s | 10.43 s |
+| Five verified 85 mL designs with tolerance checks, cold | 27.29 s | 16.90 s |
+| Same five-way request, repeated | 4.45 s | 3.46 s |
+| Original and revised 85 mL vessel, cold | 13.97 s | 9.34 s |
+| Same visual request, repeated | 3.77 s | 2.99 s |
 
-The last two rows are observations from the [release tests](https://github.com/ManethonSega/Xel-3D-Studio/actions/runs/53301574532). They exclude initial engine setup and conversational latency. The same binaries ran on both platforms. Additional tests cover 256 direct frame solves, a simulated storage failure, interruption, cancellation, re-ranking, selection, restart and a browser download.
+The final four rows are medians from the [release package](https://github.com/ManethonSega/Xel-3D-Studio-Experimental/blob/main/results/Run36/cost.md), using five fresh processes and ten identical repeats after a warm-up. Cold five-design times ranged from 26.15 to 31.46 seconds on Windows and 16.77 to 17.92 seconds on Linux. Peak sampled process-tree memory reached 973 MiB and 1,511 MiB respectively. The host returns all checked designs together. Installation and conversational latency are separate. These are sample workloads on different machines.
 
-The private package uses the Linux-built pair, including the cross-compiled Windows executable. The [standalone downloads](https://github.com/ManethonSega/Xel-3D-Studio/actions/runs/53301574568) are built separately on each operating system. Gzip headers on the embedded WebAssembly files differ by build host. The uncompressed WebAssembly data matches.
+The [release tests](https://github.com/ManethonSega/Xel-3D-Studio/actions/runs/53306547534) cover 256 direct frame solves, a simulated storage failure, interruption, cancellation, re-ranking, selection, restart and a browser download. They also verify that the same CAD worker remains available after three successive study directories are removed.
+
+The private package uses the Linux-built pair, including the cross-compiled Windows executable. The [standalone downloads](https://github.com/ManethonSega/Xel-3D-Studio/actions/runs/53306547439) are built separately on each operating system. Gzip headers on the embedded WebAssembly files differ by build host. The uncompressed WebAssembly data matches.
 
 | Private package file | SHA-256 |
 | --- | --- |
-| xel.exe | `b3abe2252f09da19d80bdfd2d436cdb53764123dbc7eb96e83e4f51c38de3251` |
-| xel | `b235ffe94e7b644c3a3d724180e0912b8d65ec46b68958bf6ed88a9ee1564faf` |
+| xel.exe | `6602f8552a9cf90c8124f2a4fd5d1b2a365adfc9f7ffe2cf2abd04590b0e2d7b` |
+| xel | `04be71779bbdb741be86d120d4927cbe54a0249f21213449ded4e5146edf0946` |
 
 No signed-in ChatGPT Desktop session was exercised by these automated tests. The native plugin protocol, discovery, desktop dialogs, simulated host and standalone browsers have separate checks.
 
@@ -86,4 +90,4 @@ The native Desktop plugin and standalone editor share the same local engines. Th
 
 The local process keeps a small session cache and can use one additional CAD process for explicit large comparisons. Each study has its own output directory. Closing the host or leaving the worker idle for three minutes clears the session. A worker fault triggers an isolated retry. For diagnosis set `XEL_DISABLE` before launch to a comma-separated subset of `worker,parallel,reuse,motion,beam,correction` or `all` for all six switches. Restart the host after changing it. The switches leave file verification in place. They do not downgrade the editor or alter saved studies.
 
-[Production checks](https://github.com/ManethonSega/Xel-3D-Studio/actions/runs/53301574532) · [Twelve locked briefs](https://github.com/ManethonSega/Xel-3D-Studio-Experimental/blob/main/run36/transfer.json) · [Test archives](https://github.com/ManethonSega/Xel-3D-Studio-Experimental/tree/main/results/Run36)
+[Production checks](https://github.com/ManethonSega/Xel-3D-Studio/actions/runs/53306547534) · [Twelve locked briefs](https://github.com/ManethonSega/Xel-3D-Studio-Experimental/blob/main/run36/transfer.json) · [Test archives](https://github.com/ManethonSega/Xel-3D-Studio-Experimental/tree/main/results/Run36)
